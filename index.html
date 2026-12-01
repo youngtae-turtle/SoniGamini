@@ -8,16 +8,17 @@
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
 <style>
-body { text-align: center; }
-h1 { font-family: 'Gaegu', sans-serif; font-size: 4rem; margin: 0; padding-top: 1.5rem; color: #4a3b2a; }
-#upload { font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+body { text-align: center; font-family: 'Gaegu', sans-serif; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; color: #4a3b2a; }
+#upload, #view { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 #upload:disabled { opacity: .6; cursor: default; }
-#status { color: #4a3b2a; min-height: 1.5em; }
+#status { font-size: 1.3rem; color: #4a3b2a; min-height: 1.5em; }
 </style>
 </head>
 <body>
 <h1>곰김중무</h1>
 <button id="upload" type="button">사진·파일 올리기</button>
+<a id="view" href="https://drive.google.com/drive/folders/19K9Yrnc2utNKypJI-YqGnxmnVgU2qQp1" target="_blank" rel="noopener">올린 자료 보기</a>
 <input id="file" type="file" multiple hidden>
 <p id="status" role="status"></p>
 <script>
