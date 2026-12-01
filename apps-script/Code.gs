@@ -1,6 +1,7 @@
 // 곰김중무 사이트용: 파일 업로드(→ Drive 폴더) + 가족 프로필 읽기/저장
 // 배포: 웹 앱, 실행 사용자 = 나, 액세스 = 모든 사용자
-// 코드를 바꾸면: 저장 → 배포 관리 → 연필 → 버전 "새 버전" → 배포 (주소 유지)
+// 코드를 바꾸면(저장소 루트에서, 주소 유지):
+//   npx @google/clasp push && npx @google/clasp deploy -i AKfycbye_N1yFCk1X8ji0tTcEprtuJUFShcuJDMWgrXB78gHnNzvwdMicq6_-wI7P31m9JC-NQ
 const FOLDER_ID = '19K9Yrnc2utNKypJI-YqGnxmnVgU2qQp1';
 const MAX_BYTES = 20 * 1024 * 1024;
 const MEMBERS = ['dad', 'mom', 'daughter1', 'daughter2'];
