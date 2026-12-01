@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>보관소 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
+<style>
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0; }
+#upload, #view, .back { display: inline-block; text-decoration: none; margin: 1.5rem .25rem 0; font-family: inherit; font-size: 1.6rem; padding: .5rem 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+.back { font-size: 1.4rem; padding: .3rem 1.1rem; }
+#upload:disabled { opacity: .6; cursor: default; }
+#status { font-size: 1.3rem; min-height: 1.5em; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">보관소</p>
+<button id="upload" type="button">사진·파일 올리기</button>
+<a id="view" href="https://drive.google.com/drive/folders/19K9Yrnc2utNKypJI-YqGnxmnVgU2qQp1" target="_blank" rel="noopener">올린 자료 보기</a>
+<input id="file" type="file" multiple hidden>
+<p id="status" role="status"></p>
+<a class="back" href="./">처음으로</a>
+<script src="config.js"></script>
+<script>
+const MAX_BYTES = 20 * 1024 * 1024; // apps-script/Code.gs 와 같은 값
+const btn = document.getElementById('upload'), input = document.getElementById('file'), status = document.getElementById('status');
+
+const toBase64 = f => new Promise((ok, fail) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result.split(',')[1]);
+  r.onerror = () => fail(r.error);
+  r.readAsDataURL(f);
+});
+
+btn.onclick = () => input.click();
+input.onchange = async () => {
+  const files = [...input.files];
+  input.value = '';
+  if (!files.length) return;
+  if (!API_URL) { status.textContent = '업로드 주소가 아직 설정되지 않았어요.'; return; }
+  btn.disabled = true;
+  try {
+    for (const [i, f] of files.entries()) {
+      if (f.size > MAX_BYTES) throw new Error(`${f.name}: 20MB보다 커서 올릴 수 없어요.`);
+      status.textContent = `올리는 중… (${i + 1}/${files.length}) ${f.name}`;
+      // text/plain 이라 CORS 사전 요청 없이 Apps Script로 보낼 수 있음
+      const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ name: f.name, type: f.type, data: await toBase64(f) }) });
+      const out = await res.json();
+      if (!out.ok) throw new Error(`${f.name}: ${out.error}`);
+    }
+    status.textContent = `${files.length}개 올렸어요!`;
+  } catch (e) {
+    status.textContent = `업로드 실패 — ${e.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+};
+</script>
+</body>
+</html>
