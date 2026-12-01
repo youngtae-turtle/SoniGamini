@@ -3,24 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>곰김중무</title>
+<title>곰김중무 가족 연구소</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#FFD43B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="곰김중무">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <style>
 body { text-align: center; font-family: 'Gaegu', sans-serif; }
-h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; color: #4a3b2a; }
+h1 { word-break: keep-all; font-size: clamp(2.6rem, 11vw, 4.5rem); font-weight: 700; line-height: 1.25; margin: 0; padding: 1.5rem .5rem 0; color: #4a3b2a; }
+/* 색연필 형광펜 밑줄: 글자 아래쪽 절반에 highlight.svg, 줄이 바뀌면 줄마다 따로 칠함 */
+h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom .05em / 100% 55%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 #upload, #view, #family, #calendar { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 #upload:disabled { opacity: .6; cursor: default; }
 #status { font-size: 1.3rem; color: #4a3b2a; min-height: 1.5em; }
 </style>
 </head>
 <body>
-<h1>곰김중무</h1>
+<h1><span>곰김중무 가족 연구소</span></h1>
 <a id="family" href="family.html">가족 소개</a>
 <a id="calendar" href="calendar.html">달력</a>
 <button id="upload" type="button">사진·파일 올리기</button>
