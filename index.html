@@ -6,6 +6,10 @@
 <title>곰김중무</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="곰김중무">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
 <style>
 body { text-align: center; font-family: 'Gaegu', sans-serif; }
@@ -22,6 +26,7 @@ h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; color: #4a3b2a; }
 <input id="file" type="file" multiple hidden>
 <p id="status" role="status"></p>
 <script>
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 const UPLOAD_URL = 'https://script.google.com/macros/s/AKfycbztz9RJ5Ec6sCRqZbXdKotdIca3r9fzYh6R4Qp_Vgmgx_mYgrSDZTTH9BxVK8YoQZy0xQ/exec'; // apps-script/Code.gs 배포 URL
 const MAX_BYTES = 20 * 1024 * 1024; // apps-script/Code.gs 와 같은 값
 const btn = document.getElementById('upload'), input = document.getElementById('file'), status = document.getElementById('status');
