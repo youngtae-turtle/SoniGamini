@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가족 소개 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
+<style>
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; }
+h1 { font-size: 3rem; margin: 0; padding-top: 1.5rem; }
+.family { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; max-width: 720px; margin: 1.5rem auto; }
+.member { border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; padding: 1rem; }
+.photo { width: 110px; height: 110px; margin: 0 auto .5rem; border-radius: 50%; border: 2px solid #4a3b2a; background: #FFD43B; overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.member h2 { font-size: 1.8rem; margin: 0 0 .25rem; }
+.member p { font-size: 1.3rem; margin: 0 0 .5rem; white-space: pre-line; }
+button, .back { font-family: inherit; font-size: 1.3rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.back { display: inline-block; font-size: 1.4rem; }
+#status { font-size: 1.3rem; min-height: 1.5em; }
+dialog { font-family: inherit; color: inherit; border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; width: min(90vw, 360px); }
+dialog h2 { margin: 0 0 .75rem; font-size: 1.8rem; }
+dialog label { display: block; font-size: 1.3rem; margin: .75rem 0 .25rem; }
+dialog textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .4rem; }
+dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1>가족 소개</h1>
+<p id="status" role="status">불러오는 중…</p>
+<div class="family"></div>
+<a class="back" href="./">처음으로</a>
+
+<dialog id="editor">
+  <form id="form">
+    <h2 id="editor-title"></h2>
+    <div class="photo" id="preview"></div>
+    <label for="photo-input">프로필 사진</label>
+    <input id="photo-input" type="file" accept="image/*">
+    <label for="intro-input">한 줄 소개</label>
+    <textarea id="intro-input" rows="3" maxlength="200"></textarea>
+    <p id="form-error" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="save">저장</button>
+      <button type="button" id="cancel">취소</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script>
+const MEMBERS = [['dad', '아빠'], ['mom', '엄마'], ['daughter1', '큰딸'], ['daughter2', '작은딸']];
+const $ = id => document.getElementById(id);
+const grid = document.querySelector('.family'), status = $('status');
+let profiles = {}, editing = null, newPhoto = '';
+
+function photoBox(box, src, alt) {
+  box.replaceChildren();
+  if (src) { const img = new Image(); img.src = src; img.alt = alt; box.append(img); }
+}
+
+function render() {
+  grid.replaceChildren(...MEMBERS.map(([id, label]) => {
+    const p = profiles[id] || {};
+    const sec = document.createElement('section');
+    sec.className = 'member';
+    sec.innerHTML = '<div class="photo"></div><h2></h2><p></p><button type="button">수정</button>';
+    photoBox(sec.querySelector('.photo'), p.photo, `${label} 사진`);
+    sec.querySelector('h2').textContent = label;
+    sec.querySelector('p').textContent = p.intro || '소개를 적어주세요';
+    sec.querySelector('button').onclick = () => openEditor(id, label);
+    return sec;
+  }));
+}
+
+function openEditor(id, label) {
+  editing = id; newPhoto = '';
+  $('editor-title').textContent = `${label} 프로필 수정`;
+  photoBox($('preview'), (profiles[id] || {}).photo, `${label} 사진`);
+  $('photo-input').value = '';
+  $('intro-input').value = (profiles[id] || {}).intro || '';
+  $('form-error').textContent = '';
+  $('editor').showModal();
+}
+
+// 사진을 가운데 기준 정사각형 256px JPEG로 줄여서 보냄 (Apps Script 저장 한도 안쪽)
+async function toSquareJpeg(file, size = 256) {
+  const bmp = await createImageBitmap(file);
+  const s = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+$('photo-input').onchange = async () => {
+  const f = $('photo-input').files[0];
+  $('form-error').textContent = '';
+  if (!f) return;
+  try { newPhoto = await toSquareJpeg(f); photoBox($('preview'), newPhoto, '새 사진'); }
+  catch { newPhoto = ''; $('form-error').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라주세요.'; }
+};
+
+$('cancel').onclick = () => $('editor').close();
+
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('save').disabled = true;
+  $('form-error').textContent = '저장하는 중…';
+  try {
+    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'profile', who: editing, intro: $('intro-input').value.trim(), photo: newPhoto }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    profiles = out.profiles;
+    render();
+    $('editor').close();
+  } catch (err) {
+    $('form-error').textContent = `저장 실패 — ${err.message}`;
+  } finally {
+    $('save').disabled = false;
+  }
+};
+
+render();
+fetch(API_URL)
+  .then(r => r.json())
+  .then(out => { if (!out.ok) throw new Error(out.error); profiles = out.profiles; render(); status.textContent = ''; })
+  .catch(() => { status.textContent = '프로필을 불러오지 못했어요.'; });
+</script>
+</body>
+</html>
