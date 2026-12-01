@@ -9,13 +9,13 @@ const MAX_PHOTO_CHARS = 300 * 1024; // 브라우저에서 256px JPEG로 줄여 �
 const MAX_INTRO = 200;
 const MAX_EVENT_TEXT = 100;
 
-function doGet() {
-  return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_() });
-}
-
+// 모든 요청은 POST + 가족 비밀번호(key). 비밀번호는 스크립트 속성 FAMILY_PASSWORD 에만 둠 (코드·GitHub에 넣지 않음)
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
+    if (!checkKey_(body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
+    if (body.action === 'ping') return json_({ ok: true });
+    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
@@ -23,6 +23,14 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
+}
+
+function checkKey_(key) {
+  const pass = PropertiesService.getScriptProperties().getProperty('FAMILY_PASSWORD');
+  if (!pass) throw new Error('가족 비밀번호가 아직 설정되지 않았어요'); // 설정 전엔 아무도 못 들어오게
+  if (key === pass) return true;
+  Utilities.sleep(1000); // 비밀번호를 마구 대입해 보기 어렵게
+  return false;
 }
 
 function upload_({ name, type, data }) {

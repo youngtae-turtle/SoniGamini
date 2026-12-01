@@ -55,6 +55,7 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
 </dialog>
 
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const grid = document.querySelector('.family'), status = $('status');
@@ -114,9 +115,7 @@ $('form').onsubmit = async e => {
   $('save').disabled = true;
   $('form-error').textContent = '저장하는 중…';
   try {
-    const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'profile', who: editing, intro: $('intro-input').value.trim(), photo: newPhoto }) });
-    const out = await res.json();
-    if (!out.ok) throw new Error(out.error);
+    const out = await api({ action: 'profile', who: editing, intro: $('intro-input').value.trim(), photo: newPhoto });
     profiles = out.profiles;
     render();
     $('editor').close();
@@ -128,9 +127,8 @@ $('form').onsubmit = async e => {
 };
 
 render();
-fetch(API_URL)
-  .then(r => r.json())
-  .then(out => { if (!out.ok) throw new Error(out.error); profiles = out.profiles; render(); status.textContent = ''; })
+api({ action: 'load' })
+  .then(out => { profiles = out.profiles; render(); status.textContent = ''; })
   .catch(() => { status.textContent = '프로필을 불러오지 못했어요.'; });
 </script>
 </body>
