@@ -14,7 +14,7 @@
 <style>
 body { text-align: center; font-family: 'Gaegu', sans-serif; }
 h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; color: #4a3b2a; }
-#upload, #view, #family { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+#upload, #view, #family, #calendar { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 #upload:disabled { opacity: .6; cursor: default; }
 #status { font-size: 1.3rem; color: #4a3b2a; min-height: 1.5em; }
 </style>
@@ -22,6 +22,7 @@ h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; color: #4a3b2a; }
 <body>
 <h1>곰김중무</h1>
 <a id="family" href="family.html">가족 소개</a>
+<a id="calendar" href="calendar.html">달력</a>
 <button id="upload" type="button">사진·파일 올리기</button>
 <a id="view" href="https://drive.google.com/drive/folders/19K9Yrnc2utNKypJI-YqGnxmnVgU2qQp1" target="_blank" rel="noopener">올린 자료 보기</a>
 <input id="file" type="file" multiple hidden>

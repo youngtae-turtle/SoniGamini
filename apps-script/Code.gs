@@ -1,4 +1,4 @@
-// 곰김중무 사이트용: 파일 업로드(→ Drive 폴더) + 가족 프로필 읽기/저장
+// 곰김중무 사이트용: 파일 업로드(→ Drive 폴더) + 가족 프로필 + 가족 달력 읽기/저장
 // 배포: 웹 앱, 실행 사용자 = 나, 액세스 = 모든 사용자
 // 코드를 바꾸면(저장소 루트에서, 주소 유지):
 //   npx @google/clasp push && npx @google/clasp deploy -i AKfycbye_N1yFCk1X8ji0tTcEprtuJUFShcuJDMWgrXB78gHnNzvwdMicq6_-wI7P31m9JC-NQ
@@ -7,15 +7,18 @@ const MAX_BYTES = 20 * 1024 * 1024;
 const MEMBERS = ['dad', 'mom', 'daughter1', 'daughter2'];
 const MAX_PHOTO_CHARS = 300 * 1024; // 브라우저에서 256px JPEG로 줄여 보냄
 const MAX_INTRO = 200;
+const MAX_EVENT_TEXT = 100;
 
 function doGet() {
-  return json_({ ok: true, profiles: loadProfiles_() });
+  return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_() });
 }
 
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
+    if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
+    if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
     return json_(upload_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -35,31 +38,62 @@ function saveProfile_({ who, intro, photo }) {
   if (photo && (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > MAX_PHOTO_CHARS)) {
     throw new Error('사진 형식이 올바르지 않아요');
   }
-  const lock = LockService.getScriptLock();
-  lock.waitLock(10000); // 두 사람이 동시에 저장해도 서로 덮어쓰지 않게
-  try {
+  return withLock_(() => {
     const all = loadProfiles_();
     const prev = all[who] || {};
     all[who] = { intro: String(intro || '').slice(0, MAX_INTRO), photo: photo || prev.photo || '', updated: Date.now() };
     profileFile_().setContent(JSON.stringify(all));
     return all;
-  } finally {
-    lock.releaseLock();
-  }
+  });
 }
 
-// 프로필은 내 Drive의 "곰김중무-프로필.json" 한 파일에 저장 (업로드 폴더와 분리)
-function profileFile_() {
+// 달력 할 일: [{ id, who, date: 'YYYY-MM-DD', text, created }]
+function addEvent_({ who, date, text }) {
+  if (!MEMBERS.includes(who)) throw new Error('알 수 없는 가족이에요');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('날짜 형식이 올바르지 않아요');
+  text = String(text || '').trim().slice(0, MAX_EVENT_TEXT);
+  if (!text) throw new Error('할 일을 적어주세요');
+  return withLock_(() => {
+    const events = loadEvents_();
+    events.push({ id: Utilities.getUuid(), who, date, text, created: Date.now() });
+    eventFile_().setContent(JSON.stringify(events));
+    return events;
+  });
+}
+
+function deleteEvent_({ id }) {
+  return withLock_(() => {
+    const events = loadEvents_().filter(ev => ev.id !== id);
+    eventFile_().setContent(JSON.stringify(events));
+    return events;
+  });
+}
+
+// 두 사람이 동시에 저장해도 서로 덮어쓰지 않게
+function withLock_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+// 프로필·달력은 내 Drive의 JSON 파일 하나씩에 저장 (업로드 폴더와 분리)
+function jsonFile_(key, name, empty) {
   const props = PropertiesService.getScriptProperties();
-  const id = props.getProperty('PROFILE_FILE_ID');
+  const id = props.getProperty(key);
   if (id) return DriveApp.getFileById(id);
-  const file = DriveApp.createFile('곰김중무-프로필.json', '{}', MimeType.PLAIN_TEXT);
-  props.setProperty('PROFILE_FILE_ID', file.getId());
+  const file = DriveApp.createFile(name, empty, MimeType.PLAIN_TEXT);
+  props.setProperty(key, file.getId());
   return file;
 }
+const profileFile_ = () => jsonFile_('PROFILE_FILE_ID', '곰김중무-프로필.json', '{}');
+const eventFile_ = () => jsonFile_('EVENT_FILE_ID', '곰김중무-달력.json', '[]');
 
 function loadProfiles_() {
   return JSON.parse(profileFile_().getBlob().getDataAsString() || '{}');
+}
+
+function loadEvents_() {
+  return JSON.parse(eventFile_().getBlob().getDataAsString() || '[]');
 }
 
 function json_(obj) {
