@@ -78,8 +78,10 @@
     make('circle', { cx: 0, cy: 14, r: 11, 'stroke-width': 3 }, body); // 얼굴 테두리
     // 생일 왕관
     const crown = make('path', { d: 'M-9,4 L-10,-8 L-5,-2 L0,-11 L5,-2 L10,-8 L9,4 Z', fill: '#FFD43B', 'stroke-width': 2, display: 'none' }, body);
+    const hit = make('rect', { x: -16, y: 0, width: 32, height: 108, fill: 'transparent' }, svg);
+    hit.style.cssText = 'pointer-events:none;cursor:pointer';
     stage.append(svg);
-    return { svg, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
+    return { svg, hit, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
   }
 
   // 춤 동작: 위상 p 에서 관절 각도(도)와 몸 들썩임(bob)·기울기(tilt)
@@ -107,14 +109,16 @@
     l.upper.setAttribute('transform', `translate(${x} ${y}) rotate(${side * outer})`);
     l.lower.setAttribute('transform', `translate(0 ${l.upperLen}) rotate(${side * bend})`);
   }
+  const FEET = 106;
   function pose(f, m) {
-    f.body.setAttribute('transform', `translate(0 ${-m.bob}) rotate(${m.tilt} 0 ${HIP})`);
+    const fall = m.fall || 0;
+    f.body.setAttribute('transform', `rotate(${fall} 0 ${FEET}) translate(0 ${-m.bob - 20 * abs(fall) / 90}) rotate(${m.tilt} 0 ${HIP})`);
     setLimb(f.armL, -6, SHOULDER - 1, 1, m.ls, m.le); // 어깨는 옷 가장자리에서
     setLimb(f.armR, 6, SHOULDER - 1, -1, m.rs, m.re);
     setLimb(f.legL, -3, HIP, 1, m.lh, -m.lk);
     setLimb(f.legR, 3, HIP, -1, m.rh, -m.rk);
     // 오른팔은 -(어깨+팔꿈치) 만큼, 몸은 tilt 만큼 돌아가 있으니 그만큼 되돌려야 가방이 곧게 늘어짐
-    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt})`);
+    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt - fall})`);
   }
 
   const dancers = FAMILY.map(figure);
@@ -177,6 +181,39 @@
 
   dancers.forEach((f, i) => { f.phase = rand(0, 6); f.waiting = true; f.hold = 0; f.wakeAt = now() + i * rand(.5, 2); });
 
+  // ---- 누르면 넘어짐: 허우적거리며 점점 빨리 쓰러지고 → 바닥에서 살짝 튀고 → 잠깐 뻗어 있다가 → 털고 일어남 ----
+  const FALL = .55, BOUNCE = .3, LIE = 1.8, RISE = .8;
+  function fallPose(f, t) {
+    const s = t - f.fallAt;
+    let a, limbs;
+    if (s < FALL) {
+      const k = s / FALL; a = 90 * k * k; // 중력처럼 갈수록 빨라짐
+      limbs = { ls: 130 + 25 * sin(s * 30), le: 40, rs: 130 - 25 * sin(s * 30), re: 40, lh: 20, lk: 50, rh: 10, rk: 30 };
+    } else if (s < FALL + BOUNCE) {
+      a = 90 - 10 * sin(Math.PI * (s - FALL) / BOUNCE);
+      limbs = { ls: 110, le: 30, rs: 110, re: 30, lh: 18, lk: 25, rh: 8, rk: 15 };
+    } else if (s < FALL + BOUNCE + LIE) {
+      a = 90;
+      limbs = { ls: 95, le: 15, rs: 70, re: 25, lh: 14, lk: 12, rh: 4, rk: 8 };
+    } else {
+      const k = Math.min(1, (s - FALL - BOUNCE - LIE) / RISE), e = k * k * (3 - 2 * k);
+      a = 90 * (1 - e);
+      limbs = { ...MOVES.walk(0), lk: 40 * (1 - e), rk: 40 * (1 - e) };
+    }
+    return { m: { ...limbs, bob: 0, tilt: 0, fall: f.fallDir * a }, done: s >= FALL + BOUNCE + LIE + RISE };
+  }
+  function knockDown(f, e) {
+    if (f.waiting || !f.cur || f.fallAt != null) return;
+    if (f.group) endGroup(); // 손잡고 있었으면 다 같이 손을 놓음
+    // 누른 쪽 반대로 쓰러짐 (몸이 거울처럼 뒤집혀 있으면 회전 방향도 뒤집음)
+    f.fallDir = (e.clientX > f.x ? -1 : 1) * (f.facing < 0 ? -1 : 1);
+    f.fallAt = now();
+  }
+  dancers.forEach(f => {
+    f.hit.style.pointerEvents = 'all';
+    f.hit.addEventListener('pointerdown', e => { e.preventDefault(); knockDown(f, e); });
+  });
+
   // ---- 가끔 2~4명이 나란히 서서 손잡고 춤추기 ----
   // 모이는 동안은 각자 자리(slotX)로 걸어가고, 다 모이면 같은 박자로 발을 구르며 함께 좌우로 흔들림
   const ARM1 = 16, ARM2 = 15;                                  // 위팔·아래팔 (limb 과 같은 길이)
@@ -189,7 +226,9 @@
     nextGroupAt = t + rand(15, 35);
     const n = 2 + Math.floor(Math.random() * 3);
     const mixed = dancers.slice().sort(() => Math.random() - .5);
-    const members = [...mixed.filter(f => !f.waiting), ...mixed.filter(f => f.waiting)].slice(0, n); // 화면에 있는 사람 먼저
+    const up = mixed.filter(f => f.fallAt == null); // 넘어져 있는 사람은 빼고
+    const members = [...up.filter(f => !f.waiting), ...up.filter(f => f.waiting)].slice(0, n); // 화면에 있는 사람 먼저
+    if (members.length < 2) return;
     members.forEach(f => { if (f.waiting) enter(f); });
     members.sort((a, b) => a.x - b.x);
     // 이웃끼리 어깨 사이 = 양쪽 어깨폭 + 팔 길이의 70% 씩 (팔을 조금 굽혀 손이 닿는 거리)
@@ -249,6 +288,17 @@
     }
     for (const f of dancers) {
       if (f.waiting) { if (t >= f.wakeAt) enter(f); else continue; }
+      if (f.fallAt != null) { // 넘어지는 중: 미끄러지듯 멈추고 넘어짐 동작만
+        const { m, done } = fallPose(f, t), w = widthOf(f);
+        f.vel = ease(f.vel, 0, 6, dt);
+        f.x += f.vel * dt;
+        for (const k in m) f.cur[k] = ease(f.cur[k] ?? m[k], m[k], 14, dt);
+        f.cur.fall = m.fall; // 쓰러지는 각도는 그대로 따라감 (부드럽게 하면 굼떠 보임)
+        f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.facing})`;
+        pose(f, f.cur);
+        if (done) { f.fallAt = null; f.cur.fall = 0; change(f); }
+        continue;
+      }
       const g = f.group;
       if (g) { // 내 자리로 가서 앞을 보고 서기
         const goal = f.slotX + (g.formed ? g.sway : 0), d = goal - f.x;
