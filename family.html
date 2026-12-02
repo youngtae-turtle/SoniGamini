@@ -10,16 +10,17 @@
 <meta name="theme-color" content="#FFD43B">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu&display=swap">
 <style>
+[hidden] { display: none !important; }
 body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; }
 h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
 h1 a { color: inherit; text-decoration: none; }
 .subtitle { font-size: 2rem; margin: 0; }
 .family { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; max-width: 720px; margin: 1.5rem auto; }
-.member { border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; padding: 1rem; }
+.member { border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; padding: .6rem .6rem .7rem; }
 .photo { width: 110px; height: 110px; margin: 0 auto .5rem; border-radius: 50%; border: 2px solid #4a3b2a; background: #FFD43B; overflow: hidden; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.member h2 { font-size: 1.8rem; margin: 0 0 .25rem; }
-.member p { font-size: 1.3rem; margin: 0 0 .5rem; white-space: pre-line; }
+.member h2 { font-size: 1.6rem; margin: 0; line-height: 1.2; }
+.member p { font-size: 1.2rem; margin: 0 0 .3rem; white-space: pre-line; line-height: 1.25; }
 button, .back { font-family: inherit; font-size: 1.3rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
 .back { display: inline-block; font-size: 1.4rem; }
@@ -28,7 +29,19 @@ dialog { font-family: inherit; color: inherit; border: 2px solid #4a3b2a; border
 dialog h2 { margin: 0 0 .75rem; font-size: 1.8rem; }
 dialog label { display: block; font-size: 1.3rem; margin: .75rem 0 .25rem; }
 dialog input:not([type=file]) { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .5rem; }
-.member .birth { font-size: 1.1rem; margin: 0 0 .25rem; }
+.member .birth { font-size: 1.1rem; margin: 0; }
+/* 기분: 사진 머리 위에 걸친 이모지 배지 */
+.face { position: relative; width: 84px; margin: .6rem auto .3rem; }
+.face .photo { width: 84px; height: 84px; margin: 0; }
+.mood { position: absolute; top: -.7rem; right: -.8rem; font-size: 1.9rem; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.member .wish { display: inline-block; font-size: 1.15rem; background: #fff; border: 2px dashed #4a3b2a; border-radius: .8rem; padding: .05rem .6rem; margin: .2rem 0 .35rem; }
+.member .btns { display: flex; gap: .4rem; justify-content: center; }
+.member button { font-size: 1.15rem; padding: .15rem .8rem; }
+.moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
+.moods button { display: flex; flex-direction: column; align-items: center; padding: .3rem 0; border-radius: .8rem; background: #fff; font-size: 1.1rem; }
+.moods button span { font-size: 2rem; }
+.moods button[aria-pressed=true] { background: #FFD43B; }
+dialog select { width: 100%; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .5rem; background: #fff; }
 dialog textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .4rem; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
 </style>
@@ -60,12 +73,35 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
   </form>
 </dialog>
 
+<dialog id="mood-dlg">
+  <form id="mood-form">
+    <h2>오늘 기분은?</h2>
+    <div class="moods" id="moods"></div>
+    <div id="wish-box" hidden>
+      <label for="wish-kind">무엇을 요청할까요?</label>
+      <select id="wish-kind"></select>
+      <label for="wish-input">내용</label>
+      <input id="wish-input" type="text" maxlength="60" placeholder="예: 떡볶이">
+    </div>
+    <p id="mood-error" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="mood-save">저장</button>
+      <button type="button" id="mood-clear">기분 지우기</button>
+      <button type="button" id="mood-cancel">닫기</button>
+    </div>
+  </form>
+</dialog>
+
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const grid = document.querySelector('.family'), status = $('status');
 let profiles = {}, editing = null, newPhoto = '';
+// 서버 MOODS·WISH_KINDS 와 같은 이름
+const MOOD = { 좋아: '😊', 신나: '😆', 그냥: '😐', 슬퍼: '😢', 화나: '😠', 피곤: '😴', 요청: '🙏' };
+const WISH = { 먹고: ['🍕', '먹고 싶어요'], 가고: ['🚗', '가고 싶어요'], 갖고: ['🎁', '갖고 싶어요'], 기타: ['💬', '부탁해요'] };
+let pickedMood = '';
 
 function photoBox(box, src, alt) {
   box.replaceChildren();
@@ -77,13 +113,29 @@ function render() {
     const p = profiles[id] || {}, name = p.name || label;
     const sec = document.createElement('section');
     sec.className = 'member';
-    sec.innerHTML = '<div class="photo"></div><h2></h2><p class="birth"></p><p class="intro"></p><button type="button">수정</button>';
+    sec.innerHTML = '<div class="face"><div class="photo"></div><span class="mood"></span></div><h2></h2><p class="birth"></p><p class="wish" hidden></p><p class="intro"></p><div class="btns"><button type="button" class="edit">수정</button></div>';
     photoBox(sec.querySelector('.photo'), p.photo, `${name} 사진`);
     sec.querySelector('h2').textContent = name;
+    if (MOOD[p.mood]) {
+      const m = sec.querySelector('.mood');
+      m.textContent = MOOD[p.mood];
+      m.title = m.ariaLabel = `기분: ${p.mood}`;
+    }
+    if (p.mood === '요청' && p.wish) {
+      const w = sec.querySelector('.wish');
+      w.hidden = false;
+      const [icon, verb] = WISH[p.wishKind] || WISH.기타;
+      w.textContent = `${icon} ${p.wish}`;
+      w.title = verb;
+    }
+    if (id === me()) { // 기분은 본인만
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: '기분', onclick: openMood });
+      sec.querySelector('.btns').prepend(b);
+    }
     sec.querySelector('.birth').textContent = p.birth ? `🎂 ${p.birth.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일')}` : '';
     sec.querySelector('.intro').textContent = p.intro || '소개를 적어주세요';
     // 내 프로필만 고칠 수 있음 (아빠·엄마는 모두). 서버도 같은 규칙으로 확인함
-    const edit = sec.querySelector('button');
+    const edit = sec.querySelector('.edit');
     if (id === me() || isAdmin()) edit.onclick = () => openEditor(id, name);
     else edit.remove();
     return sec;
@@ -137,6 +189,51 @@ $('form').onsubmit = async e => {
     $('save').disabled = false;
   }
 };
+
+// 기분 고르기: '요청'을 고르면 무엇을·내용 칸이 나옴
+$('wish-kind').append(...Object.entries(WISH).map(([k, v]) => new Option(v.join(' '), k)));
+function pickMood(m) {
+  pickedMood = m;
+  for (const b of $('moods').children) b.ariaPressed = String(b.dataset.mood === m);
+  $('wish-box').hidden = m !== '요청';
+}
+$('moods').append(...Object.entries(MOOD).map(([k, v]) => {
+  const b = Object.assign(document.createElement('button'), { type: 'button', onclick: () => pickMood(k) });
+  b.dataset.mood = k;
+  b.innerHTML = `<span>${v}</span>`;
+  b.append(k);
+  return b;
+}));
+function openMood() {
+  const p = profiles[me()] || {};
+  pickMood(p.mood || '');
+  $('wish-kind').value = p.wishKind || '먹고';
+  $('wish-input').value = p.wish || '';
+  $('mood-error').textContent = '';
+  $('mood-dlg').showModal();
+}
+async function saveMood(mood) {
+  if (mood === '요청' && !$('wish-input').value.trim()) { $('mood-error').textContent = '요청 내용을 적어주세요'; return; }
+  $('mood-save').disabled = $('mood-clear').disabled = true;
+  $('mood-error').textContent = '저장하는 중…';
+  try {
+    const out = await api({ action: 'mood', mood, wishKind: $('wish-kind').value, wish: $('wish-input').value.trim() });
+    profiles = out.profiles;
+    render();
+    $('mood-dlg').close();
+  } catch (err) {
+    $('mood-error').textContent = `저장 실패 — ${err.message}`;
+  } finally {
+    $('mood-save').disabled = $('mood-clear').disabled = false;
+  }
+}
+$('mood-form').onsubmit = e => {
+  e.preventDefault();
+  if (!pickedMood) { $('mood-error').textContent = '기분을 골라주세요'; return; }
+  saveMood(pickedMood);
+};
+$('mood-clear').onclick = () => saveMood('');
+$('mood-cancel').onclick = () => $('mood-dlg').close();
 
 unlocked.then(render); // 로그인 후에 그려야 내 카드에만 수정 버튼이 붙음
 api({ action: 'load' })

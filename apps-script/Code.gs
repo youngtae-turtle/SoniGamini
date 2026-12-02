@@ -10,6 +10,9 @@ const MAX_PHOTO_CHARS = 300 * 1024; // 브라우저에서 256px JPEG로 줄여 �
 const MAX_INTRO = 200;
 const MAX_NAME = 20;
 const MAX_EVENT_TEXT = 100;
+const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤', '요청']; // '요청'이면 wishKind + wish 를 함께 받음
+const WISH_KINDS = ['먹고', '가고', '갖고', '기타'];
+const MAX_WISH = 60;
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
 // (body.who 는 프로필·달력의 대상이라 접속자는 user 로 따로 받음)
@@ -21,6 +24,7 @@ function doPost(e) {
     if (body.action === 'set-password') return json_(setPassword_(body));
     if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
+    if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
     if (body.action === 'daily-list') return json_({ ok: true, posts: loadPosts_(), profiles: loadProfiles_() });
@@ -84,12 +88,29 @@ function saveProfile_({ user, who, name, birth, intro, photo }) {
     const all = loadProfiles_();
     const prev = all[who] || {};
     all[who] = {
+      ...prev, // 기분·요청은 그대로 둠
       name: String(name || '').trim().slice(0, MAX_NAME),
       birth: birth || '',
       intro: String(intro || '').slice(0, MAX_INTRO),
       photo: photo || prev.photo || '',
       updated: Date.now(),
     };
+    profileFile_().setContent(JSON.stringify(all));
+    return all;
+  });
+}
+
+// 기분은 본인만 바꿈. mood 가 비면 기분 지우기
+function saveMood_({ user, mood, wishKind, wish }) {
+  mood = String(mood || '');
+  if (mood && !MOODS.includes(mood)) throw new Error('알 수 없는 기분이에요');
+  const isWish = mood === '요청';
+  wish = isWish ? String(wish || '').trim().slice(0, MAX_WISH) : '';
+  if (isWish && !WISH_KINDS.includes(wishKind)) throw new Error('무엇을 요청할지 골라주세요');
+  if (isWish && !wish) throw new Error('요청 내용을 적어주세요');
+  return withLock_(() => {
+    const all = loadProfiles_();
+    all[user] = { ...(all[user] || {}), mood, wishKind: isWish ? wishKind : '', wish, moodAt: Date.now() };
     profileFile_().setContent(JSON.stringify(all));
     return all;
   });
