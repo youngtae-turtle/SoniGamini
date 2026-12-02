@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>여행기록 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+[hidden] { display: none !important; }
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; background: #FFF8E7; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0; }
+main { max-width: 720px; margin: 1rem auto 0; }
+button, .back { font-family: inherit; font-size: 1.3rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+button.plain { background: #fff; }
+.back { display: inline-block; margin-top: 1.5rem; font-size: 1.4rem; }
+#status { font-size: 1.3rem; min-height: 1.5em; margin: .5rem 0; }
+/* 여행 목록: 표지 사진 + 이름·장소·날짜 */
+#trips { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 1rem; }
+#trips a { display: block; text-decoration: none; color: inherit; background: #fff; border: 2.5px solid #4a3b2a; border-radius: 1.2rem; overflow: hidden; text-align: left; box-shadow: 3px 4px 0 rgba(74,59,42,.25); }
+#trips a:hover, #trips a:focus-visible { transform: rotate(-1deg) scale(1.02); }
+.cover { aspect-ratio: 4 / 3; background: #D0EBFF; display: grid; place-items: center; font-size: 3rem; overflow: hidden; }
+.cover img, .album img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#trips .info { padding: .5rem .8rem .7rem; }
+#trips h2 { font-size: 1.6rem; margin: 0; line-height: 1.2; }
+.meta { font-size: 1.15rem; margin: .15rem 0 0; opacity: .85; }
+.who { font-size: 1.1rem; margin: .25rem 0 0; }
+.who span { display: inline-block; background: #FFF3BF; border-radius: 999px; padding: 0 .5rem; margin: .1rem .15rem 0 0; }
+.empty { font-size: 1.5rem; opacity: .7; }
+/* 여행 하나 (일지) */
+#detail { text-align: left; }
+#detail h2 { font-size: 2.4rem; margin: .5rem 0 0; text-align: center; }
+#detail .meta, #detail .who { text-align: center; font-size: 1.3rem; }
+#detail .meta { white-space: pre-line; }
+.story { white-space: pre-wrap; font-size: 1.45rem; line-height: 1.5; background: #fff; border: 2px dashed #4a3b2a; border-radius: 1rem; padding: .8rem 1rem; margin: 1rem 0; }
+.story:empty::before { content: '아직 여행 이야기가 없어요. 수정하기에서 적어 보세요!'; opacity: .5; }
+.album { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .5rem; }
+.album figure { margin: 0; position: relative; aspect-ratio: 1; border-radius: .8rem; overflow: hidden; background: #E7F5FF; display: grid; place-items: center; font-size: 1.1rem; }
+.album figure button.photo { all: unset; display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.album .x { position: absolute; top: .3rem; right: .3rem; font-size: 1rem; padding: 0 .5rem; background: #fff; }
+.tools { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin: 1rem 0; }
+#up-msg { text-align: center; font-size: 1.2rem; min-height: 1.4em; }
+/* 글쓰기 창 */
+dialog { font-family: inherit; color: inherit; border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; width: min(92vw, 460px); }
+dialog h2 { margin: 0 0 .5rem; font-size: 1.8rem; text-align: center; }
+dialog label { display: block; font-size: 1.3rem; margin: .6rem 0 .2rem; }
+dialog input[type=text], dialog input[type=date], dialog textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.35rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .6rem; background: #fff; }
+dialog form { text-align: left; }
+dialog .dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
+dialog input[type=date] { min-width: 0; font-size: 1.15rem; padding: .3rem .4rem; }
+dialog .members { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 1.3rem; }
+dialog .members label { display: inline-flex; gap: .3rem; align-items: center; margin: 0; }
+dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
+#form-msg { min-height: 1.4em; font-size: 1.2rem; margin: .4rem 0 0; text-align: center; }
+#viewer { width: min(96vw, 1000px); padding: .5rem; background: #222; border: 0; }
+#viewer img { display: block; max-width: 100%; max-height: 82vh; margin: 0 auto; }
+#viewer button { display: block; margin: .5rem auto 0; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">여행기록</p>
+<main>
+  <p id="status" role="status">불러오는 중…</p>
+  <!-- 여행 목록 -->
+  <section id="list-view">
+    <button type="button" id="new">✈️ 새 여행 기록하기</button>
+    <ul id="trips" aria-label="여행 목록"></ul>
+  </section>
+  <!-- 여행 하나: 주소가 travel.html#여행아이디 이면 보임 (뒤로 가기로 목록으로) -->
+  <section id="detail" hidden>
+    <p style="text-align:left;margin:0"><a href="#" class="back" style="margin:0;font-size:1.2rem">← 여행 목록</a></p>
+    <h2 id="d-title"></h2>
+    <p class="meta" id="d-meta"></p>
+    <p class="who" id="d-who"></p>
+    <div class="story" id="d-story"></div>
+    <div class="album" id="d-album"></div>
+    <p id="up-msg" role="status"></p>
+    <div class="tools">
+      <button type="button" id="add-photo">📷 사진 추가</button>
+      <button type="button" class="plain" id="edit">✏️ 수정하기</button>
+      <button type="button" class="plain" id="remove">🗑️ 여행 지우기</button>
+    </div>
+    <input type="file" id="files" accept="image/*" multiple hidden>
+  </section>
+</main>
+<a class="back" href="./">처음으로</a>
+
+<dialog id="editor">
+  <form id="form">
+    <h2 id="form-title">새 여행</h2>
+    <label for="f-title">여행 이름</label>
+    <input type="text" id="f-title" maxlength="40" required placeholder="예: 여름 제주 여행">
+    <label for="f-place">어디로?</label>
+    <input type="text" id="f-place" maxlength="40" placeholder="예: 제주도 서귀포">
+    <div class="dates">
+      <div><label for="f-start">떠난 날</label><input type="date" id="f-start" required></div>
+      <div><label for="f-end">돌아온 날</label><input type="date" id="f-end"></div>
+    </div>
+    <label>누구랑?</label>
+    <div class="members" id="f-members"></div>
+    <label for="f-story">여행 이야기</label>
+    <textarea id="f-story" rows="7" maxlength="3000" placeholder="무엇을 했고, 무엇을 먹었고, 어떤 게 제일 재밌었나요?"></textarea>
+    <p id="form-msg" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="save">저장</button>
+      <button type="button" class="plain" id="cancel">취소</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="viewer" aria-label="사진 크게 보기"><img alt=""><button type="button" class="plain">닫기</button></dialog>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+let trips = [], profiles = {}, editing = null;
+const nameOf = id => (profiles[id] || {}).name || memberName(id);
+const canEdit = t => t.user === me() || isAdmin();
+
+// 2026-08-01 ~ 2026-08-04 → "2026년 8월 1일 ~ 8월 4일 · 3박 4일"
+function when(t) {
+  const [y1, m1, d1] = t.start.split('-').map(Number), [y2, m2, d2] = t.end.split('-').map(Number);
+  const nights = Math.round((new Date(y2, m2 - 1, d2) - new Date(y1, m1 - 1, d1)) / 864e5);
+  const to = t.end === t.start ? '' : ` ~ ${y2 !== y1 ? `${y2}년 ` : ''}${m2}월 ${d2}일`;
+  return `${y1}년 ${m1}월 ${d1}일${to} · ${nights ? `${nights}박 ${nights + 1}일` : '당일치기'}`;
+}
+const whoChips = t => t.members.map(m => el('span', { textContent: nameOf(m) }));
+
+// ---- 사진: 화면에 가까워지면 받아오고, 한 번 받은 건 이 기기에 보관 (올린 사진은 바뀌지 않음) ----
+const mem = new Map();
+async function tripPhoto(id, fileId) {
+  if (mem.has(fileId)) return mem.get(fileId);
+  const key = `/trip-photo/${fileId}`;
+  const store = 'caches' in window ? await caches.open('trip-photos').catch(() => null) : null;
+  const hit = store && await store.match(key);
+  const photo = hit ? await hit.text() : (await api({ action: 'trip-photo', id, fileId })).photo;
+  if (store && !hit) store.put(key, new Response(photo)).catch(() => {});
+  mem.set(fileId, photo);
+  return photo;
+}
+const seen = new IntersectionObserver(entries => entries.forEach(async en => {
+  if (!en.isIntersecting) return;
+  seen.unobserve(en.target);
+  const box = en.target;
+  try { box.replaceChildren(el('img', { src: await tripPhoto(box.dataset.trip, box.dataset.file), alt: box.dataset.alt || '' })); }
+  catch { box.textContent = '사진을 못 불러왔어요'; }
+}), { rootMargin: '400px' });
+const lazyPhoto = (box, trip, fileId, alt) => { Object.assign(box.dataset, { trip, file: fileId, alt }); seen.observe(box); return box; };
+
+// ---- 목록 / 여행 하나: 주소 # 로 나눔 ----
+function render() {
+  const id = decodeURIComponent(location.hash.slice(1)), trip = trips.find(t => t.id === id);
+  $('list-view').hidden = !!trip; $('detail').hidden = !trip;
+  if (trip) return renderDetail(trip);
+  const sorted = trips.slice().sort((a, b) => b.start.localeCompare(a.start)); // 최근 여행부터
+  $('trips').replaceChildren(...(sorted.length ? sorted.map(t => {
+    const cover = el('div', { className: 'cover', textContent: '🧳' });
+    if (t.photos.length) lazyPhoto(cover, t.id, t.photos[0], `${t.title} 표지`);
+    return el('li', {}, el('a', { href: `#${encodeURIComponent(t.id)}` }, cover,
+      el('div', { className: 'info' }, el('h2', { textContent: t.title }),
+        el('p', { className: 'meta', textContent: `${t.place ? `📍 ${t.place} · ` : ''}${when(t)}` }),
+        el('p', { className: 'who' }, ...whoChips(t)))));
+  }) : [el('li', { className: 'empty', textContent: '아직 여행 기록이 없어요. 첫 여행을 남겨 보세요!' })]));
+}
+
+function renderDetail(t) {
+  $('d-title').textContent = `✈️ ${t.title}`;
+  $('d-meta').textContent = `${t.place ? `📍 ${t.place}
+` : ''}🗓️ ${when(t)}`;
+  $('d-who').replaceChildren(...(t.members.length ? whoChips(t) : []));
+  $('d-story').textContent = t.story || '';
+  $('d-album').replaceChildren(...t.photos.map((f, i) => {
+    const fig = el('figure', {}, lazyPhoto(el('button', { type: 'button', className: 'photo', textContent: '📷', ariaLabel: `사진 ${i + 1} 크게 보기` }), t.id, f, `${t.title} 사진 ${i + 1}`));
+    fig.firstChild.onclick = async () => { $('viewer').querySelector('img').src = await tripPhoto(t.id, f); $('viewer').showModal(); };
+    if (canEdit(t)) fig.append(el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: `사진 ${i + 1} 지우기`,
+      onclick: () => confirm('이 사진을 지울까요?') && send({ action: 'trip-photo-delete', id: t.id, fileId: f }) }));
+    return fig;
+  }));
+  $('edit').hidden = $('remove').hidden = !canEdit(t);
+  $('add-photo').hidden = t.photos.length >= 30;
+}
+addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+$('viewer').querySelector('button').onclick = () => $('viewer').close();
+
+// ---- 저장 ----
+async function send(body, btn) {
+  if (btn) btn.disabled = true;
+  try { trips = (await api(body)).trips; render(); return true; }
+  catch (err) { alert(`저장하지 못했어요 — ${err.message}`); }
+  finally { if (btn) btn.disabled = false; }
+}
+
+$('f-members').append(...MEMBERS.map(([id]) => el('label', {}, el('input', { type: 'checkbox', value: id }), nameOf(id))));
+function openEditor(t) {
+  editing = t || null;
+  $('form-title').textContent = t ? '여행 고치기' : '새 여행';
+  $('f-title').value = t ? t.title : '';
+  $('f-place').value = t ? t.place : '';
+  $('f-start').value = t ? t.start : '';
+  $('f-end').value = t ? t.end : '';
+  $('f-story').value = t ? t.story : '';
+  for (const c of $('f-members').querySelectorAll('input')) c.checked = t ? t.members.includes(c.value) : true; // 새 여행은 모두 같이 간 걸로
+  for (const l of $('f-members').querySelectorAll('label')) l.lastChild.textContent = nameOf(l.firstChild.value);
+  $('form-msg').textContent = '';
+  $('editor').showModal();
+}
+$('new').onclick = () => openEditor();
+$('edit').onclick = () => openEditor(trips.find(t => t.id === decodeURIComponent(location.hash.slice(1))));
+$('cancel').onclick = () => $('editor').close();
+$('f-start').onchange = () => { if (!$('f-end').value || $('f-end').value < $('f-start').value) $('f-end').value = $('f-start').value; };
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if ($('f-end').value && $('f-end').value < $('f-start').value) { $('form-msg').textContent = '돌아온 날이 떠난 날보다 빨라요'; return; }
+  $('save').disabled = true; $('form-msg').textContent = '저장하는 중…';
+  try {
+    const before = new Set(trips.map(t => t.id));
+    trips = (await api({ action: 'trip-save', id: editing && editing.id, title: $('f-title').value.trim(), place: $('f-place').value.trim(),
+      start: $('f-start').value, end: $('f-end').value || $('f-start').value, story: $('f-story').value,
+      members: [...$('f-members').querySelectorAll('input:checked')].map(c => c.value) })).trips;
+    $('editor').close();
+    const made = trips.find(t => !before.has(t.id)); // 새로 만든 여행이면 그 일지로 바로 이동
+    if (made) location.hash = encodeURIComponent(made.id); else render();
+  } catch (err) { $('form-msg').textContent = `저장하지 못했어요 — ${err.message}`; }
+  finally { $('save').disabled = false; }
+};
+$('remove').onclick = async () => {
+  const t = trips.find(t => t.id === decodeURIComponent(location.hash.slice(1)));
+  if (t && confirm(`'${t.title}' 여행 기록과 사진을 모두 지울까요?`) && await send({ action: 'trip-delete', id: t.id }, $('remove'))) location.hash = '';
+};
+
+// ---- 사진 올리기: 긴 변 1600px JPEG로 줄여서 한 장씩 ----
+async function shrink(file) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = Object.assign(document.createElement('canvas'), { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close();
+  return c.toDataURL('image/jpeg', 0.85);
+}
+$('add-photo').onclick = () => $('files').click();
+$('files').onchange = async () => {
+  const id = decodeURIComponent(location.hash.slice(1)), files = [...$('files').files];
+  $('files').value = '';
+  $('add-photo').disabled = true;
+  let done = 0, failed = 0;
+  for (const f of files) {
+    $('up-msg').textContent = `사진 올리는 중… ${done + failed + 1} / ${files.length}`;
+    try { trips = (await api({ action: 'trip-photo-add', id, photo: await shrink(f) })).trips; done++; render(); }
+    catch (err) { failed++; if (/까지예요/.test(err.message)) { $('up-msg').textContent = err.message; break; } }
+  }
+  if (!/까지예요/.test($('up-msg').textContent)) $('up-msg').textContent = failed ? `${done}장 올렸고 ${failed}장은 못 올렸어요` : `${done}장 올렸어요`;
+  $('add-photo').disabled = false;
+};
+
+cachedApi('trip-list', out => { trips = out.trips || []; profiles = out.profiles || {}; render(); $('status').textContent = ''; })
+  .catch(() => { $('status').textContent = '여행기록을 불러오지 못했어요.'; });
+</script>
+</body>
+</html>

@@ -26,6 +26,12 @@ function doPost(e) {
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
     if (body.action === 'translate') return json_({ ok: true, text: translate_(body) });
+    if (body.action === 'trip-list') return json_({ ok: true, trips: loadTrips_(), profiles: loadProfiles_() });
+    if (body.action === 'trip-save') return json_({ ok: true, trips: saveTrip_(body) });
+    if (body.action === 'trip-delete') return json_({ ok: true, trips: deleteTrip_(body) });
+    if (body.action === 'trip-photo-add') return json_({ ok: true, trips: addTripPhoto_(body) });
+    if (body.action === 'trip-photo') return json_({ ok: true, photo: tripPhoto_(body) });
+    if (body.action === 'trip-photo-delete') return json_({ ok: true, trips: deleteTripPhoto_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
     if (body.action === 'daily-list') return json_({ ok: true, posts: loadPosts_(), profiles: loadProfiles_() });
@@ -269,6 +275,79 @@ function deletePost_({ user, id }) {
     if (!canEdit_(user, post.user)) throw new Error('내가 올린 사진만 지울 수 있어요');
     try { DriveApp.getFileById(post.fileId).setTrashed(true); } catch (err) {} // 사진 파일이 이미 없어도 글은 지움
     return savePosts_(posts.filter(p => p.id !== id));
+  });
+}
+
+// 여행기록: [{ id, user, title, place, start, end, members: [아이디], story, photos: [fileId], created }]
+// 사진은 일상기록과 같은 비공개 Drive 폴더에, 이 스크립트를 거쳐서만 보여줌
+const MAX_TRIP_STORY = 3000;
+const MAX_TRIP_PHOTOS = 30;
+const tripFile_ = () => jsonFile_('TRIP_FILE_ID', '곰김중무-여행기록.json', '[]');
+const loadTrips_ = () => readJson_(tripFile_, 'json:trips', '[]');
+const saveTrips_ = trips => writeJson_(tripFile_, 'json:trips', trips);
+function findTrip_(trips, id) {
+  const trip = trips.find(t => t.id === id);
+  if (!trip) throw new Error('지워졌거나 없는 여행이에요');
+  return trip;
+}
+
+function saveTrip_({ user, id, title, place, start, end, members, story }) {
+  title = String(title || '').trim().slice(0, 40);
+  if (!title) throw new Error('여행 이름을 적어주세요');
+  const date = /^\d{4}-\d{2}-\d{2}$/;
+  if (!date.test(String(start)) || !date.test(String(end || start))) throw new Error('날짜를 골라주세요');
+  if (String(end || start) < start) throw new Error('끝나는 날이 시작하는 날보다 빨라요');
+  const fields = { title, place: String(place || '').trim().slice(0, 40), start, end: end || start,
+    members: (Array.isArray(members) ? members : []).filter(m => MEMBERS.includes(m)),
+    story: String(story || '').slice(0, MAX_TRIP_STORY) };
+  return withLock_(() => {
+    const trips = loadTrips_();
+    if (id) {
+      const trip = findTrip_(trips, id);
+      if (!canEdit_(user, trip.user)) throw new Error('만든 사람과 아빠·엄마만 고칠 수 있어요');
+      Object.assign(trip, fields);
+    } else trips.push({ id: Utilities.getUuid(), user, ...fields, photos: [], created: Date.now() });
+    return saveTrips_(trips);
+  });
+}
+
+function deleteTrip_({ user, id }) {
+  return withLock_(() => {
+    const trips = loadTrips_(), trip = findTrip_(trips, id);
+    if (!canEdit_(user, trip.user)) throw new Error('만든 사람과 아빠·엄마만 지울 수 있어요');
+    trip.photos.forEach(f => { try { DriveApp.getFileById(f).setTrashed(true); } catch (err) {} });
+    return saveTrips_(trips.filter(t => t.id !== id));
+  });
+}
+
+// 사진은 한 장씩 올림 (요청 하나에 큰 사진 여러 장을 담지 않게). 가족 누구나 추가 가능, 지우기는 만든 사람·아빠·엄마
+function addTripPhoto_({ user, id, photo }) {
+  if (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > MAX_DAILY_PHOTO_CHARS) {
+    throw new Error('사진 형식이 올바르지 않아요');
+  }
+  const check = findTrip_(loadTrips_(), id);
+  if (check.photos.length >= MAX_TRIP_PHOTOS) throw new Error(`사진은 여행마다 ${MAX_TRIP_PHOTOS}장까지예요`);
+  const file = dailyFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(photo.split(',')[1]), 'image/jpeg', `trip-${user}-${Date.now()}.jpg`));
+  return withLock_(() => {
+    const trips = loadTrips_();
+    findTrip_(trips, id).photos.push(file.getId());
+    return saveTrips_(trips);
+  });
+}
+
+function tripPhoto_({ id, fileId }) {
+  if (!findTrip_(loadTrips_(), id).photos.includes(fileId)) throw new Error('없는 사진이에요'); // 여행에 있는 사진만 꺼내 줌
+  return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(fileId).getBlob().getBytes());
+}
+
+function deleteTripPhoto_({ user, id, fileId }) {
+  return withLock_(() => {
+    const trips = loadTrips_(), trip = findTrip_(trips, id);
+    if (!canEdit_(user, trip.user)) throw new Error('만든 사람과 아빠·엄마만 사진을 지울 수 있어요');
+    if (!trip.photos.includes(fileId)) throw new Error('없는 사진이에요');
+    try { DriveApp.getFileById(fileId).setTrashed(true); } catch (err) {}
+    trip.photos = trip.photos.filter(f => f !== fileId);
+    return saveTrips_(trips);
   });
 }
 
