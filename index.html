@@ -51,8 +51,14 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 .menu { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1rem; padding: 1.4rem 6% 0; }
 .menu::after { content: ''; flex-basis: 100%; order: 1; } /* '우리' 다음 줄바꿈: 나머지 버튼은 그 아래 한 줄로 */
 .m { order: 2; transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.3rem, 4.8vw, 2.1rem); font-weight: 700; text-align: center; color: #4a3b2a;
-  padding: .3em .75em .35em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
+  padding: .3em .75em .35em; position: relative; isolation: isolate; }
+/* 버튼 바탕도 색연필로 칠한 듯: 빗금으로 칠하고, 진한 같은 색으로 테두리, 집 그림과 같은 #crayon 필터로 선을 흔들고 종이 결을 냄 */
+.m:not(#center)::before { content: ''; position: absolute; inset: 0; z-index: -1; filter: url(#crayon);
+  background: repeating-linear-gradient(-28deg, var(--crayon) 0 6px, color-mix(in srgb, var(--crayon) 70%, #fff) 6px 9px);
+  border: 4px solid #4a3b2a; border-color: color-mix(in srgb, var(--crayon) 45%, #4a3b2a);
   border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+/* 색연필 결 사이로 밤하늘 대신 연한 종이색이 비치게 아래에 한 겹 */
+.m:not(#center)::after { content: ''; position: absolute; inset: 5px; z-index: -2; background: color-mix(in srgb, var(--crayon) 45%, #fff); border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
 .m:hover, .m:focus-visible { transform: rotate(var(--r)) scale(1.07); }
 .m small { display: none; }
 .m i { display: block; }
@@ -82,7 +88,6 @@ html.night body { color: #fff; background-attachment: fixed;
     linear-gradient(#1b1f3b, #3b2a6a); }
 html.night h1 { text-shadow: 0 0 18px rgba(255, 224, 102, .6); }
 html.night h1 span { background: none; }
-html.night .m { box-shadow: 4px 5px 0 rgba(0,0,0,.55); }
 html.night #center svg { filter: drop-shadow(0 0 14px rgba(255, 224, 102, .35)); } /* 집에 불 켜진 듯 은은하게 */
 /* 낮·밤 바꾸기 버튼: 오른쪽 위 구석. 낮엔 🌙(밤으로), 밤엔 ☀️(낮으로) */
 #theme { position: absolute; top: .5rem; right: .6rem; z-index: 6; width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.4rem; line-height: 1; cursor: pointer;
