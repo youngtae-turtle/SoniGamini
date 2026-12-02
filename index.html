@@ -35,7 +35,7 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 
 /* ---------- 낮: 동화책 (크림색 종이, 손으로 그린 듯 삐뚤빼뚤한 크레파스 색 버튼. 왼쪽 위 '우리'부터 아래로 차례대로) ---------- */
 html:not(.night) body { background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
-html:not(.night) .menu { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: 1.4rem 6% 0; }
+html:not(.night) .menu { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1rem; padding: 1.4rem 6% 0; }
 html:not(.night) .menu::after { content: ''; flex-basis: 100%; order: 1; } /* '우리' 다음 줄바꿈: 나머지 버튼은 그 아래 한 줄로 */
 html:not(.night) .m { order: 2; transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.3rem, 4.8vw, 2.1rem); font-weight: 700;
   padding: .3em .75em .35em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
@@ -44,12 +44,12 @@ html:not(.night) .m:hover, html:not(.night) .m:focus-visible { transform: rotate
 html:not(.night) .m small { display: none; }
 html:not(.night) .m { text-align: center; }
 html:not(.night) .m i { display: block; }
-html:not(.night) #center { order: 0; --r: -2deg; font-size: clamp(1.8rem, 7vw, 3.2rem); padding: .5em .7em; background: #FFD43B;
-  border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; }
+html:not(.night) #center { order: 0; --r: 0deg; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+html:not(.night) #center svg { width: min(86vw, 480px); height: auto; margin: 0; filter: drop-shadow(3px 4px 0 rgba(74,59,42,.18)); }
+html:not(.night) #center b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 글씨는 그림 속 '우리'로 보이고, 화면 낭독기는 이걸 읽음 */
 .m svg { display: block; width: 1.9em; height: 1.9em; margin: 0 auto -.1em; } /* 색연필 그림 (필터 #crayon 은 '우리' 집 그림 안에 정의) */
 html:not(.night) .m:nth-child(2) { --r: 3deg; } html:not(.night) .m:nth-child(3) { --r: -4deg; }
 html:not(.night) .m:nth-child(4) { --r: 5deg; } html:not(.night) .m:nth-child(5) { --r: -3deg; } html:not(.night) .m:nth-child(6) { --r: 4deg; }
-html:not(.night) #dday { justify-content: flex-start; }
 html:not(.night) #dday li { border: 2px dashed #4a3b2a; border-radius: 999px; background: #fff; }
 html:not(.night) #dday li.bday { background: #FFE3EC; }
 html:not(.night) #dday li.today { background: #FFD43B; font-weight: 700; }
@@ -88,7 +88,7 @@ html.night #me { margin-top: .25rem; }
 <body>
 <header><h1><span>곰김중무 가족 연구소</span></h1><p id="me"></p></header>
 <nav class="menu" aria-label="메뉴">
-  <a class="m" id="center" href="family.html"><i><svg viewBox="0 0 100 100" aria-hidden="true"><!-- 아이가 색연필로 그린 집: 선을 살짝 흔들고(feDisplacementMap) 종이 결처럼 군데군데 비게(노이즈 마스크) -->
+  <a class="m" id="center" href="family.html"><i><svg viewBox="0 0 260 165" aria-hidden="true"><!-- 아이가 색연필로 그린 집: 선을 살짝 흔들고(feDisplacementMap) 종이 결처럼 군데군데 비게(노이즈 마스크) -->
     <defs><filter id="crayon" x="-10%" y="-10%" width="120%" height="120%">
       <feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="2" seed="3" result="wob"/>
       <feDisplacementMap in="SourceGraphic" in2="wob" scale="5" result="shaky"/>
@@ -96,17 +96,34 @@ html.night #me { margin-top: .25rem; }
       <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -1.8 0 0 0 1.55" result="mask"/>
       <feComposite in="shaky" in2="mask" operator="in"/></filter></defs>
     <g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M66 40 L66 21 L75 22 L75 40" fill="#F08C00" stroke="#a85d00" stroke-width="3"/>
-      <path d="M74 16 q-4 -4 1 -7 q5 -3 1 -7" fill="none" stroke="#868e96" stroke-width="2.5"/>
-      <path d="M22 50 L23 88 L80 87 L78 49" fill="#FFE8A3" stroke="#e8590c" stroke-width="3.5"/>
-      <path d="M28 56 l45 -1 M27 63 l46 0 M27 70 l47 -1 M28 77 l46 0 M28 83 l45 0" stroke="#FFD43B" stroke-width="4" opacity=".8"/>
-      <path d="M13 52 L50 15 L88 50 Z" fill="#FF6B6B" stroke="#c92a2a" stroke-width="3.5"/>
-      <path d="M26 45 L50 22 M34 47 L52 29 M44 48 L60 32 M55 48 L68 36 M65 48 L76 40" stroke="#fa5252" stroke-width="3"/>
-      <path d="M44 87 L44 67 Q50 60 57 67 L57 87" fill="#A0522D" stroke="#6b3a1f" stroke-width="3"/>
-      <path d="M28 58 L40 58 L40 70 L28 70 Z M34 58 L34 70 M28 64 L40 64" fill="#74C0FC" stroke="#1971c2" stroke-width="2.5"/>
-      <path d="M63 58 L74 58 L74 69 L63 69 Z M68.5 58 L68.5 69 M63 63.5 L74 63.5" fill="#74C0FC" stroke="#1971c2" stroke-width="2.5"/>
-      <path d="M6 90 q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 t10 0" fill="none" stroke="#40c057" stroke-width="4"/>
-    </g></svg></i><b>우리<small>가족 소개 보러 가기 →</small></b></a>
+      <!-- 나무 -->
+      <path d="M26 150 L28 104 L36 104 L38 150" fill="#A0522D" stroke="#6b3a1f" stroke-width="3"/>
+      <path d="M31 108 q-24 2 -22 -20 q-8 -20 12 -28 q6 -18 24 -10 q20 -2 18 18 q14 16 -4 30 q-10 14 -28 10 Z" fill="#69db7c" stroke="#2b8a3e" stroke-width="3.5"/>
+      <path d="M20 80 q6 -6 12 0 M36 70 q6 -6 12 0 M30 94 q6 -6 12 0" fill="none" stroke="#40c057" stroke-width="3"/>
+      <circle cx="22" cy="92" r="3.5" fill="#ff6b6b"/><circle cx="48" cy="86" r="3.5" fill="#ff6b6b"/><circle cx="38" cy="64" r="3.5" fill="#ff6b6b"/>
+      <!-- 굴뚝·연기 -->
+      <path d="M142 52 L142 26 L153 27 L153 52" fill="#F08C00" stroke="#a85d00" stroke-width="3"/>
+      <path d="M150 20 q-5 -5 1 -9 q6 -4 1 -9" fill="none" stroke="#868e96" stroke-width="3"/>
+      <!-- 별채 (오른쪽에 붙은 작은 집) -->
+      <path d="M176 102 L177 150 L236 149 L234 101" fill="#D0EBFF" stroke="#1971c2" stroke-width="3.5"/>
+      <path d="M180 108 l50 -1 M180 116 l51 0 M180 124 l51 -1 M180 132 l51 0 M180 140 l50 0" stroke="#A5D8FF" stroke-width="4" opacity=".8"/>
+      <path d="M168 104 L205 72 L243 103 Z" fill="#9775FA" stroke="#5f3dc4" stroke-width="3.5"/>
+      <path d="M182 100 L204 80 M194 101 L210 86 M206 101 L220 89" stroke="#845ef7" stroke-width="3"/>
+      <path d="M195 115 L215 115 L215 133 L195 133 Z M205 115 L205 133 M195 124 L215 124" fill="#FFF3BF" stroke="#e67700" stroke-width="2.5"/>
+      <!-- 본채 -->
+      <path d="M66 74 L67 150 L176 149 L174 73" fill="#FFE8A3" stroke="#e8590c" stroke-width="3.5"/>
+      <path d="M72 82 l97 -1 M71 92 l99 0 M72 102 l98 -1 M72 112 l98 0 M72 122 l97 0 M72 132 l98 -1 M72 142 l97 0" stroke="#FFD43B" stroke-width="4" opacity=".75"/>
+      <path d="M54 77 L120 22 L188 76 Z" fill="#FF6B6B" stroke="#c92a2a" stroke-width="3.5"/>
+      <path d="M76 70 L118 34 M92 72 L126 43 M108 73 L138 47 M126 73 L150 53 M144 73 L162 60" stroke="#fa5252" stroke-width="3"/>
+      <path d="M76 88 L98 88 L98 108 L76 108 Z M87 88 L87 108 M76 98 L98 98" fill="#74C0FC" stroke="#1971c2" stroke-width="2.5"/>
+      <path d="M144 88 L166 88 L166 108 L144 108 Z M155 88 L155 108 M144 98 L166 98" fill="#74C0FC" stroke="#1971c2" stroke-width="2.5"/>
+      <path d="M108 150 L108 120 Q121 109 134 120 L134 150" fill="#A0522D" stroke="#6b3a1f" stroke-width="3"/>
+      <circle cx="128" cy="136" r="2.5" fill="#FFD43B"/>
+      <!-- 풀밭 -->
+      <path d="M4 153 q8 -5 16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0 t16 0" fill="none" stroke="#40c057" stroke-width="4.5"/>
+    </g>
+    <text x="121" y="70" text-anchor="middle" font-size="26" font-weight="700" fill="#fff" stroke="#4a3b2a" stroke-width="5" paint-order="stroke">우리</text>
+  </svg></i><b>우리<small>가족 소개 보러 가기 →</small></b></a>
   <a class="m earth" href="calendar.html" style="--crayon:#FFA8A8"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <path d="M16 24 L84 23 L85 86 L15 87 Z" fill="#fff" stroke="#495057" stroke-width="3.5"/>
       <path d="M16 24 L84 23 L84 40 L16 41 Z" fill="#FF6B6B" stroke="#c92a2a" stroke-width="3"/>
