@@ -14,9 +14,18 @@
 <script>
 // 낮(7~19시)은 크림색 종이, 밤은 별이 뜬 밤하늘 배경. 그리기 전에 정해서 깜빡임 없게
 // 주소 끝에 ?theme=night 또는 ?theme=day 를 붙이면 시간과 상관없이 그 화면으로 미리 보기
+// 오른쪽 위 버튼으로 바꾸면 그 사람(이 기기에서 로그인한 가족)에게만, 다음 7시·19시까지 적용
+const themeKey = () => `theme:${localStorage.getItem('familyUser') || ''}`;
+const nextSwitch = () => { // 다음 7시 또는 19시
+  const n = new Date(), h = n.getHours();
+  n.setMinutes(0, 0, 0);
+  if (h < 7) n.setHours(7); else if (h < 19) n.setHours(19); else { n.setDate(n.getDate() + 1); n.setHours(7); }
+  return n.getTime();
+};
 const isNight = () => {
   const forced = new URLSearchParams(location.search).get('theme');
   if (forced === 'night' || forced === 'day') return forced === 'night';
+  try { const o = JSON.parse(localStorage.getItem(themeKey())); if (o && Date.now() < o.until) return o.night; } catch {}
   const h = new Date().getHours(); return h < 7 || h >= 19;
 };
 document.documentElement.classList.toggle('night', isNight());
@@ -75,10 +84,18 @@ html.night h1 { text-shadow: 0 0 18px rgba(255, 224, 102, .6); }
 html.night h1 span { background: none; }
 html.night .m { box-shadow: 4px 5px 0 rgba(0,0,0,.55); }
 html.night #center svg { filter: drop-shadow(0 0 14px rgba(255, 224, 102, .35)); } /* 집에 불 켜진 듯 은은하게 */
+/* 낮·밤 바꾸기 버튼: 오른쪽 위 구석. 낮엔 🌙(밤으로), 밤엔 ☀️(낮으로) */
+#theme { position: absolute; top: .5rem; right: .6rem; z-index: 6; width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.4rem; line-height: 1; cursor: pointer;
+  background: #FFF3BF; border: 2.5px solid #4a3b2a; border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; box-shadow: 2px 3px 0 #4a3b2a; }
+#theme:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 #4a3b2a; }
+#theme .to-day, html.night #theme .to-night { display: none; }
+html.night #theme .to-day { display: inline; }
+html.night #theme { background: #3b2a6a; border-color: #ffe066; box-shadow: 2px 3px 0 rgba(0,0,0,.55); }
 html.night #moon { display: block; position: absolute; top: clamp(4.5rem, 12vw, 6rem); right: 2%; width: clamp(130px, 30vw, 230px); pointer-events: none; }
 </style>
 </head>
 <body>
+<button type="button" id="theme" aria-label="낮·밤 화면 바꾸기"><span class="to-night">🌙</span><span class="to-day">☀️</span></button>
 <header><h1><span>곰김중무 가족 연구소</span></h1><p id="me"></p></header>
 <svg id="moon" viewBox="0 0 200 120" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
   <!-- 잠자는 초승달: 감은 눈, 발그레한 볼, 작은 입 -->
@@ -178,9 +195,16 @@ setInterval(() => {
   if (document.documentElement.classList.contains('night') === isNight()) return;
   document.documentElement.classList.toggle('night', isNight());
 }, 60 * 1000);
+// 손으로 바꾼 테마는 지금 로그인한 사람 것으로만 저장 (다른 가족 화면엔 영향 없음)
+document.getElementById('theme').onclick = () => {
+  const night = !document.documentElement.classList.contains('night');
+  localStorage.setItem(themeKey(), JSON.stringify({ night, until: nextSwitch() }));
+  document.documentElement.classList.toggle('night', night);
+};
 
 unlocked.then(() => {
   document.getElementById('admin').hidden = !isAdmin();
+  document.documentElement.classList.toggle('night', isNight()); // 방금 로그인했으면 이 사람의 테마로
   const p = document.getElementById('me');
   p.textContent = `${memberName(me())} · `;
   const out = document.createElement('button');
