@@ -235,11 +235,7 @@ unlocked.then(() => {
   document.getElementById('admin').hidden = !isAdmin();
   document.documentElement.classList.toggle('night', isNight()); // 방금 로그인했으면 이 사람의 테마로
   const p = document.getElementById('me');
-  p.textContent = `${memberName(me())} · `;
-  const out = document.createElement('button');
-  out.textContent = '나가기';
-  out.onclick = logout;
-  p.append(out);
+  p.textContent = memberName(me()); // 누가 들어와 있는지만 보여줌 (나가기 버튼은 없앰)
   showDday();
 });
 
