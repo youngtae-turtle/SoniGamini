@@ -23,6 +23,12 @@ function doPost(e) {
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
+    if (body.action === 'daily-list') return json_({ ok: true, posts: loadPosts_(), profiles: loadProfiles_() });
+    if (body.action === 'daily-photo') return json_({ ok: true, photo: dailyPhoto_(body) });
+    if (body.action === 'daily-add') return json_({ ok: true, posts: addPost_(body) });
+    if (body.action === 'daily-delete') return json_({ ok: true, posts: deletePost_(body) });
+    if (body.action === 'daily-comment') return json_({ ok: true, posts: addComment_(body) });
+    if (body.action === 'daily-uncomment') return json_({ ok: true, posts: deleteComment_(body) });
     return json_(upload_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -165,6 +171,80 @@ function loadHolidays_() {
 function authorizeHolidays() {
   CacheService.getScriptCache().remove('holidays');
   Logger.log(JSON.stringify(loadHolidays_()));
+}
+
+// 일상기록: 사진은 내 Drive '곰김중무-일상기록' 폴더(비공개)에, 글·댓글은 JSON 파일 하나에.
+// posts: [{ id, user, fileId, caption, created, comments: [{ id, user, text, created }] }]
+// 사진은 공개 링크 없이 이 스크립트를 거쳐서만 보여줌
+const MAX_DAILY_PHOTO_CHARS = 4 * 1024 * 1024; // 브라우저에서 긴 변 1600px JPEG로 줄여 보냄
+const MAX_CAPTION = 150;
+const MAX_COMMENT = 100;
+const postFile_ = () => jsonFile_('POST_FILE_ID', '곰김중무-일상기록.json', '[]');
+const loadPosts_ = () => JSON.parse(postFile_().getBlob().getDataAsString() || '[]');
+const savePosts_ = posts => { postFile_().setContent(JSON.stringify(posts)); return posts; };
+
+function dailyFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('DAILY_FOLDER_ID');
+  if (id) return DriveApp.getFolderById(id);
+  const folder = DriveApp.createFolder('곰김중무-일상기록');
+  props.setProperty('DAILY_FOLDER_ID', folder.getId());
+  return folder;
+}
+
+function findPost_(posts, id) {
+  const post = posts.find(p => p.id === id);
+  if (!post) throw new Error('지워졌거나 없는 글이에요');
+  return post;
+}
+const canEdit_ = (user, owner) => user === owner || ADMINS.includes(user); // 본인 또는 아빠·엄마
+
+function dailyPhoto_({ id }) {
+  const post = findPost_(loadPosts_(), id);
+  return 'data:image/jpeg;base64,' + Utilities.base64Encode(DriveApp.getFileById(post.fileId).getBlob().getBytes());
+}
+
+function addPost_({ user, caption, photo }) {
+  if (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > MAX_DAILY_PHOTO_CHARS) {
+    throw new Error('사진 형식이 올바르지 않아요');
+  }
+  const blob = Utilities.newBlob(Utilities.base64Decode(photo.split(',')[1]), 'image/jpeg', `${user}-${Date.now()}.jpg`);
+  const file = dailyFolder_().createFile(blob);
+  return withLock_(() => {
+    const posts = loadPosts_();
+    posts.unshift({ id: Utilities.getUuid(), user, fileId: file.getId(), caption: String(caption || '').trim().slice(0, MAX_CAPTION), created: Date.now(), comments: [] });
+    return savePosts_(posts);
+  });
+}
+
+function deletePost_({ user, id }) {
+  return withLock_(() => {
+    const posts = loadPosts_(), post = findPost_(posts, id);
+    if (!canEdit_(user, post.user)) throw new Error('내가 올린 사진만 지울 수 있어요');
+    try { DriveApp.getFileById(post.fileId).setTrashed(true); } catch (err) {} // 사진 파일이 이미 없어도 글은 지움
+    return savePosts_(posts.filter(p => p.id !== id));
+  });
+}
+
+function addComment_({ user, id, text }) {
+  text = String(text || '').trim().slice(0, MAX_COMMENT);
+  if (!text) throw new Error('댓글을 적어주세요');
+  return withLock_(() => {
+    const posts = loadPosts_();
+    findPost_(posts, id).comments.push({ id: Utilities.getUuid(), user, text, created: Date.now() });
+    return savePosts_(posts);
+  });
+}
+
+function deleteComment_({ user, id, commentId }) {
+  return withLock_(() => {
+    const posts = loadPosts_(), post = findPost_(posts, id);
+    const c = post.comments.find(c => c.id === commentId);
+    if (!c) return posts;
+    if (!canEdit_(user, c.user)) throw new Error('내가 쓴 댓글만 지울 수 있어요');
+    post.comments = post.comments.filter(c => c.id !== commentId);
+    return savePosts_(posts);
+  });
 }
 
 function json_(obj) {

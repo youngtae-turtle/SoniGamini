@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>일상기록 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 .75rem 2rem; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0; }
+[hidden] { display: none !important; }
+button, .back { font-family: inherit; font-size: 1.3rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.back { display: block; width: fit-content; margin: 1.5rem auto 0; font-size: 1.4rem; }
+#new { font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1rem; }
+#status { font-size: 1.3rem; min-height: 1.5em; }
+.feed { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; text-align: left; }
+.post { border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #fff; overflow: hidden; }
+.post header { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; font-size: 1.4rem; }
+.post header b { flex: 1; }
+.post header time, .comments time { font-size: 1rem; opacity: .7; }
+.post header button, .comments button { font-size: .95rem; padding: 0 .5rem; background: #fff; }
+.avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 1.5px solid #4a3b2a; background: #FFD43B; overflow: hidden; display: inline-grid; place-items: center; font-size: 1.1rem; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pic { aspect-ratio: 4 / 3; background: #FFF6CC; display: grid; place-items: center; font-size: 1.2rem; border-block: 2px solid #4a3b2a; }
+.pic.loaded { aspect-ratio: auto; display: block; }
+.pic img { width: 100%; height: auto; display: block; }
+.caption { font-size: 1.4rem; margin: .6rem .75rem; white-space: pre-line; overflow-wrap: anywhere; }
+.comments { list-style: none; margin: 0; padding: 0 .75rem; font-size: 1.2rem; }
+.comments li { display: flex; gap: .4rem; align-items: baseline; padding: .15rem 0; overflow-wrap: anywhere; }
+.comments li span { flex: 1; }
+.comment-form { display: flex; gap: .4rem; padding: .5rem .75rem .75rem; }
+.comment-form input { flex: 1; min-width: 0; font: inherit; font-size: 1.2rem; padding: .25rem .6rem; border: 2px solid #4a3b2a; border-radius: 999px; }
+.comment-form button { font-size: 1.1rem; padding: .2rem .8rem; }
+#more { margin-top: 1rem; }
+dialog { font-family: inherit; color: inherit; border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; width: min(92vw, 460px); }
+dialog h2 { margin: 0 0 .5rem; font-size: 1.8rem; }
+#preview { width: 100%; max-height: 50vh; object-fit: contain; border-radius: .75rem; background: #fff; display: block; }
+dialog textarea { width: 100%; box-sizing: border-box; margin-top: .75rem; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .4rem; }
+dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: .75rem; }
+#form-error { font-size: 1.2rem; min-height: 1.3em; margin: .25rem 0 0; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">일상기록</p>
+<button type="button" id="new">📷 사진 올리기</button>
+<input id="file" type="file" accept="image/*" hidden>
+<p id="status" role="status">불러오는 중…</p>
+<div class="feed" id="feed"></div>
+<button type="button" id="more" hidden>더 보기</button>
+<a class="back" href="./">처음으로</a>
+
+<dialog id="editor">
+  <form id="form">
+    <h2>새 일상</h2>
+    <img id="preview" alt="올릴 사진 미리보기">
+    <textarea id="caption" rows="2" maxlength="150" placeholder="한 줄로 남겨보세요" aria-label="한 줄 내용"></textarea>
+    <p id="form-error" role="alert"></p>
+    <div class="actions">
+      <button type="submit" id="save">올리기</button>
+      <button type="button" id="cancel">취소</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const PAGE = 10, MAX_SIDE = 1600; // 아이패드 미니 화면(긴 변 약 2266px, 피드 폭 약 1500px)에서 선명한 정도
+const NAME = Object.fromEntries(MEMBERS);
+const photoCache = new Map(); // 같은 사진을 다시 받지 않게 (이 페이지에 있는 동안만)
+let posts = [], profiles = {}, shown = PAGE, newPhoto = '';
+
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+function avatar(who) {
+  const a = el('span', { className: 'avatar' });
+  const photo = (profiles[who] || {}).photo;
+  if (photo) a.append(el('img', { src: photo, alt: '' }));
+  else a.textContent = (NAME[who] || '?')[0];
+  return a;
+}
+
+function when(t) {
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return '방금';
+  if (s < 3600) return `${Math.floor(s / 60)}분 전`;
+  if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
+  const d = new Date(t), now = new Date();
+  return d.getFullYear() === now.getFullYear() ? `${d.getMonth() + 1}월 ${d.getDate()}일` : `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+
+// 사진은 화면에 가까워졌을 때 받아옴 (한 장씩 Apps Script를 거쳐 오기 때문)
+const seen = new IntersectionObserver(entries => entries.forEach(en => {
+  if (!en.isIntersecting) return;
+  seen.unobserve(en.target);
+  loadPhoto(en.target);
+}), { rootMargin: '600px' });
+
+async function loadPhoto(box) {
+  const id = box.dataset.id;
+  try {
+    if (!photoCache.has(id)) photoCache.set(id, (await api({ action: 'daily-photo', id })).photo);
+    box.replaceChildren(el('img', { src: photoCache.get(id), alt: box.dataset.alt }));
+    box.classList.add('loaded');
+  } catch {
+    box.textContent = '사진을 불러오지 못했어요';
+  }
+}
+
+function render() {
+  const canEdit = owner => owner === me() || isAdmin(); // 서버도 같은 규칙으로 확인함
+  $('feed').replaceChildren(...posts.slice(0, shown).map(post => {
+    const name = NAME[post.user] || '';
+    const head = el('header', {}, avatar(post.user), el('b', { textContent: name }), el('time', { textContent: when(post.created) }));
+    if (canEdit(post.user)) {
+      const del = el('button', { type: 'button', textContent: '지우기' });
+      del.onclick = () => confirm('이 사진을 지울까요?') && send({ action: 'daily-delete', id: post.id }, del);
+      head.append(del);
+    }
+    const pic = el('div', { className: 'pic', textContent: '사진 불러오는 중…' });
+    pic.dataset.id = post.id;
+    pic.dataset.alt = post.caption || `${name}의 사진`;
+    if (photoCache.has(post.id)) loadPhoto(pic); else seen.observe(pic);
+
+    const comments = el('ul', { className: 'comments' }, ...post.comments.map(c => {
+      const li = el('li', {}, el('b', { textContent: NAME[c.user] || '' }), el('span', { textContent: c.text }), el('time', { textContent: when(c.created) }));
+      if (canEdit(c.user)) {
+        const del = el('button', { type: 'button', textContent: '×', ariaLabel: '댓글 지우기' });
+        del.onclick = () => send({ action: 'daily-uncomment', id: post.id, commentId: c.id }, del);
+        li.append(del);
+      }
+      return li;
+    }));
+    const input = el('input', { type: 'text', maxLength: 100, placeholder: '댓글 달기…', required: true, ariaLabel: '댓글' });
+    const btn = el('button', { type: 'submit', textContent: '달기' });
+    const form = el('form', { className: 'comment-form' }, input, btn);
+    form.onsubmit = async e => {
+      e.preventDefault();
+      if (await send({ action: 'daily-comment', id: post.id, text: input.value.trim() }, btn)) input.value = '';
+    };
+    const article = el('article', { className: 'post' }, head, pic);
+    if (post.caption) article.append(el('p', { className: 'caption', textContent: post.caption }));
+    article.append(comments, form);
+    return article;
+  }));
+  $('more').hidden = posts.length <= shown;
+  if (!posts.length) $('status').textContent = '아직 올린 사진이 없어요. 첫 일상을 올려보세요!';
+}
+
+async function send(body, btn) {
+  btn.disabled = true;
+  try {
+    posts = (await api(body)).posts;
+    $('status').textContent = '';
+    render();
+    return true;
+  } catch (err) {
+    alert(`실패 — ${err.message}`);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// 원본 사진을 긴 변 1600px JPEG로 줄임 (아이폰 사진 3~10MB → 보통 300~700KB)
+async function shrink(file) {
+  const bmp = await createImageBitmap(file); // 사진의 회전 정보(EXIF)도 반영됨
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+  const c = el('canvas', { width: Math.round(bmp.width * scale), height: Math.round(bmp.height * scale) });
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); // 투명 PNG도 검게 안 나오게
+  ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+$('new').onclick = () => $('file').click();
+$('file').onchange = async () => {
+  const f = $('file').files[0];
+  $('file').value = '';
+  if (!f) return;
+  $('status').textContent = '사진 준비하는 중…';
+  try {
+    newPhoto = await shrink(f);
+  } catch {
+    $('status').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라주세요.';
+    return;
+  }
+  $('status').textContent = '';
+  $('preview').src = newPhoto;
+  $('caption').value = '';
+  $('form-error').textContent = '';
+  $('editor').showModal();
+};
+$('cancel').onclick = () => $('editor').close();
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('save').disabled = true;
+  $('form-error').textContent = '올리는 중…';
+  try {
+    posts = (await api({ action: 'daily-add', photo: newPhoto, caption: $('caption').value.trim() })).posts;
+    photoCache.set(posts[0].id, newPhoto); // 방금 올린 사진은 다시 받을 필요 없음
+    $('editor').close();
+    $('status').textContent = '';
+    render();
+    scrollTo({ top: $('feed').offsetTop - 20, behavior: 'smooth' });
+  } catch (err) {
+    $('form-error').textContent = `올리기 실패 — ${err.message}`;
+  } finally {
+    $('save').disabled = false;
+  }
+};
+$('more').onclick = () => { shown += PAGE; render(); };
+
+api({ action: 'daily-list' })
+  .then(out => {
+    posts = out.posts; profiles = out.profiles;
+    for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id];
+    $('status').textContent = '';
+    render();
+  })
+  .catch(() => { $('status').textContent = '일상기록을 불러오지 못했어요.'; });
+</script>
+</body>
+</html>
