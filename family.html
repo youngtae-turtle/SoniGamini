@@ -239,8 +239,7 @@ $('mood-clear').onclick = () => saveMood('');
 $('mood-cancel').onclick = () => $('mood-dlg').close();
 
 unlocked.then(render); // 로그인 후에 그려야 내 카드에만 수정 버튼이 붙음
-api({ action: 'load' })
-  .then(out => { profiles = out.profiles; render(); status.textContent = ''; })
+cachedApi('load', out => { profiles = out.profiles; render(); status.textContent = ''; })
   .catch(() => { status.textContent = '프로필을 불러오지 못했어요.'; });
 </script>
 </body>

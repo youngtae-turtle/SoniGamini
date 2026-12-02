@@ -10,8 +10,14 @@ const memberName = id => (MEMBERS.find(([m]) => m === id) || [, id])[1];
 // text/plain 이라 CORS 사전 요청 없이 Apps Script로 보낼 수 있음
 const post = body => fetch(API_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
 
+// 서버(Apps Script)는 답이 2~3초 걸려서, 마지막으로 받은 목록을 이 기기에 저장해 두고 화면을 먼저 그림
+const CACHED = ['load', 'daily-list'];
+const cacheGet = action => { try { return JSON.parse(localStorage.getItem(`cache:${action}`)); } catch { return null; } };
+const cachePut = (action, v) => { try { localStorage.setItem(`cache:${action}`, JSON.stringify(v)); } catch {} }; // 저장 공간이 꽉 차면 그냥 안 함
+
 function logout() {
   Object.values(AUTH).forEach(k => localStorage.removeItem(k));
+  CACHED.forEach(a => localStorage.removeItem(`cache:${a}`)); // 같은 기기를 쓰는 다음 사람에게 남기지 않음
   location.reload();
 }
 
@@ -21,6 +27,21 @@ async function api(body) {
   const out = await post({ ...body, user: me(), key: localStorage.getItem(AUTH.key) });
   if (out.auth === false) logout(); // 비밀번호가 바뀐 경우
   if (!out.ok) throw new Error(out.error);
+  if (CACHED.includes(body.action)) cachePut(body.action, out);
+  else { // 저장·삭제 결과로 받은 최신 목록도 저장본에 반영 (다른 화면으로 가도 옛것이 안 보이게)
+    const load = cacheGet('load'), list = cacheGet('daily-list');
+    if (load && (out.profiles || out.events)) cachePut('load', { ...load, ...(out.profiles && { profiles: out.profiles }), ...(out.events && { events: out.events }) });
+    if (list && (out.profiles || out.posts)) cachePut('daily-list', { ...list, ...(out.profiles && { profiles: out.profiles }), ...(out.posts && { posts: out.posts }) });
+  }
+  return out;
+}
+
+// 저장본이 있으면 바로 show(저장본), 서버 답이 오면 show(새 데이터) 한 번 더
+async function cachedApi(action, show) {
+  const old = cacheGet(action);
+  if (old) show(old);
+  const out = await api({ action });
+  show(out);
   return out;
 }
 

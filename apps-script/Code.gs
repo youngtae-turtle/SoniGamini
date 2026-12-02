@@ -95,7 +95,7 @@ function saveProfile_({ user, who, name, birth, intro, photo }) {
       photo: photo || prev.photo || '',
       updated: Date.now(),
     };
-    profileFile_().setContent(JSON.stringify(all));
+    saveProfiles_(all);
     return all;
   });
 }
@@ -111,7 +111,7 @@ function saveMood_({ user, mood, wishKind, wish }) {
   return withLock_(() => {
     const all = loadProfiles_();
     all[user] = { ...(all[user] || {}), mood, wishKind: isWish ? wishKind : '', wish, moodAt: Date.now() };
-    profileFile_().setContent(JSON.stringify(all));
+    saveProfiles_(all);
     return all;
   });
 }
@@ -125,7 +125,7 @@ function addEvent_({ who, date, text, dday }) {
   return withLock_(() => {
     const events = loadEvents_();
     events.push({ id: Utilities.getUuid(), who, date, text, dday: dday === true, created: Date.now() });
-    eventFile_().setContent(JSON.stringify(events));
+    saveEvents_(events);
     return events;
   });
 }
@@ -133,7 +133,7 @@ function addEvent_({ who, date, text, dday }) {
 function deleteEvent_({ id }) {
   return withLock_(() => {
     const events = loadEvents_().filter(ev => ev.id !== id);
-    eventFile_().setContent(JSON.stringify(events));
+    saveEvents_(events);
     return events;
   });
 }
@@ -157,13 +157,27 @@ function jsonFile_(key, name, empty) {
 const profileFile_ = () => jsonFile_('PROFILE_FILE_ID', '곰김중무-프로필.json', '{}');
 const eventFile_ = () => jsonFile_('EVENT_FILE_ID', '곰김중무-달력.json', '[]');
 
-function loadProfiles_() {
-  return JSON.parse(profileFile_().getBlob().getDataAsString() || '{}');
+// Drive 파일 읽기는 요청마다 ~1초라, 내용을 스크립트 캐시(최대 6시간)에도 둠.
+// 모든 저장은 writeJson_ 을 거치므로 캐시가 Drive 와 어긋나지 않음 (캐시 한 칸 100KB 를 넘으면 캐시 없이 Drive 에서 읽음)
+const CACHE_SECONDS = 6 * 60 * 60;
+function readJson_(fileFn, cacheKey, empty) {
+  const cache = CacheService.getScriptCache(), hit = cache.get(cacheKey);
+  if (hit) return JSON.parse(hit);
+  const text = fileFn().getBlob().getDataAsString() || empty;
+  try { cache.put(cacheKey, text, CACHE_SECONDS); } catch (e) {}
+  return JSON.parse(text);
+}
+function writeJson_(fileFn, cacheKey, data) {
+  const text = JSON.stringify(data), cache = CacheService.getScriptCache();
+  fileFn().setContent(text);
+  try { cache.put(cacheKey, text, CACHE_SECONDS); } catch (e) { cache.remove(cacheKey); } // 못 넣으면 옛 내용이 남지 않게 지움
+  return data;
 }
 
-function loadEvents_() {
-  return JSON.parse(eventFile_().getBlob().getDataAsString() || '[]');
-}
+const loadProfiles_ = () => readJson_(profileFile_, 'json:profiles', '{}');
+const loadEvents_ = () => readJson_(eventFile_, 'json:events', '[]');
+const saveProfiles_ = all => writeJson_(profileFile_, 'json:profiles', all);
+const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 
 // 한국 공휴일: 구글 '대한민국의 휴일' 공개 캘린더에서 '공휴일'만 골라 { 'YYYY-MM-DD': 이름 } 으로. 6시간 캐시
 // (대체공휴일·선거일 같은 임시공휴일도 구글이 넣어 줌)
@@ -201,8 +215,8 @@ const MAX_DAILY_PHOTO_CHARS = 4 * 1024 * 1024; // 브라우저에서 긴 변 160
 const MAX_CAPTION = 150;
 const MAX_COMMENT = 100;
 const postFile_ = () => jsonFile_('POST_FILE_ID', '곰김중무-일상기록.json', '[]');
-const loadPosts_ = () => JSON.parse(postFile_().getBlob().getDataAsString() || '[]');
-const savePosts_ = posts => { postFile_().setContent(JSON.stringify(posts)); return posts; };
+const loadPosts_ = () => readJson_(postFile_, 'json:posts', '[]');
+const savePosts_ = posts => writeJson_(postFile_, 'json:posts', posts);
 
 function dailyFolder_() {
   const props = PropertiesService.getScriptProperties();

@@ -105,10 +105,21 @@ const seen = new IntersectionObserver(entries => entries.forEach(en => {
   loadPhoto(en.target);
 }), { rootMargin: '600px' });
 
+// 올린 사진은 바뀌지 않으니 한 번 받으면 이 기기(브라우저 Cache Storage)에 두고 다음부터 바로 꺼냄
+async function savedPhoto(id) {
+  const key = `/daily-photo/${id}`;
+  const store = 'caches' in window ? await caches.open('daily-photos').catch(() => null) : null;
+  const hit = store && await store.match(key);
+  if (hit) return hit.text();
+  const photo = (await api({ action: 'daily-photo', id })).photo;
+  if (store) store.put(key, new Response(photo)).catch(() => {}); // 공간이 모자라면 그냥 안 둠
+  return photo;
+}
+
 async function loadPhoto(box) {
   const id = box.dataset.id;
   try {
-    if (!photoCache.has(id)) photoCache.set(id, (await api({ action: 'daily-photo', id })).photo);
+    if (!photoCache.has(id)) photoCache.set(id, await savedPhoto(id));
     box.replaceChildren(el('img', { src: photoCache.get(id), alt: box.dataset.alt }));
     box.classList.add('loaded');
   } catch {
@@ -219,8 +230,7 @@ $('form').onsubmit = async e => {
 };
 $('more').onclick = () => { shown += PAGE; render(); };
 
-api({ action: 'daily-list' })
-  .then(out => {
+cachedApi('daily-list', out => {
     posts = out.posts; profiles = out.profiles;
     for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id];
     $('status').textContent = '';

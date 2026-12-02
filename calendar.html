@@ -233,8 +233,7 @@ $('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
 $('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
 
 render();
-api({ action: 'load' })
-  .then(out => { profiles = out.profiles; events = out.events || []; holidays = out.holidays || {}; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
+cachedApi('load', out => { profiles = out.profiles; events = out.events || []; holidays = out.holidays || {}; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
   .catch(() => { $('status').textContent = '달력을 불러오지 못했어요.'; });
 </script>
 </body>
