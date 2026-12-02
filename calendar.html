@@ -32,6 +32,8 @@ button:disabled { opacity: .6; cursor: default; }
 .day .num { font-size: 1.2rem; line-height: 1; }
 .ev { display: flex; align-items: center; gap: 3px; font-size: 1rem; line-height: 1.1; min-width: 0; }
 .ev .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ev.trip { background: #D0EBFF; border-radius: 4px; padding: 0 3px; } /* 여행 중인 날 */
+.list li.trip a { color: #1864ab; font-size: 1.1rem; }
 .avatar { flex: none; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid #4a3b2a; background: #FFD43B; overflow: hidden; display: inline-grid; place-items: center; font-size: .8rem; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 @media (max-width: 600px) {
@@ -100,7 +102,7 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = n => String(n).padStart(2, '0');
 const key = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`; // 로컬 날짜 기준 (toISOString은 UTC라 하루 밀릴 수 있음)
 const now = new Date(), todayKey = key(now.getFullYear(), now.getMonth(), now.getDate());
-let view = new Date(now.getFullYear(), now.getMonth(), 1), profiles = {}, events = [], holidays = {}, openKey = null;
+let view = new Date(now.getFullYear(), now.getMonth(), 1), profiles = {}, events = [], holidays = {}, trips = [], openKey = null;
 
 function avatar(who) {
   const el = document.createElement('span');
@@ -112,6 +114,12 @@ function avatar(who) {
 }
 
 const eventsOn = k => events.filter(ev => ev.date === k).sort((a, b) => a.created - b.created);
+// 여행기록에 만든 여행은 떠난 날부터 돌아온 날까지 매일 보임 (여행을 고치거나 지우면 달력도 같이 바뀜)
+const tripsOn = k => trips.filter(t => t.start <= k && k <= t.end);
+const tripDay = (t, k) => {
+  const [y1, m1, d1] = t.start.split('-').map(Number), [y, m, d] = k.split('-').map(Number);
+  return Math.round((new Date(y, m - 1, d) - new Date(y1, m1 - 1, d1)) / 864e5) + 1;
+};
 // 생일은 해마다 같은 월-일에 표시. 태어난 해보다 이전 날짜에는 안 보임
 // shortcut: 2월 29일 생일은 윤년에만 보임, 필요하면 평년엔 2월 28일로 옮기기
 const birthdaysOn = k => MEMBERS.map(([id]) => id).filter(id => {
@@ -130,11 +138,11 @@ function render() {
   const cells = DOW.map(d => Object.assign(document.createElement('div'), { className: 'dow', textContent: d }));
   for (let i = 0; i < new Date(y, m, 1).getDay(); i++) cells.push(document.createElement('div'));
   for (let d = 1, last = new Date(y, m + 1, 0).getDate(); d <= last; d++) {
-    const k = key(y, m, d), dow = new Date(y, m, d).getDay(), list = eventsOn(k), bdays = birthdaysOn(k);
+    const k = key(y, m, d), dow = new Date(y, m, d).getDay(), list = eventsOn(k), bdays = birthdaysOn(k), tlist = tripsOn(k);
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.className = 'day' + (k === todayKey ? ' today' : '') + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') + (holidays[k] ? ' holiday' : '');
-    cell.setAttribute('aria-label', `${m + 1}월 ${d}일, ${holidays[k] ? `${holidays[k]}, ` : ''}${bdays.map(id => `${NAME[id]} 생일, `).join('')}할 일 ${list.length}개`);
+    cell.setAttribute('aria-label', `${m + 1}월 ${d}일, ${holidays[k] ? `${holidays[k]}, ` : ''}${bdays.map(id => `${NAME[id]} 생일, `).join('')}${tlist.map(t => `${t.title} 여행, `).join('')}할 일 ${list.length}개`);
     const num = Object.assign(document.createElement('span'), { className: 'num', textContent: d });
     const evs = document.createElement('div');
     evs.className = 'evs';
@@ -142,6 +150,12 @@ function render() {
       const row = document.createElement('div');
       row.className = 'ev bday';
       row.append('🎂', Object.assign(document.createElement('span'), { className: 't', textContent: `${NAME[id]} 생일` }));
+      evs.append(row);
+    }
+    for (const t of tlist) {
+      const row = document.createElement('div');
+      row.className = 'ev trip';
+      row.append('✈️', Object.assign(document.createElement('span'), { className: 't', textContent: t.title }));
       evs.append(row);
     }
     for (const ev of list) {
@@ -172,7 +186,15 @@ function renderDay() {
     return li;
   });
   const hday = holidays[openKey] ? [Object.assign(document.createElement('li'), { className: 'hday', textContent: `🎌 ${holidays[openKey]}` })] : [];
-  $('day-list').replaceChildren(...hday, ...bdays, ...(list.length ? list.map(ev => {
+  const tdays = tripsOn(openKey).map(t => {
+    const li = Object.assign(document.createElement('li'), { className: 'trip' });
+    const p = document.createElement('p');
+    p.append(Object.assign(document.createElement('small'), { textContent: `여행 ${tripDay(t, openKey)}일째${t.place ? ` · ${t.place}` : ''}` }), `✈️ ${t.title} `,
+      Object.assign(document.createElement('a'), { href: `travel.html#${encodeURIComponent(t.id)}`, textContent: '여행일지 보기 →' }));
+    li.append(p);
+    return li;
+  });
+  $('day-list').replaceChildren(...hday, ...bdays, ...tdays, ...(list.length ? list.map(ev => {
     const li = document.createElement('li');
     const p = document.createElement('p');
     const small = Object.assign(document.createElement('small'), { textContent: NAME[ev.who] || '' });
@@ -182,7 +204,7 @@ function renderDay() {
     del.onclick = () => send({ action: 'event-delete', id: ev.id }, del);
     li.append(avatar(ev.who), p, del);
     return li;
-  }) : bdays.length ? [] : [Object.assign(document.createElement('li'), { className: 'empty', textContent: '아직 할 일이 없어요' })]));
+  }) : bdays.length || tdays.length ? [] : [Object.assign(document.createElement('li'), { className: 'empty', textContent: '아직 할 일이 없어요' })]));
 }
 
 function renderWho() {
@@ -233,7 +255,7 @@ $('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
 $('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
 
 render();
-cachedApi('load', out => { profiles = out.profiles; events = out.events || []; holidays = out.holidays || {}; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
+cachedApi('load', out => { profiles = out.profiles; events = out.events || []; holidays = out.holidays || {}; trips = out.trips || []; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
   .catch(() => { $('status').textContent = '달력을 불러오지 못했어요.'; });
 </script>
 </body>

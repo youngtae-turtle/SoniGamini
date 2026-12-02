@@ -39,7 +39,7 @@ async function api(body) {
   if (CACHED.includes(body.action)) cachePut(body.action, out);
   else { // 저장·삭제 결과로 받은 최신 목록도 저장본에 반영 (다른 화면으로 가도 옛것이 안 보이게)
     const load = cacheGet('load'), list = cacheGet('daily-list');
-    if (load && (out.profiles || out.events)) cachePut('load', { ...load, ...(out.profiles && { profiles: out.profiles }), ...(out.events && { events: out.events }) });
+    if (load && (out.profiles || out.events || out.trips)) cachePut('load', { ...load, ...(out.profiles && { profiles: out.profiles }), ...(out.events && { events: out.events }), ...(out.trips && { trips: out.trips }) });
     if (list && (out.profiles || out.posts)) cachePut('daily-list', { ...list, ...(out.profiles && { profiles: out.profiles }), ...(out.posts && { posts: out.posts }) });
     const trips = cacheGet('trip-list');
     if (trips && out.trips) cachePut('trip-list', { ...trips, trips: out.trips });

@@ -22,7 +22,7 @@ function doPost(e) {
     if (!checkUser_(body.user, body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
     if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
     if (body.action === 'set-password') return json_(setPassword_(body));
-    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_() });
+    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
     if (body.action === 'translate') return json_({ ok: true, text: translate_(body) });
@@ -285,6 +285,8 @@ const MAX_TRIP_PHOTOS = 30;
 const tripFile_ = () => jsonFile_('TRIP_FILE_ID', '곰김중무-여행기록.json', '[]');
 const loadTrips_ = () => readJson_(tripFile_, 'json:trips', '[]');
 const saveTrips_ = trips => writeJson_(tripFile_, 'json:trips', trips);
+// 달력용: 여행 기간만 (이야기·사진 목록은 빼고)
+const tripSummaries_ = () => loadTrips_().map(({ id, title, place, start, end }) => ({ id, title, place, start, end }));
 function findTrip_(trips, id) {
   const trip = trips.find(t => t.id === id);
   if (!trip) throw new Error('지워졌거나 없는 여행이에요');
