@@ -26,6 +26,7 @@ function doPost(e) {
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
     if (body.action === 'news') return json_({ ok: true, news: news_() });
+    if (body.action === 'family-news') return json_({ ok: true, issues: familyNews_() });
     if (body.action === 'translate') return json_({ ok: true, text: translate_(body) });
     if (body.action === 'trip-list') return json_({ ok: true, trips: loadTrips_(), profiles: loadProfiles_() });
     if (body.action === 'trip-save') return json_({ ok: true, trips: saveTrip_(body) });
@@ -263,6 +264,62 @@ function summarize_(text) {
   if (!out) return '';
   if (sents[1] && out.length < 90 && out.length + sents[1].length < 200) out += ' ' + sents[1];
   return out.length > 200 ? out.slice(0, 199) + '…' : out;
+}
+
+// 가족 뉴스: 매주 일요일 아침 7시(한국 시간)에 지난 일주일(일~토) 기록을 정리한 '호'가 나옴.
+// 일요일 7시 이후 누군가 처음 열 때 만들어 'SoniGamini' 폴더 JSON 에 보관 { '호 날짜(일요일)': {...} }, 최근 12주치
+const FAMILY_NEWS_WEEKS = 12, FAMILY_NEWS_V = 1; // V: 정리 방식을 고치면 올림 → 이번 주 호를 다시 만듦
+const familyNewsFile_ = () => jsonFile_('FAMILY_NEWS_FILE_ID', '곰김중무-가족뉴스.json', '{}');
+const ymdAdd_ = (ymd, days) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
+// 지금 기준으로 가장 최근에 나온 호의 날짜 (일요일 7시가 지난 일요일)
+function familyIssueDate_(ms) {
+  const k = new Date(ms + 9 * 3600e3); // 한국 시간을 UTC 칸에 놓고 계산
+  const back = k.getUTCDay() === 0 && k.getUTCHours() < 7 ? 7 : k.getUTCDay();
+  return ymdAdd_(k.toISOString().slice(0, 10), -back);
+}
+function familyNews_() {
+  const issue = familyIssueDate_(Date.now());
+  const all = readJson_(familyNewsFile_, 'json:familynews', '{}');
+  if (all[issue] && all[issue].v === FAMILY_NEWS_V) return all;
+  return withLock_(() => {
+    const fresh = readJson_(familyNewsFile_, 'json:familynews', '{}');
+    if (fresh[issue] && fresh[issue].v === FAMILY_NEWS_V) return fresh;
+    fresh[issue] = buildFamilyIssue_(issue);
+    Object.keys(fresh).sort().reverse().slice(FAMILY_NEWS_WEEKS).forEach(d => delete fresh[d]);
+    return writeJson_(familyNewsFile_, 'json:familynews', fresh);
+  });
+}
+function buildFamilyIssue_(issue) {
+  const from = ymdAdd_(issue, -7), to = ymdAdd_(issue, -1), nextTo = ymdAdd_(issue, 6);
+  const kstDay = ms => Utilities.formatDate(new Date(ms), 'Asia/Seoul', 'yyyy-MM-dd');
+  const inWeek = d => d >= from && d <= to;
+  const profiles = loadProfiles_(), events = loadEvents_(), posts = loadPosts_(), trips = loadTrips_();
+  const name = id => (profiles[id] && profiles[id].name) || ({ dad: '아빠', mom: '엄마', daughter1: '소은', daughter2: '가민' })[id] || id;
+  const count = {}; const add = (id, n = 1) => { count[id] = (count[id] || 0) + n; };
+
+  const weekEvents = events.filter(e => inWeek(e.date)).sort((a, b) => a.date.localeCompare(b.date))
+    .map(e => { add(e.who); return { date: e.date, who: name(e.who), text: e.text, dday: !!e.dday }; });
+  const weekPosts = posts.filter(p => inWeek(kstDay(p.created))).sort((a, b) => a.created - b.created)
+    .map(p => { add(p.user); (p.comments || []).forEach(c => add(c.user, .5)); return { id: p.id, who: name(p.user), date: kstDay(p.created), caption: p.caption, comments: (p.comments || []).length }; });
+  const weekTrips = trips.filter(t => (t.start <= to && t.end >= from) || inWeek(kstDay(t.created)))
+    .map(t => { add(t.user); return { id: t.id, title: t.title, place: t.place, start: t.start, end: t.end, photos: t.photos.length, members: t.members.map(name) }; });
+  const birthdaysIn = (a, b) => MEMBERS.filter(id => profiles[id] && profiles[id].birth).flatMap(id => {
+    const md = profiles[id].birth.slice(5);
+    return [a, b].map(x => `${x.slice(0, 4)}-${md}`).filter((d, i, arr) => arr.indexOf(d) === i && d >= a && d <= b).map(date => ({ date, who: name(id) }));
+  });
+  const next = {
+    events: events.filter(e => e.date >= issue && e.date <= nextTo).sort((a, b) => a.date.localeCompare(b.date)).map(e => ({ date: e.date, who: name(e.who), text: e.text, dday: !!e.dday })),
+    birthdays: birthdaysIn(issue, nextTo),
+    trips: trips.filter(t => t.start >= issue && t.start <= nextTo).map(t => ({ id: t.id, title: t.title, place: t.place, start: t.start, end: t.end })),
+  };
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  const bits = [weekPosts.length && `일상 사진 ${weekPosts.length}장`, weekEvents.length && `할 일 ${weekEvents.length}개`, weekTrips.length && `여행 ${weekTrips.length}번`].filter(Boolean);
+  return {
+    v: FAMILY_NEWS_V, issue, from, to, made: Date.now(),
+    headline: bits.length ? `지난주 우리 가족은 ${bits.join(', ')}을 기록했어요!` : '지난주는 조용히 쉬어 가는 한 주였어요. 이번 주엔 일상을 함께 남겨 봐요!',
+    champion: top ? name(top[0]) : '',
+    events: weekEvents, posts: weekPosts, trips: weekTrips, birthdays: birthdaysIn(from, to), next,
+  };
 }
 
 function loadHolidays_() {

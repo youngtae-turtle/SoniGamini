@@ -36,17 +36,46 @@ main { max-width: 720px; margin: .5rem auto 0; }
 .foot a { color: #1864ab; }
 .foot button { font-family: inherit; font-size: 1.1rem; padding: .05rem .7rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #E7F5FF; color: #4a3b2a; cursor: pointer; }
 .src { font-size: 1.1rem; opacity: .7; margin-top: 1rem; }
+[hidden] { display: none !important; }
+/* 어린이 뉴스 / 가족 뉴스 고르기 */
+.tabs { display: flex; gap: .5rem; justify-content: center; margin: .25rem 0 .25rem; }
+.tabs button { font-family: inherit; font-size: 1.45rem; padding: .3rem 1.1rem; border: 2.5px solid #4a3b2a; border-radius: 999px; background: #fff; color: #4a3b2a; cursor: pointer; }
+.tabs button[aria-selected=true] { background: #96F2D7; font-weight: 700; box-shadow: 2px 3px 0 #4a3b2a; }
+/* 가족 신문 한 호 */
+#family { text-align: left; }
+.paper { background: #fff; border: 2.5px solid #4a3b2a; border-radius: 1.2rem; padding: .9rem 1rem 1rem; box-shadow: 3px 4px 0 rgba(74,59,42,.2); }
+.paper .masthead { text-align: center; border-bottom: 3px double #4a3b2a; padding-bottom: .4rem; margin-bottom: .6rem; }
+.paper .masthead h2 { font-size: 2rem; margin: 0; }
+.paper .masthead p { margin: 0; font-size: 1.15rem; opacity: .8; }
+.paper .headline { font-size: 1.6rem; font-weight: 700; line-height: 1.35; margin: .3rem 0; word-break: keep-all; }
+.paper .champ { display: inline-block; background: #FFE066; border-radius: 999px; padding: .1rem .8rem; font-size: 1.25rem; }
+.paper section { margin-top: 1rem; }
+.paper h3 { font-size: 1.5rem; margin: 0 0 .35rem; border-bottom: 2px dashed #4a3b2a; }
+.paper ul { list-style: none; padding: 0; margin: 0; }
+.paper li { font-size: 1.3rem; padding: .2rem 0; }
+.paper li small { opacity: .7; margin-right: .35rem; }
+.paper a { color: #1864ab; }
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
+.photos figure { margin: 0; }
+.photos .ph { aspect-ratio: 1; border-radius: .7rem; overflow: hidden; background: #E7F5FF; display: grid; place-items: center; font-size: 1.6rem; }
+.photos img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photos figcaption { font-size: 1.1rem; line-height: 1.25; margin-top: .2rem; }
 </style>
 </head>
 <body>
 <h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
 <p class="subtitle">📰 뉘우스</p>
 <main>
-  <p id="status" role="status">오늘의 뉴스를 가져오는 중…</p>
+  <div class="tabs" role="tablist" aria-label="뉴스 고르기">
+    <button type="button" role="tab" data-mode="kids">🧒 어린이 뉴스</button>
+    <button type="button" role="tab" data-mode="family">👨‍👩‍👧‍👧 가족 뉴스</button>
+  </div>
+  <p id="status" role="status">뉴스를 가져오는 중…</p>
   <nav class="pager" aria-label="뉴스 쪽 넘기기"><button type="button" class="prev">◀ 최근</button><span class="where" aria-live="polite"></span><button type="button" class="next">지난 ▶</button></nav>
   <ol id="list" aria-label="뉴스 목록"></ol>
+  <div id="family"></div>
   <nav class="pager" aria-label="뉴스 쪽 넘기기"><button type="button" class="prev">◀ 최근</button><span class="where"></span><button type="button" class="next">지난 ▶</button></nav>
-  <p class="src">뉴스 출처: 소년한국일보 · 매일 새 뉴스 10개, 지난 뉴스는 일주일 동안 볼 수 있어요</p>
+  <p class="src" id="src"></p>
 </main>
 <a class="back" href="./">처음으로</a>
 
@@ -56,7 +85,12 @@ main { max-width: 720px; margin: .5rem auto 0; }
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const DAY = ['일', '월', '화', '수', '목', '금', '토'];
-let news = {}, page = 0; // 0쪽 = 가장 최근(오늘)
+// 어린이 뉴스(매일 10개) / 가족 뉴스(매주 일요일 아침 한 호). 쪽은 각각 따로, 0쪽 = 가장 최근
+const MODES = {
+  kids: { action: 'news', key: 'news', data: {}, page: 0, src: '뉴스 출처: 소년한국일보 · 매일 새 뉴스 10개, 지난 뉴스는 일주일 동안 볼 수 있어요' },
+  family: { action: 'family-news', key: 'issues', data: {}, page: 0, src: '매주 일요일 아침, 지난 일주일 동안 우리 가족이 남긴 할 일·일상·여행을 모아 정리해요' },
+};
+let mode = localStorage.getItem('newsTab') === 'family' ? 'family' : 'kids';
 
 // 제목·내용으로 고르는 주제 그림
 const TOPICS = [
@@ -77,15 +111,20 @@ function speak(text) {
 }
 
 function render() {
-  const dates = Object.keys(news).sort().reverse(), d = dates[page = Math.min(page, Math.max(0, dates.length - 1))];
+  const M = MODES[mode], dates = Object.keys(M.data).sort().reverse(), d = dates[M.page = Math.min(M.page, Math.max(0, dates.length - 1))];
+  for (const b of document.querySelectorAll('.tabs button')) b.setAttribute('aria-selected', String(b.dataset.mode === mode));
+  $('src').textContent = M.src;
   for (const p of document.querySelectorAll('.pager')) {
     p.hidden = !dates.length;
-    p.querySelector('.prev').disabled = page === 0;
-    p.querySelector('.next').disabled = page >= dates.length - 1;
+    p.querySelector('.prev').disabled = M.page === 0;
+    p.querySelector('.next').disabled = M.page >= dates.length - 1;
     p.querySelector('.where').innerHTML = '';
-    if (d) p.querySelector('.where').append(`${page + 1} / ${dates.length}쪽`, el('b', { textContent: page === 0 && d === today() ? `오늘 · ${label(d)}` : label(d) }));
+    if (d) p.querySelector('.where').append(`${M.page + 1} / ${dates.length}${mode === 'kids' ? '쪽' : '호'}`,
+      el('b', { textContent: mode === 'family' ? `${label(d)} 호` : M.page === 0 && d === today() ? `오늘 · ${label(d)}` : label(d) }));
   }
-  $('list').replaceChildren(...(news[d] || []).map((n, i) => {
+  $('list').hidden = mode !== 'kids'; $('family').hidden = mode !== 'family';
+  if (mode === 'family') return renderIssue(M.data[d]);
+  $('list').replaceChildren(...(M.data[d] || []).map((n, i) => {
     const foot = el('div', { className: 'foot' }, el('a', { href: n.link, target: '_blank', rel: 'noopener', textContent: '기사 전체 보기 →' }));
     if ('speechSynthesis' in window) foot.append(el('button', { type: 'button', textContent: '🔊 읽어 줘', onclick: () => speak(`${n.title}. ${n.summary}`) }));
     return el('li', {},
@@ -94,13 +133,77 @@ function render() {
   }));
 }
 
+// ---- 가족 신문 한 호 ----
+const short = d => { const [, m, dd] = d.split('-').map(Number); return `${m}/${dd}`; };
+const dow = d => { const [y, m, dd] = d.split('-').map(Number); return DAY[new Date(y, m - 1, dd).getDay()]; };
+const dayItem = (date, ...rest) => el('li', {}, el('small', { textContent: `${short(date)} (${dow(date)})` }), ...rest);
+const section = (title, ...kids) => el('section', {}, el('h3', { textContent: title }), ...kids);
+// 일상기록 사진: 일상기록 화면과 같은 보관함을 써서 한 번 받은 사진은 바로 나옴
+async function savedPhoto(id) {
+  const key = `/daily-photo/${id}`, store = 'caches' in window ? await caches.open('daily-photos').catch(() => null) : null;
+  const hit = store && await store.match(key);
+  if (hit) return hit.text();
+  const photo = (await api({ action: 'daily-photo', id })).photo;
+  if (store) store.put(key, new Response(photo)).catch(() => {});
+  return photo;
+}
+const seen = new IntersectionObserver(entries => entries.forEach(async en => {
+  if (!en.isIntersecting) return;
+  seen.unobserve(en.target);
+  try { en.target.replaceChildren(el('img', { src: await savedPhoto(en.target.dataset.id), alt: en.target.dataset.alt })); }
+  catch { en.target.textContent = '🙈'; } // 지워진 사진
+}), { rootMargin: '300px' });
+
+function renderIssue(i) {
+  if (!i) return $('family').replaceChildren();
+  const paper = el('article', { className: 'paper' },
+    el('div', { className: 'masthead' }, el('h2', { textContent: '🗞️ 곰김중무 가족 신문' }),
+      el('p', { textContent: `${label(i.issue)} 아침 호 · 지난주 ${short(i.from)}(${dow(i.from)}) ~ ${short(i.to)}(${dow(i.to)})` })),
+    el('p', { className: 'headline', textContent: i.headline }));
+  if (i.champion) paper.append(el('span', { className: 'champ', textContent: `👑 이번 주 기록왕: ${i.champion}` }));
+  if (i.birthdays.length) paper.append(section('🎂 생일 축하해요', el('ul', {}, ...i.birthdays.map(b => dayItem(b.date, `${b.who}의 생일이었어요! 🎉`)))));
+  if (i.posts.length) paper.append(section(`📷 이번 주 일상 (${i.posts.length}장)`, el('div', { className: 'photos' }, ...i.posts.map(p => {
+    const ph = el('div', { className: 'ph', textContent: '📷' });
+    Object.assign(ph.dataset, { id: p.id, alt: p.caption || `${p.who}의 사진` });
+    seen.observe(ph);
+    return el('figure', {}, el('a', { href: 'daily.html' }, ph), el('figcaption', { textContent: `${p.who}: ${p.caption || '(글 없음)'}${p.comments ? ` 💬${p.comments}` : ''}` }));
+  }))));
+  if (i.events.length) paper.append(section(`📅 지난주 할 일 (${i.events.length}개)`, el('ul', {}, ...i.events.map(e => dayItem(e.date, `${e.dday ? '📌 ' : ''}${e.text}`, el('small', { textContent: ` · ${e.who}` }))))));
+  if (i.trips.length) paper.append(section('✈️ 여행 소식', el('ul', {}, ...i.trips.map(t => el('li', {},
+    el('a', { href: `travel.html#${encodeURIComponent(t.id)}`, textContent: t.title }),
+    ` ${t.place ? `· ${t.place} ` : ''}· ${short(t.start)}${t.end !== t.start ? `~${short(t.end)}` : ''}${t.photos ? ` · 사진 ${t.photos}장` : ''}`)))));
+  const n = i.next, upcoming = [...n.birthdays.map(b => dayItem(b.date, `🎂 ${b.who} 생일`)),
+    ...n.trips.map(t => dayItem(t.start, `✈️ ${t.title}${t.place ? ` (${t.place})` : ''} 출발`)),
+    ...n.events.map(e => dayItem(e.date, `${e.dday ? '📌 ' : ''}${e.text}`, el('small', { textContent: ` · ${e.who}` })))]
+    .sort((a, b) => a.firstChild.textContent.localeCompare(b.firstChild.textContent, 'ko', { numeric: true }));
+  paper.append(section('🔜 이번 주 예고', upcoming.length ? el('ul', {}, ...upcoming) : el('p', { textContent: '아직 예정된 일이 없어요. 달력에 적어 보세요!', style: 'font-size:1.25rem;margin:0' })));
+  $('family').replaceChildren(paper);
+}
+
+// ---- 탭 바꾸기: 처음 여는 탭만 서버에서 받아 옴 ----
+const loaded = {};
+function load(m) {
+  if (loaded[m]) return;
+  loaded[m] = true;
+  const M = MODES[m];
+  $('status').textContent = m === 'family' ? '가족 신문을 가져오는 중…' : '오늘의 뉴스를 가져오는 중…';
+  cachedApi(M.action, out => { M.data = out[M.key] || {}; if (mode === m) { render(); $('status').textContent = Object.keys(M.data).length ? '' : '아직 뉴스가 없어요.'; } })
+    .catch(() => { loaded[m] = false; if (mode === m) $('status').textContent = '뉴스를 가져오지 못했어요. 잠시 뒤 다시 열어 주세요.'; });
+}
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => {
+  mode = b.dataset.mode;
+  localStorage.setItem('newsTab', mode);
+  $('status').textContent = '';
+  render(); load(mode);
+};
+
 const today = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
 for (const p of document.querySelectorAll('.pager')) {
-  p.querySelector('.prev').onclick = () => { page--; render(); scrollTo(0, 0); };
-  p.querySelector('.next').onclick = () => { page++; render(); scrollTo(0, 0); };
+  p.querySelector('.prev').onclick = () => { MODES[mode].page--; render(); scrollTo(0, 0); };
+  p.querySelector('.next').onclick = () => { MODES[mode].page++; render(); scrollTo(0, 0); };
 }
-cachedApi('news', out => { news = out.news || {}; render(); $('status').textContent = Object.keys(news).length ? '' : '아직 뉴스가 없어요.'; })
-  .catch(() => { $('status').textContent = '뉴스를 가져오지 못했어요. 잠시 뒤 다시 열어 주세요.'; });
+render();
+load(mode);
 </script>
 </body>
 </html>
