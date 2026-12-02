@@ -24,7 +24,7 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 #dday li.today { background: #FFD43B; font-weight: 700; }
 #me { font-size: 1.3rem; color: #4a3b2a; margin-top: 2rem; }
 #me button { font: inherit; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
-/* 가운데 가족 소개 버튼, 다른 버튼은 그 둘레에 동그랗게 (자리는 아래 placeOrbit 가 계산) */
+/* 가운데 우리(가족 소개) 버튼, 다른 버튼은 그 둘레에 동그랗게 (자리는 아래 placeOrbit 가 계산) */
 .hub { position: relative; width: min(94vw, 560px); aspect-ratio: 1; margin: .5rem auto 0; }
 .spot { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-decoration: none; font-family: 'Gaegu', sans-serif; font-size: clamp(1.1rem, 4vw, 1.6rem); padding: .4rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; transition: transform .15s; }
 .spot:hover, .spot:focus-visible { transform: translate(-50%, -50%) scale(1.08); }
@@ -34,7 +34,7 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 <body>
 <h1><span>곰김중무 가족 연구소</span></h1>
 <nav class="hub" aria-label="메뉴">
-  <a class="spot" id="center" href="family.html">가족 소개</a>
+  <a class="spot" id="center" href="family.html">우리</a>
   <a class="spot" href="calendar.html">달력</a>
   <a class="spot" href="daily.html">일상기록</a>
   <a class="spot" href="storage.html">보관소</a>
