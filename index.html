@@ -13,7 +13,12 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <script>
 // 낮(7~19시)은 크림색 종이, 밤은 별이 뜬 밤하늘 배경. 그리기 전에 정해서 깜빡임 없게
-const isNight = () => { const h = new Date().getHours(); return h < 7 || h >= 19; };
+// 주소 끝에 ?theme=night 또는 ?theme=day 를 붙이면 시간과 상관없이 그 화면으로 미리 보기
+const isNight = () => {
+  const forced = new URLSearchParams(location.search).get('theme');
+  if (forced === 'night' || forced === 'day') return forced === 'night';
+  const h = new Date().getHours(); return h < 7 || h >= 19;
+};
 document.documentElement.classList.toggle('night', isNight());
 </script>
 <style>
