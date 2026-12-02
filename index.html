@@ -16,7 +16,10 @@ body { text-align: center; font-family: 'Gaegu', sans-serif; }
 h1 { word-break: keep-all; font-size: clamp(2.6rem, 11vw, 4.5rem); font-weight: 700; line-height: 1.25; margin: 0; padding: 1.5rem .5rem 0; color: #4a3b2a; }
 /* 색연필 형광펜 밑줄: 글자 아래쪽 절반에 highlight.svg, 줄이 바뀌면 줄마다 따로 칠함 */
 h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom .05em / 100% 55%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-#family, #calendar, #storage { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+[hidden] { display: none !important; }
+#me { font-size: 1.3rem; color: #4a3b2a; margin-top: 2rem; }
+#me button { font: inherit; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
+#family, #calendar, #storage, #admin { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -24,9 +27,20 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 <a id="family" href="family.html">가족 소개</a>
 <a id="calendar" href="calendar.html">달력</a>
 <a id="storage" href="storage.html">보관소</a>
+<a id="admin" href="admin.html" hidden>관리</a>
+<p id="me"></p>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>
+unlocked.then(() => {
+  document.getElementById('admin').hidden = !isAdmin();
+  const p = document.getElementById('me');
+  p.textContent = `${memberName(me())}(으)로 들어왔어요 · `;
+  const out = document.createElement('button');
+  out.textContent = '나가기';
+  out.onclick = logout;
+  p.append(out);
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>

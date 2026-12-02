@@ -5,16 +5,19 @@
 const FOLDER_ID = '19K9Yrnc2utNKypJI-YqGnxmnVgU2qQp1';
 const MAX_BYTES = 20 * 1024 * 1024;
 const MEMBERS = ['dad', 'mom', 'daughter1', 'daughter2'];
+const ADMINS = ['dad', 'mom']; // 비밀번호 변경 등 관리 기능을 쓸 수 있는 사람
 const MAX_PHOTO_CHARS = 300 * 1024; // 브라우저에서 256px JPEG로 줄여 보냄
 const MAX_INTRO = 200;
 const MAX_EVENT_TEXT = 100;
 
-// 모든 요청은 POST + 가족 비밀번호(key). 비밀번호는 스크립트 속성 FAMILY_PASSWORD 에만 둠 (코드·GitHub에 넣지 않음)
+// 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
+// (body.who 는 프로필·달력의 대상이라 접속자는 user 로 따로 받음)
 function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
-    if (!checkKey_(body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
-    if (body.action === 'ping') return json_({ ok: true });
+    if (!checkUser_(body.user, body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
+    if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
+    if (body.action === 'set-password') return json_(setPassword_(body));
     if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
@@ -25,12 +28,34 @@ function doPost(e) {
   }
 }
 
-function checkKey_(key) {
-  const pass = PropertiesService.getScriptProperties().getProperty('FAMILY_PASSWORD');
-  if (!pass) throw new Error('가족 비밀번호가 아직 설정되지 않았어요'); // 설정 전엔 아무도 못 들어오게
-  if (key === pass) return true;
+// 비밀번호는 스크립트 속성 PASSWORDS {아이디: 비밀번호} 에만 둠 (코드·GitHub에 넣지 않음).
+// 아직 없으면 모두 FAMILY_PASSWORD 로 시작
+function passwords_() {
+  const props = PropertiesService.getScriptProperties();
+  const saved = props.getProperty('PASSWORDS');
+  if (saved) return JSON.parse(saved);
+  const first = props.getProperty('FAMILY_PASSWORD');
+  if (!first) throw new Error('가족 비밀번호가 아직 설정되지 않았어요'); // 설정 전엔 아무도 못 들어오게
+  return Object.fromEntries(MEMBERS.map(m => [m, first]));
+}
+
+function checkUser_(user, key) {
+  if (MEMBERS.includes(user) && key && passwords_()[user] === key) return true;
   Utilities.sleep(1000); // 비밀번호를 마구 대입해 보기 어렵게
   return false;
+}
+
+function setPassword_({ user, target, newKey }) {
+  if (!ADMINS.includes(user)) throw new Error('아빠·엄마만 비밀번호를 바꿀 수 있어요');
+  if (!MEMBERS.includes(target)) throw new Error('알 수 없는 가족이에요');
+  newKey = String(newKey || '');
+  if (newKey.length < 4) throw new Error('비밀번호는 4자 이상이어야 해요');
+  return withLock_(() => {
+    const all = passwords_();
+    all[target] = newKey;
+    PropertiesService.getScriptProperties().setProperty('PASSWORDS', JSON.stringify(all));
+    return { ok: true };
+  });
 }
 
 function upload_({ name, type, data }) {
