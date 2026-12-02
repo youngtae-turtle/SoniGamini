@@ -25,6 +25,7 @@ function doPost(e) {
     if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
+    if (body.action === 'translate') return json_({ ok: true, text: translate_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
     if (body.action === 'daily-list') return json_({ ok: true, posts: loadPosts_(), profiles: loadProfiles_() });
@@ -98,6 +99,16 @@ function saveProfile_({ user, who, name, birth, intro, photo }) {
     saveProfiles_(all);
     return all;
   });
+}
+
+// 번역기: Apps Script 에 들어 있는 구글 번역(LanguageApp). 한국어·일본어·영어만
+const LANGS = ['ko', 'ja', 'en'];
+const MAX_TRANSLATE = 2000;
+function translate_({ text, from, to }) {
+  text = String(text || '').trim().slice(0, MAX_TRANSLATE);
+  if (!text) throw new Error('번역할 글을 적어주세요');
+  if (!LANGS.includes(from) || !LANGS.includes(to) || from === to) throw new Error('언어를 다시 골라주세요');
+  return LanguageApp.translate(text, from, to);
 }
 
 // 기분은 본인만 바꿈. mood 가 비면 기분 지우기
