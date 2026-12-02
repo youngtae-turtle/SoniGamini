@@ -140,7 +140,11 @@ $('form').onsubmit = async e => {
 
 unlocked.then(render); // 로그인 후에 그려야 내 카드에만 수정 버튼이 붙음
 api({ action: 'load' })
-  .then(out => { profiles = out.profiles; render(); status.textContent = ''; })
+  .then(out => {
+    profiles = out.profiles; render(); status.textContent = '';
+    // 홈의 '나' 발바닥 버튼으로 왔으면 내 프로필 수정 창을 바로 엶
+    if (location.hash === '#me') openEditor(me(), (profiles[me()] || {}).name || memberName(me()));
+  })
   .catch(() => { status.textContent = '프로필을 불러오지 못했어요.'; });
 </script>
 </body>

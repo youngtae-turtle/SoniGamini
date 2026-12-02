@@ -89,7 +89,7 @@
   // 어깨는 140도까지만 (더 올리면 팔이 머리 뒤로 숨음)
   const MOVES = {
     walk:  p => ({ ls: 15 + 12 * sin(p), le: 15 + 10 * sin(p), rs: 15 - 12 * sin(p), re: 15 - 10 * sin(p),
-                   lh: 6 + 8 * sin(p), lk: 12 * abs(sin(p)), rh: 6 - 8 * sin(p), rk: 12 * abs(sin(p + 1.6)), bob: 2 * abs(sin(p)), tilt: 0 }),
+                   lh: 6 + 12 * sin(p), lk: 22 * Math.max(0, sin(p + 1.2)), rh: 6 - 12 * sin(p), rk: 22 * Math.max(0, -sin(p + 1.2)), bob: 2 * abs(sin(p)), tilt: 0 }),
     wave:  p => ({ ls: 120 + 15 * sin(p), le: 30 + 35 * sin(p * 2), rs: 120 - 15 * sin(p), re: 30 - 35 * sin(p * 2),
                    lh: 10, lk: 15 * abs(sin(p)), rh: 10, rk: 15 * abs(sin(p)), bob: 3 * abs(sin(p)), tilt: 8 * sin(p) }),
     jump:  p => { const s = abs(sin(p)); return { ls: 50 + 85 * s, le: 40 * (1 - s), rs: 50 + 85 * s, re: 40 * (1 - s),
@@ -98,8 +98,8 @@
                    lh: 12 + 6 * sin(p), lk: 20 + 20 * sin(p), rh: 8, rk: 10, bob: 3 * abs(sin(p)), tilt: 10 * sin(p) }),
     twist: p => ({ ls: 60 + 25 * sin(p * 2), le: 80, rs: 60 - 25 * sin(p * 2), re: 80, // 팔꿈치 90도로 꺾고 흔들기
                    lh: 15 + 10 * sin(p), lk: 30 + 15 * sin(p), rh: 15 - 10 * sin(p), rk: 30 - 15 * sin(p), bob: 3 * abs(sin(p * 2)), tilt: 14 * sin(p) }),
-    robot: p => { const a = sin(p) > 0 ? 1 : 0; return { ls: 90, le: a ? 90 : -90, rs: 90, re: a ? -90 : 90, // 각진 로봇 춤
-                   lh: 10, lk: 10 * a, rh: 10, rk: 10 * (1 - a), bob: 2 * a, tilt: 0 }; },
+    robot: p => { const a = Math.tanh(3 * sin(p)) / Math.tanh(3); return { ls: 90, le: 90 * a, rs: 90, re: -90 * a, // 로봇 춤: 각지지만 끊기지 않게
+                   lh: 10, lk: 5 + 5 * a, rh: 10, rk: 5 - 5 * a, bob: 1 + a, tilt: 0 }; },
   };
 
   // 왼쪽 관절은 + 회전(시계방향 = 바깥쪽), 오른쪽은 거울처럼 - 회전
@@ -159,6 +159,7 @@
     f.waiting = false;
     f.svg.style.visibility = 'visible';
     change(f, true);
+    f.vel = f.dir * f.speed; f.facing = f.dir; f.tempoNow = f.tempo; f.cur = null;
   }
   function leave(f) {
     f.waiting = true;
@@ -176,6 +177,10 @@
 
   dancers.forEach((f, i) => { f.phase = rand(0, 6); f.waiting = true; f.wakeAt = now() + i * rand(.5, 2); });
 
+  // 부드럽게: 값이 목표로 순간이동하지 않고 rate(1/초) 빠르기로 따라감 (프레임 속도와 무관)
+  const ease = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
+  const LEGS = ['lh', 'lk', 'rh', 'rk'];
+
   let last = now();
   function frame() {
     const t = now(), dt = Math.min(t - last, .1); // 탭을 다녀오면 한 번에 순간이동하지 않게
@@ -183,12 +188,22 @@
     for (const f of dancers) {
       if (f.waiting) { if (t >= f.wakeAt) enter(f); else continue; }
       if (t >= f.nextAt) change(f);
-      f.x += f.dir * f.speed * dt;
-      f.phase += f.tempo * dt;
+      f.vel = ease(f.vel, f.dir * f.speed, 2.5, dt);   // 서서히 출발·멈춤
+      f.facing = ease(f.facing, f.dir, 7, dt);          // 뒤돌 때 몸이 돌아가듯 좁아졌다 넓어짐
+      f.tempoNow = ease(f.tempoNow, f.tempo, 2, dt);
+      f.x += f.vel * dt;
+      f.phase += f.tempoNow * dt;
       const w = widthOf(f);
-      if ((f.dir > 0 && f.x > innerWidth + w) || (f.dir < 0 && f.x < -w)) { leave(f); continue; }
-      f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.dir})`;
-      pose(f, MOVES[f.move](f.phase));
+      if ((f.vel > 0 && f.x > innerWidth + w) || (f.vel < 0 && f.x < -w)) { leave(f); continue; }
+      // 이동 중엔 다리가 걷는 속도에 맞춰 걸음 (발이 미끄러지지 않게), 팔·몸은 지금 춤 그대로
+      f.stride = (f.stride || 0) + Math.abs(f.vel) / (w * .12) * dt;
+      const target = MOVES[f.move](f.phase), walking = Math.min(Math.abs(f.vel) / 50, 1);
+      if (walking > 0) { const wl = MOVES.walk(f.stride); for (const k of LEGS) target[k] += (wl[k] - target[k]) * walking; }
+      // 춤이 바뀌어도 관절이 새 자세로 자연스럽게 이어짐
+      if (!f.cur) f.cur = { ...target };
+      for (const k in target) f.cur[k] = ease(f.cur[k], target[k], 12, dt);
+      f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.facing})`;
+      pose(f, f.cur);
     }
     requestAnimationFrame(frame);
   }

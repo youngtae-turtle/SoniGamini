@@ -24,25 +24,63 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 #dday li.today { background: #FFD43B; font-weight: 700; }
 #me { font-size: 1.3rem; color: #4a3b2a; margin-top: 2rem; }
 #me button { font: inherit; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
-#family, #calendar, #daily, #storage, #games, #admin { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+/* 가운데 '나' 발바닥 버튼, 다른 버튼은 그 둘레에 동그랗게 (자리는 아래 placeOrbit 가 계산) */
+.hub { position: relative; width: min(94vw, 560px); aspect-ratio: 1; margin: .5rem auto 0; }
+.spot { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; text-decoration: none; font-family: 'Gaegu', sans-serif; font-size: clamp(1.1rem, 4vw, 1.6rem); padding: .4rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; transition: transform .15s; }
+.spot:hover, .spot:focus-visible { transform: translate(-50%, -50%) scale(1.08); }
+#paw { position: absolute; left: 50%; top: 50%; width: 46%; transform: translate(-50%, -50%); color: #4a3b2a; text-decoration: none; transition: transform .2s; }
+#paw:hover, #paw:focus-visible { transform: translate(-50%, -50%) scale(1.06) rotate(-4deg); }
+#paw svg { display: block; width: 100%; height: auto; overflow: visible; }
+#paw span { position: absolute; left: 50%; top: 71%; transform: translate(-50%, -50%); width: 52%; font-size: clamp(1.3rem, 6vw, 2.3rem); font-weight: 700; line-height: 1.1; word-break: keep-all; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
 <h1><span>곰김중무 가족 연구소</span></h1>
-<a id="family" href="family.html">가족 소개</a>
-<a id="calendar" href="calendar.html">달력</a>
-<a id="daily" href="daily.html">일상기록</a>
-<a id="storage" href="storage.html">보관소</a>
-<a id="games" href="games.html">게임</a>
-<a id="admin" href="admin.html" hidden>관리</a>
+<nav class="hub" aria-label="메뉴">
+  <!-- '나' 버튼: 고양이 발바닥, 누르면 내 프로필 수정 -->
+  <a id="paw" href="family.html#me" aria-label="내 프로필">
+    <svg viewBox="0 0 100 100" aria-hidden="true" fill="#FFB3C7" stroke="#4a3b2a" stroke-width="3">
+      <ellipse cx="20" cy="36" rx="10" ry="13" transform="rotate(-25 20 36)"/>
+      <ellipse cx="39" cy="20" rx="11" ry="14" transform="rotate(-8 39 20)"/>
+      <ellipse cx="61" cy="20" rx="11" ry="14" transform="rotate(8 61 20)"/>
+      <ellipse cx="80" cy="36" rx="10" ry="13" transform="rotate(25 80 36)"/>
+      <path d="M50,46 C68,46 84,60 84,75 C84,90 68,94 50,88 C32,94 16,90 16,75 C16,60 32,46 50,46 Z"/>
+    </svg>
+    <span id="paw-name"></span>
+  </a>
+  <a class="spot" href="family.html">가족 소개</a>
+  <a class="spot" href="calendar.html">달력</a>
+  <a class="spot" href="daily.html">일상기록</a>
+  <a class="spot" href="storage.html">보관소</a>
+  <a class="spot" href="games.html">게임</a>
+  <a class="spot" id="admin" href="admin.html" hidden>관리</a>
+</nav>
 <ul id="dday" aria-label="다가오는 D-Day"></ul>
 <p id="me"></p>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="dancers.js"></script>
 <script>
+// 둘레 버튼을 12시부터 시계방향으로 같은 간격에 놓음 (관리 버튼이 보이면 6개, 아니면 5개)
+// 좁은 화면에선 가장 넓은 버튼이 화면 밖으로 안 나가게 반지름을 줄임
+function placeOrbit() {
+  const W = document.querySelector('.hub').clientWidth;
+  const spots = [...document.querySelectorAll('.spot:not([hidden])')];
+  const r = Math.min(W * .37, W / 2 - Math.max(...spots.map(a => a.offsetWidth / 2)) - 4);
+  spots.forEach((a, i) => {
+    const ang = (-90 + i * 360 / spots.length) * Math.PI / 180;
+    a.style.left = `${W / 2 + r * Math.cos(ang)}px`;
+    a.style.top = `${W / 2 + r * Math.sin(ang)}px`;
+  });
+}
+placeOrbit();
+document.fonts.ready.then(placeOrbit); // 손글씨 글꼴이 늦게 오면 버튼 폭이 바뀜
+addEventListener('resize', placeOrbit);
+
 unlocked.then(() => {
   document.getElementById('admin').hidden = !isAdmin();
+  placeOrbit();
+  document.getElementById('paw-name').textContent = memberName(me()); // 프로필 이름은 불러온 뒤 바꿈
   const p = document.getElementById('me');
   p.textContent = `${memberName(me())}(으)로 들어왔어요 · `;
   const out = document.createElement('button');
@@ -56,6 +94,7 @@ unlocked.then(() => {
 async function showDday() {
   const { profiles, events, holidays } = await api({ action: 'load' });
   updateDancers({ profiles, holidays }); // 졸라맨 얼굴·생일 왕관·평일 가방
+  document.getElementById('paw-name').textContent = (profiles[me()] || {}).name || memberName(me());
   const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   const until = d => Math.round((d - today) / 864e5);
   const items = [];
