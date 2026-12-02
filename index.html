@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="곰김중무">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <script>
-// 낮(7~19시)은 깔끔한 타일, 밤은 밤하늘. 그리기 전에 정해서 깜빡임 없게
+// 낮(7~19시)은 크림색 종이, 밤은 별이 뜬 밤하늘 배경. 그리기 전에 정해서 깜빡임 없게
 const isNight = () => { const h = new Date().getHours(); return h < 7 || h >= 19; };
 document.documentElement.classList.toggle('night', isNight());
 </script>
@@ -33,60 +33,64 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 #dday li { border-radius: 12px; padding: .2rem 1rem; }
 #dday b { margin-left: .3rem; }
 
-/* ---------- 낮: 동화책 (크림색 종이, 손으로 그린 듯 삐뚤빼뚤한 크레파스 색 버튼. 왼쪽 위 '우리'부터 아래로 차례대로) ---------- */
-html:not(.night) body { background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
-html:not(.night) .menu { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1rem; padding: 1.4rem 6% 0; }
-html:not(.night) .menu::after { content: ''; flex-basis: 100%; order: 1; } /* '우리' 다음 줄바꿈: 나머지 버튼은 그 아래 한 줄로 */
-html:not(.night) .m { order: 2; transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.3rem, 4.8vw, 2.1rem); font-weight: 700;
+/* ---------- 동화책: 손으로 그린 듯 삐뚤빼뚤한 크레파스 색 버튼. 맨 위 '우리' 집 그림, 그 아래 메뉴 (낮·밤 같은 구성) ---------- */
+.menu { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1rem; padding: 1.4rem 6% 0; }
+.menu::after { content: ''; flex-basis: 100%; order: 1; } /* '우리' 다음 줄바꿈: 나머지 버튼은 그 아래 한 줄로 */
+.m { order: 2; transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.3rem, 4.8vw, 2.1rem); font-weight: 700; text-align: center; color: #4a3b2a;
   padding: .3em .75em .35em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
   border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
-html:not(.night) .m:hover, html:not(.night) .m:focus-visible { transform: rotate(var(--r)) scale(1.07); }
-html:not(.night) .m small { display: none; }
-html:not(.night) .m { text-align: center; }
-html:not(.night) .m i { display: block; }
-html:not(.night) #center { order: 0; --r: 0deg; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
-html:not(.night) #center svg { width: min(86vw, 480px); height: auto; margin: 0; filter: drop-shadow(3px 4px 0 rgba(74,59,42,.18)); }
-html:not(.night) #center b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 글씨는 그림 속 '우리'로 보이고, 화면 낭독기는 이걸 읽음 */
+.m:hover, .m:focus-visible { transform: rotate(var(--r)) scale(1.07); }
+.m small { display: none; }
+.m i { display: block; }
 .m svg { display: block; width: 1.9em; height: 1.9em; margin: 0 auto -.1em; } /* 색연필 그림 (필터 #crayon 은 '우리' 집 그림 안에 정의) */
-html:not(.night) .m:nth-child(2) { --r: 3deg; } html:not(.night) .m:nth-child(3) { --r: -4deg; }
-html:not(.night) .m:nth-child(4) { --r: 5deg; } html:not(.night) .m:nth-child(5) { --r: -3deg; } html:not(.night) .m:nth-child(6) { --r: 4deg; }
-html:not(.night) #dday li { border: 2px dashed #4a3b2a; border-radius: 999px; background: #fff; }
-html:not(.night) #dday li.bday { background: #FFE3EC; }
-html:not(.night) #dday li.today { background: #FFD43B; font-weight: 700; }
+#center { order: 0; --r: 0deg; padding: 0; background: none; border: 0; box-shadow: none; border-radius: 0; }
+#center svg { width: min(86vw, 480px); height: auto; margin: 0; filter: drop-shadow(3px 4px 0 rgba(74,59,42,.18)); }
+#center b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 글씨는 그림 속 '우리'로 보이고, 화면 낭독기는 이걸 읽음 */
+.m:nth-child(2) { --r: 3deg; } .m:nth-child(3) { --r: -4deg; } .m:nth-child(4) { --r: 5deg; } .m:nth-child(5) { --r: -3deg; } .m:nth-child(6) { --r: 4deg; }
+#dday li { border: 2px dashed #4a3b2a; border-radius: 999px; background: #fff; color: #4a3b2a; }
+#dday li.bday { background: #FFE3EC; }
+#dday li.today { background: #FFD43B; font-weight: 700; }
+#moon { display: none; }
 
-/* ---------- 밤: 밤하늘 (가운데 달이 '우리', 둘레 행성이 메뉴, 달력은 지구) ---------- */
-html.night body { color: #fff; text-align: center; background-attachment: fixed;
+/* ---------- 낮 배경: 점 찍힌 크림색 종이 ---------- */
+html:not(.night) body { background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
+
+/* ---------- 밤 배경: 별 총총 남색 하늘, 잠자는 초승달, 아래 보랏빛 언덕 (졸라맨이 잘 보이게) ---------- */
+html.night body { color: #fff; background-attachment: fixed;
   background-image:
     radial-gradient(1.5px 1.5px at 12% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 80% 12%, #fff, transparent),
     radial-gradient(2px 2px at 65% 40%, #fff, transparent), radial-gradient(1.5px 1.5px at 30% 55%, #fff, transparent),
     radial-gradient(2px 2px at 90% 60%, #fff, transparent), radial-gradient(1.5px 1.5px at 8% 70%, #fff, transparent),
     radial-gradient(1.5px 1.5px at 45% 8%, #fff, transparent), radial-gradient(2px 2px at 22% 38%, #ffe066, transparent),
+    radial-gradient(1.5px 1.5px at 4% 45%, #fff, transparent), radial-gradient(2px 2px at 96% 30%, #ffe066, transparent),
+    radial-gradient(1.5px 1.5px at 55% 25%, #fff, transparent), radial-gradient(1.5px 1.5px at 72% 52%, #fff, transparent),
     radial-gradient(ellipse 120% 30% at 50% 100%, #8f7fd1 0 60%, transparent 61%),
     linear-gradient(#1b1f3b, #3b2a6a); }
-html.night header { flex-direction: column; align-items: center; }
 html.night h1 { text-shadow: 0 0 18px rgba(255, 224, 102, .6); }
 html.night h1 span { background: none; }
-html.night .menu { position: relative; width: min(94vw, 600px); aspect-ratio: 1; margin: .5rem auto 0; }
-html.night .menu::before { content: ''; position: absolute; inset: 13%; border: 2px dashed rgba(255,255,255,.35); border-radius: 50%; }
-html.night .m { position: absolute; transform: translate(-50%, -50%); width: 21%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
-  font-size: clamp(1.05rem, 3.6vw, 1.6rem); font-weight: 700; text-shadow: 0 2px 3px rgba(0,0,0,.5);
-  background: var(--planet); box-shadow: inset -12px -12px 0 rgba(0,0,0,.18), 0 0 24px rgba(255,255,255,.2); }
-html.night .m:hover, html.night .m:focus-visible { transform: translate(-50%, -50%) scale(1.08); }
-html.night .m i, html.night .m small { display: none; }
-html.night #center { left: 50%; top: 50%; width: 37%; color: #4a3b2a; text-shadow: none; font-size: clamp(2rem, 7vw, 3.4rem);
-  background: radial-gradient(circle at 30% 30%, #fff9db, #ffe066 60%, #fcc419); box-shadow: 0 0 60px rgba(255, 224, 102, .7); }
-html.night .earth { background: /* 지구: 파란 바다에 초록 대륙과 흰 구름 */
-  radial-gradient(ellipse 18% 12% at 70% 22%, rgba(255,255,255,.85), transparent 70%),
-  radial-gradient(circle at 30% 38%, #51cf66 0 15%, transparent 16%), radial-gradient(ellipse 22% 16% at 62% 64%, #40c057 0 70%, transparent 72%),
-  radial-gradient(circle at 24% 72%, #69db7c 0 9%, transparent 10%), #339af0; }
-html.night .ring::after { content: ''; position: absolute; width: 142%; height: 34%; border: 3px solid rgba(255,255,255,.6); border-radius: 50%; transform: rotate(-18deg); }
-html.night #dday li { border: 2px solid #ffe066; color: #ffe066; }
-html.night #dday li.today { background: #ffe066; color: #3b2a6a; font-weight: 700; }
-html.night #me { margin-top: .25rem; }
+html.night .m { box-shadow: 4px 5px 0 rgba(0,0,0,.55); }
+html.night #center svg { filter: drop-shadow(0 0 14px rgba(255, 224, 102, .35)); } /* 집에 불 켜진 듯 은은하게 */
+html.night #moon { display: block; position: absolute; top: clamp(4.5rem, 12vw, 6rem); right: 2%; width: clamp(130px, 30vw, 230px); pointer-events: none; }
 </style>
 </head>
 <body>
 <header><h1><span>곰김중무 가족 연구소</span></h1><p id="me"></p></header>
+<svg id="moon" viewBox="0 0 200 120" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <!-- 잠자는 초승달: 감은 눈, 발그레한 볼, 작은 입 -->
+  <path d="M62 16 A44 44 0 1 0 62 104 A62 62 0 0 1 62 16 Z" fill="#FFE066" stroke="#f59f00" stroke-width="3.5"/>
+  <path d="M27 54 q6 6 12 0" fill="none" stroke="#4a3b2a" stroke-width="3"/>
+  <circle cx="30" cy="66" r="4.5" fill="#ff8787"/>
+  <path d="M34 77 q4 3 8 0" fill="none" stroke="#4a3b2a" stroke-width="2.5"/>
+  <!-- 쿨쿨 -->
+  <text x="78" y="44" font-size="16" font-weight="700" fill="#d0bfff">z</text>
+  <text x="90" y="30" font-size="21" font-weight="700" fill="#d0bfff">z</text>
+  <text x="106" y="14" font-size="26" font-weight="700" fill="#d0bfff">Z</text>
+  <!-- 별 -->
+  <path transform="translate(150 50) scale(1.5)" d="M0 -8 L2.4 -2.5 L8 -2.5 L3.5 1.2 L5 7 L0 3.6 L-5 7 L-3.5 1.2 L-8 -2.5 L-2.4 -2.5 Z" fill="#FFF3BF" stroke="#fcc419" stroke-width="1.8"/>
+  <path transform="translate(186 22)" d="M0 -8 L2.4 -2.5 L8 -2.5 L3.5 1.2 L5 7 L0 3.6 L-5 7 L-3.5 1.2 L-8 -2.5 L-2.4 -2.5 Z" fill="#FFF3BF" stroke="#fcc419" stroke-width="2"/>
+  <path transform="translate(118 92) scale(1.1)" d="M0 -8 L2.4 -2.5 L8 -2.5 L3.5 1.2 L5 7 L0 3.6 L-5 7 L-3.5 1.2 L-8 -2.5 L-2.4 -2.5 Z" fill="#FFF3BF" stroke="#fcc419" stroke-width="2"/>
+  <path transform="translate(178 96) scale(.8)" d="M0 -8 L2.4 -2.5 L8 -2.5 L3.5 1.2 L5 7 L0 3.6 L-5 7 L-3.5 1.2 L-8 -2.5 L-2.4 -2.5 Z" fill="#FFF3BF" stroke="#fcc419" stroke-width="2.4"/>
+</g></svg>
 <nav class="menu" aria-label="메뉴">
   <a class="m" id="center" href="family.html"><i><svg viewBox="0 0 260 165" aria-hidden="true"><!-- 아이가 색연필로 그린 집: 선을 살짝 흔들고(feDisplacementMap) 종이 결처럼 군데군데 비게(노이즈 마스크) -->
     <defs><filter id="crayon" x="-10%" y="-10%" width="120%" height="120%">
@@ -124,14 +128,14 @@ html.night #me { margin-top: .25rem; }
     </g>
     <text x="121" y="70" text-anchor="middle" font-size="26" font-weight="700" fill="#fff" stroke="#4a3b2a" stroke-width="5" paint-order="stroke">우리</text>
   </svg></i><b>우리<small>가족 소개 보러 가기 →</small></b></a>
-  <a class="m earth" href="calendar.html" style="--crayon:#FFA8A8"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <a class="m" href="calendar.html" style="--crayon:#FFA8A8"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <path d="M16 24 L84 23 L85 86 L15 87 Z" fill="#fff" stroke="#495057" stroke-width="3.5"/>
       <path d="M16 24 L84 23 L84 40 L16 41 Z" fill="#FF6B6B" stroke="#c92a2a" stroke-width="3"/>
       <path d="M32 13 L32 30 M68 13 L68 30" stroke="#495057" stroke-width="5"/>
       <path d="M26 53 l5 0 M42 53 l5 0 M58 53 l5 0 M73 53 l5 0 M26 65 l5 0 M42 65 l5 0 M73 65 l5 0 M26 77 l5 0 M42 77 l5 0 M58 77 l5 0" stroke="#868e96" stroke-width="4"/>
       <path d="M54 65 q7 -10 14 -1 q3 9 -7 9 q-10 -1 -5 -11" fill="none" stroke="#e03131" stroke-width="3"/>
     </g></svg></i><b>달력</b></a>
-  <a class="m ring" href="daily.html" style="--crayon:#A5D8FF;--planet:#ff8787"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <a class="m" href="daily.html" style="--crayon:#A5D8FF"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <path d="M34 35 L40 22 L60 22 L66 35" fill="#4dabf7" stroke="#1864ab" stroke-width="3.5"/>
       <path d="M12 35 L88 34 L89 81 L11 82 Z" fill="#74C0FC" stroke="#1864ab" stroke-width="3.5"/>
       <path d="M19 28 l8 0" stroke="#e03131" stroke-width="5"/>
@@ -140,20 +144,20 @@ html.night #me { margin-top: .25rem; }
       <circle cx="50" cy="58" r="8" fill="#343a40"/>
       <path d="M44 52 l3 -2" stroke="#fff" stroke-width="3"/>
     </g></svg></i><b>일상기록</b></a>
-  <a class="m" href="storage.html" style="--crayon:#B2F2BB;--planet:#63e6be"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <a class="m" href="storage.html" style="--crayon:#B2F2BB"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <path d="M18 44 L6 30 L44 30 L50 44 M82 44 L94 30 L56 30 L50 44" fill="#F1C27D" stroke="#8B5A2B" stroke-width="3.5"/>
       <path d="M18 44 L82 44 L80 88 L20 88 Z" fill="#E0A96D" stroke="#8B5A2B" stroke-width="3.5"/>
       <path d="M44 45 L44 68 L56 68 L56 45" fill="#FFF3BF" stroke="#c9a227" stroke-width="2"/>
       <path d="M27 70 q3 -6 7 -1 q4 -5 7 1 q-1 6 -7 10 q-6 -4 -7 -10 Z" fill="#ff8787" stroke="#e03131" stroke-width="2"/>
     </g></svg></i><b>보관소</b></a>
-  <a class="m" href="games.html" style="--crayon:#D0BFFF;--planet:#da77f2"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <a class="m" href="games.html" style="--crayon:#D0BFFF"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <path d="M20 36 Q50 28 80 36 Q95 40 93 66 Q91 82 78 76 Q70 65 50 65 Q30 65 22 76 Q9 82 7 66 Q5 40 20 36 Z" fill="#B197FC" stroke="#5f3dc4" stroke-width="3.5"/>
       <path d="M29 44 L29 60 M21 52 L37 52" stroke="#343a40" stroke-width="5.5"/>
       <circle cx="68" cy="45" r="5" fill="#ff6b6b" stroke="#c92a2a" stroke-width="2"/>
       <circle cx="77" cy="54" r="5" fill="#51cf66" stroke="#2b8a3e" stroke-width="2"/>
       <circle cx="59" cy="54" r="5" fill="#FFD43B" stroke="#e67700" stroke-width="2"/>
     </g></svg></i><b>게임</b></a>
-  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078;--planet:#ffa94d" hidden><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078" hidden><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="50" cy="52" r="29" fill="none" stroke="#868e96" stroke-width="14" stroke-dasharray="11.4 11.4"/>
       <circle cx="50" cy="52" r="24" fill="#ADB5BD" stroke="#495057" stroke-width="3.5"/>
       <circle cx="50" cy="52" r="9" fill="#FFF8E7" stroke="#495057" stroke-width="3"/>
@@ -164,31 +168,14 @@ html.night #me { margin-top: .25rem; }
 <script src="auth.js"></script>
 <script src="dancers.js"></script>
 <script>
-// 밤: 행성 버튼을 달('우리') 둘레에 12시부터 시계방향으로 같은 간격에 놓음 (낮엔 버튼이 제자리 배치라 left/top이 무시됨)
-// 좁은 화면에선 가장 넓은 버튼이 화면 밖으로 안 나가게 반지름을 줄임
-function placeOrbit() {
-  const W = document.querySelector('.menu').clientWidth;
-  const spots = [...document.querySelectorAll('.m:not([hidden]):not(#center)')];
-  const r = Math.min(W * .37, W / 2 - Math.max(...spots.map(a => a.offsetWidth / 2)) - 6);
-  spots.forEach((a, i) => {
-    const ang = (-90 + i * 360 / spots.length) * Math.PI / 180;
-    a.style.left = `${W / 2 + r * Math.cos(ang)}px`;
-    a.style.top = `${W / 2 + r * Math.sin(ang)}px`;
-  });
-}
-placeOrbit();
-document.fonts.ready.then(placeOrbit); // 손글씨 글꼴이 늦게 오면 버튼 폭이 바뀜
-addEventListener('resize', placeOrbit);
 // 켜 둔 채로 7시·19시를 넘기면 낮·밤 바꾸기
 setInterval(() => {
   if (document.documentElement.classList.contains('night') === isNight()) return;
   document.documentElement.classList.toggle('night', isNight());
-  placeOrbit();
 }, 60 * 1000);
 
 unlocked.then(() => {
   document.getElementById('admin').hidden = !isAdmin();
-  placeOrbit();
   const p = document.getElementById('me');
   p.textContent = `${memberName(me())} · `;
   const out = document.createElement('button');
