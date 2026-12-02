@@ -137,9 +137,9 @@ function render() {
     }
     sec.querySelector('.birth').textContent = p.birth ? `🎂 ${p.birth.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일')}` : '';
     sec.querySelector('.intro').textContent = p.intro || '소개를 적어주세요';
-    // 내 프로필만 고칠 수 있음 (아빠·엄마는 모두). 서버도 같은 규칙으로 확인함
+    // 내 프로필만 고칠 수 있음 (아빠·엄마도 자기 것만). 서버도 같은 규칙으로 확인함
     const edit = sec.querySelector('.edit');
-    if (id === me() || isAdmin()) edit.onclick = () => openEditor(id, name);
+    if (id === me()) edit.onclick = () => openEditor(id, name);
     else edit.remove();
     return sec;
   }));

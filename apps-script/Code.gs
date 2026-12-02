@@ -79,7 +79,7 @@ function upload_({ name, type, data }) {
 
 function saveProfile_({ user, who, name, birth, intro, photo }) {
   if (!MEMBERS.includes(who)) throw new Error('알 수 없는 가족이에요');
-  if (who !== user && !ADMINS.includes(user)) throw new Error('내 프로필만 고칠 수 있어요');
+  if (who !== user) throw new Error('내 프로필만 고칠 수 있어요');
   if (birth && !/^\d{4}-\d{2}-\d{2}$/.test(String(birth))) throw new Error('태어난 날 형식이 올바르지 않아요');
   if (photo && (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > MAX_PHOTO_CHARS)) {
     throw new Error('사진 형식이 올바르지 않아요');
