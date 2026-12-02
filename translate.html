@@ -32,27 +32,50 @@ textarea { resize: vertical; }
 .actions { display: flex; gap: .5rem; justify-content: center; margin-top: .75rem; }
 #msg { min-height: 1.5em; font-size: 1.3rem; margin: .5rem 0 0; }
 .back { display: inline-block; margin-top: 1.5rem; }
+.modes { display: flex; gap: .5rem; justify-content: center; margin-bottom: .75rem; }
+.modes button { background: #fff; font-size: 1.35rem; }
+.modes button[aria-pressed=true] { background: #96F2D7; font-weight: 700; }
+/* 음성 모드: 큰 마이크 버튼, 들은 말은 아래에 */
+#mic { display: block; margin: .5rem auto 0; width: 10.5rem; height: 10.5rem; border-radius: 50%; font-size: 1.3rem; white-space: nowrap; line-height: 1.2; background: #FFC9C9; }
+#mic span { display: block; font-size: 3rem; }
+#mic.on { background: #ff8787; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { transform: scale(1.06); box-shadow: 0 0 0 10px rgba(255, 135, 135, .3); } }
+@media (prefers-reduced-motion: reduce) { #mic.on { animation: none; } }
+#heard { min-height: 1.5em; font-size: 1.5rem; margin: .75rem 0 0; }
 </style>
 </head>
 <body>
 <h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
 <p class="subtitle">번역기</p>
 <main>
+  <div class="modes" role="group" aria-label="번역 방법">
+    <button type="button" data-mode="text">⌨️ 문자 번역</button>
+    <button type="button" data-mode="voice">🎤 음성 번역</button>
+  </div>
   <div class="pairs" role="group" aria-label="언어 고르기">
     <button type="button" data-pair="ja">한국어 ↔ 일본어</button>
     <button type="button" data-pair="en">한국어 ↔ 영어</button>
   </div>
   <div class="langs"><span id="from-name"></span><button type="button" id="swap" aria-label="번역 방향 바꾸기">⇄</button><span id="to-name"></span></div>
-  <label for="input" class="row" style="justify-content:flex-start">번역할 글</label>
-  <textarea id="input" maxlength="2000" rows="4"></textarea>
-  <div class="row"><span></span><span id="count">0 / 2000</span></div>
-  <div class="actions">
-    <button type="button" id="go">번역하기</button>
-    <button type="button" id="clear">지우기</button>
+  <div id="text-box">
+    <label for="input" class="row" style="justify-content:flex-start">번역할 글</label>
+    <textarea id="input" maxlength="2000" rows="4"></textarea>
+    <div class="row"><span></span><span id="count">0 / 2000</span></div>
+    <div class="actions">
+      <button type="button" id="go">번역하기</button>
+      <button type="button" id="clear">지우기</button>
+    </div>
+  </div>
+  <div id="voice-box" hidden>
+    <button type="button" id="mic"><span>🎤</span>누르고 말하기</button>
+    <p id="heard" aria-live="polite"></p>
   </div>
   <p id="msg" role="status"></p>
   <div id="output" aria-live="polite"></div>
-  <div class="actions"><button type="button" id="copy" hidden>복사하기</button></div>
+  <div class="actions">
+    <button type="button" id="speak" hidden>🔊 듣기</button>
+    <button type="button" id="copy" hidden>복사하기</button>
+  </div>
 </main>
 <a class="back" href="./">처음으로</a>
 
@@ -80,7 +103,63 @@ function show() {
 function setOutput(text) {
   $('output').textContent = text;
   $('copy').hidden = !text;
+  $('speak').hidden = !text || !('speechSynthesis' in window);
 }
+
+// ---- 음성 번역: 브라우저 음성 인식으로 듣고 → 번역 → 번역 결과를 소리 내어 읽어줌 ----
+const LOCALE = { ko: 'ko-KR', ja: 'ja-JP', en: 'en-US' };
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let mode = 'text', rec = null; // 기본은 문자 번역
+
+function setMode(m) {
+  if (m === 'voice' && !Recognition) { $('msg').textContent = '이 브라우저는 음성 인식을 지원하지 않아요. 사파리나 크롬 최신 버전에서 써주세요.'; m = 'text'; }
+  mode = m;
+  for (const b of document.querySelectorAll('.modes button')) b.ariaPressed = String(b.dataset.mode === mode);
+  $('text-box').hidden = mode !== 'text';
+  $('voice-box').hidden = mode !== 'voice';
+  if (rec) rec.abort();
+}
+document.querySelector('.modes').onclick = e => { if (e.target.closest('[data-mode]')) { $('msg').textContent = ''; setMode(e.target.closest('[data-mode]').dataset.mode); } };
+
+function speakOut() {
+  const text = $('output').textContent;
+  if (!text || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = LOCALE[to()];
+  const voice = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith(LOCALE[to()].slice(0, 2)));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+$('speak').onclick = speakOut;
+
+function micLabel(on) {
+  $('mic').classList.toggle('on', on);
+  $('mic').lastChild.textContent = on ? '듣는 중… 누르면 끝' : '누르고 말하기';
+}
+$('mic').onclick = () => {
+  if (rec) { rec.stop(); return; } // 말이 끝나면 저절로 멈추지만, 눌러서 끝낼 수도 있음
+  // 아이폰·아이패드는 손으로 누른 순간에 한 번 말을 시켜 둬야 나중에 번역 결과를 읽어줌
+  if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+  let heard = '';
+  rec = new Recognition();
+  rec.lang = LOCALE[from()];
+  rec.interimResults = true; // 말하는 동안 들은 글자를 바로 보여줌
+  rec.onresult = e => { heard = [...e.results].map(r => r[0].transcript).join(''); $('heard').textContent = heard; };
+  rec.onerror = e => {
+    $('msg').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '마이크를 쓸 수 있게 허락해주세요 (브라우저 설정)'
+      : e.error === 'no-speech' ? '말소리가 들리지 않았어요. 다시 눌러 말해주세요.'
+      : e.error === 'aborted' ? '' : '음성을 알아듣지 못했어요. 다시 해주세요.';
+  };
+  rec.onend = () => {
+    rec = null;
+    micLabel(false);
+    if (heard.trim()) { $('input').value = heard.trim(); $('input').oninput(); translate(true); }
+  };
+  $('heard').textContent = ''; $('msg').textContent = ''; setOutput('');
+  micLabel(true);
+  rec.start();
+};
 
 document.querySelector('.pairs').onclick = e => {
   if (!e.target.dataset.pair) return;
@@ -101,23 +180,27 @@ $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText($('output').textContent); $('msg').textContent = '복사했어요'; }
   catch { $('msg').textContent = '복사하지 못했어요. 글자를 길게 눌러 복사해주세요.'; }
 };
-$('go').onclick = async () => {
+// speak: 음성 번역이면 번역 결과를 바로 읽어줌
+async function translate(speak) {
   const text = $('input').value.trim();
   if (!text) { $('msg').textContent = '번역할 글을 적어주세요'; $('input').focus(); return; }
-  $('go').disabled = true;
+  $('go').disabled = $('mic').disabled = true;
   $('msg').textContent = '번역하는 중…';
   try {
     setOutput((await api({ action: 'translate', text, from: from(), to: to() })).text);
     $('msg').textContent = '';
+    if (speak) speakOut();
   } catch (err) {
     $('msg').textContent = `번역하지 못했어요 — ${err.message}`;
   } finally {
-    $('go').disabled = false;
+    $('go').disabled = $('mic').disabled = false;
   }
-};
+}
+$('go').onclick = () => translate(false);
 // 컴퓨터 키보드에선 Ctrl(⌘)+Enter 로 바로 번역
 $('input').onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('go').click(); };
 show();
+setMode('text');
 </script>
 </body>
 </html>
