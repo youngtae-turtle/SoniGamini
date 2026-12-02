@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>돌림판 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0 0 1rem; }
+[hidden] { display: none !important; }
+button, .back { font-family: inherit; font-size: 1.4rem; text-decoration: none; padding: .3rem 1.2rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.back { display: block; width: fit-content; margin: 1.5rem auto 0; }
+.step { max-width: 420px; margin: 0 auto; font-size: 1.4rem; }
+#items { list-style: none; padding: 0; margin: .5rem 0; display: flex; flex-direction: column; gap: .5rem; }
+#items li { display: flex; gap: .5rem; align-items: center; }
+#items input { flex: 1; min-width: 0; font: inherit; font-size: 1.3rem; padding: .3rem .6rem; border: 2px solid #4a3b2a; border-radius: .75rem; }
+#items .remove { padding: 0 .7rem; background: #fff; }
+#add { width: 3rem; padding: 0; font-size: 1.8rem; margin-bottom: 1rem; }
+#setup-error { min-height: 1.4em; margin: .25rem 0; font-size: 1.2rem; color: #c92a2a; }
+.wheel-box { position: relative; width: min(88vw, 420px); margin: 0 auto; }
+.pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 34px solid #c92a2a; z-index: 1; filter: drop-shadow(0 2px 0 #4a3b2a); }
+#wheel { display: block; width: 100%; height: auto; transition: transform 4.5s cubic-bezier(.12, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { #wheel { transition-duration: .3s; } }
+#result { font-size: 2.2rem; font-weight: 700; min-height: 1.4em; margin: .75rem 0 .25rem; }
+.actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: .5rem; }
+#spin { font-size: 1.8rem; padding: .4rem 2rem; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">돌림판</p>
+
+<form class="step" id="setup">
+  <p>돌림판에 넣을 메뉴를 적어주세요</p>
+  <ol id="items"></ol>
+  <button type="button" id="add" aria-label="메뉴 추가">+</button>
+  <p id="setup-error" role="alert"></p>
+  <button type="submit">돌림판 만들기</button>
+</form>
+
+<div class="step" id="game" hidden>
+  <div class="wheel-box">
+    <div class="pointer" aria-hidden="true"></div>
+    <svg id="wheel" viewBox="0 0 400 400" role="img" aria-label="돌림판"></svg>
+  </div>
+  <p id="result" aria-live="polite"></p>
+  <div class="actions">
+    <button type="button" id="spin">돌리기!</button>
+    <button type="button" id="edit">메뉴 바꾸기</button>
+  </div>
+</div>
+
+<a class="back" href="games.html">게임 목록으로</a>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const MIN = 2, MAX = 12, R = 190, C = 200;
+const COLORS = ['#FFD43B', '#FFA8A8', '#A5D8FF', '#B2F2BB', '#D0BFFF', '#FFC078', '#99E9F2', '#FCC2D7', '#C0EB75', '#FFE066', '#E599F7', '#74C0FC'];
+let menu = [], angle = 0, spinning = false;
+
+function addItem(value = '') {
+  const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: 20, value, placeholder: '메뉴 이름' });
+  const remove = Object.assign(document.createElement('button'), { type: 'button', className: 'remove', textContent: '×' });
+  const li = document.createElement('li');
+  li.append(input, remove);
+  remove.onclick = () => { li.remove(); syncButtons(); };
+  $('items').append(li);
+  syncButtons();
+  return input;
+}
+
+function syncButtons() {
+  const rows = [...$('items').children];
+  rows.forEach((li, i) => {
+    li.querySelector('input').setAttribute('aria-label', `${i + 1}번 메뉴`);
+    const rm = li.querySelector('.remove');
+    rm.setAttribute('aria-label', `${i + 1}번 메뉴 빼기`);
+    rm.disabled = rows.length <= MIN;
+  });
+  $('add').disabled = rows.length >= MAX;
+}
+
+$('add').onclick = () => addItem().focus();
+
+// 위쪽(12시)에서 시계방향으로 잰 각도 a 의 원 위 점
+const pt = (a, r = R) => [C + r * Math.sin(a * Math.PI / 180), C - r * Math.cos(a * Math.PI / 180)];
+const short = s => (s.length > 8 ? s.slice(0, 7) + '…' : s);
+
+function drawWheel() {
+  const n = menu.length, step = 360 / n;
+  let s = '';
+  menu.forEach((name, i) => {
+    const a0 = i * step, a1 = a0 + step, [x0, y0] = pt(a0), [x1, y1] = pt(a1), mid = a0 + step / 2, [tx, ty] = pt(mid, R * 0.62);
+    s += `<path d="M${C},${C} L${x0},${y0} A${R},${R} 0 ${step > 180 ? 1 : 0} 1 ${x1},${y1} Z" fill="${COLORS[i % COLORS.length]}" stroke="#4a3b2a" stroke-width="3"/>`;
+    s += `<text x="${tx}" y="${ty}" transform="rotate(${mid - 90} ${tx} ${ty})" text-anchor="middle" dominant-baseline="middle" font-family="Gaegu, sans-serif" font-size="${n > 8 ? 22 : 28}" font-weight="700" fill="#4a3b2a"></text>`;
+  });
+  s += `<circle cx="${C}" cy="${C}" r="${R}" fill="none" stroke="#4a3b2a" stroke-width="5"/><circle cx="${C}" cy="${C}" r="16" fill="#fff" stroke="#4a3b2a" stroke-width="4"/>`;
+  $('wheel').innerHTML = s;
+  $('wheel').querySelectorAll('text').forEach((t, i) => { t.textContent = short(menu[i]); }); // 메뉴 글자는 textContent로 (HTML로 해석 안 되게)
+}
+
+function spin() {
+  if (spinning) return;
+  spinning = true;
+  $('spin').disabled = $('edit').disabled = true;
+  $('result').textContent = '두구두구…';
+  const n = menu.length, step = 360 / n;
+  const pick = Math.floor(Math.random() * n);
+  const inSlice = (0.15 + Math.random() * 0.7) * step; // 칸 경계에 딱 걸리지 않게
+  // 돌림판을 시계방향으로 angle 만큼 돌리면, 12시 바늘은 돌림판의 (-angle) 위치를 가리킴
+  const target = (360 - (pick * step + inSlice)) % 360;
+  angle += 360 * 6 + ((target - angle) % 360 + 360) % 360;
+  $('wheel').style.transform = `rotate(${angle}deg)`;
+  const done = () => {
+    spinning = false;
+    $('spin').disabled = $('edit').disabled = false;
+    $('result').textContent = `🎉 ${menu[pick]}!`;
+  };
+  $('wheel').addEventListener('transitionend', done, { once: true });
+}
+
+$('setup').onsubmit = e => {
+  e.preventDefault();
+  menu = [...$('items').querySelectorAll('input')].map(i => i.value.trim()).filter(Boolean);
+  if (menu.length < MIN) { $('setup-error').textContent = '메뉴를 2개 이상 적어주세요'; return; }
+  $('setup-error').textContent = '';
+  $('setup').hidden = true; $('game').hidden = false;
+  $('result').textContent = '';
+  drawWheel();
+};
+$('spin').onclick = spin;
+$('edit').onclick = () => { $('game').hidden = true; $('setup').hidden = false; };
+
+addItem(); addItem(); // 처음엔 빈 칸 2개
+</script>
+</body>
+</html>
