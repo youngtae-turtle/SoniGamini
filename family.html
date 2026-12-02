@@ -16,11 +16,12 @@ h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
 h1 a { color: inherit; text-decoration: none; }
 .subtitle { font-size: 2rem; margin: 0; }
 .family { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; max-width: 720px; margin: 1.5rem auto; }
-.member { border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; padding: .6rem .6rem .7rem; }
+.member { border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; padding: .4rem .5rem .5rem; }
 .photo { width: 110px; height: 110px; margin: 0 auto .5rem; border-radius: 50%; border: 2px solid #4a3b2a; background: #FFD43B; overflow: hidden; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.member h2 { font-size: 1.6rem; margin: 0; line-height: 1.2; }
-.member p { font-size: 1.2rem; margin: 0 0 .3rem; white-space: pre-line; line-height: 1.25; }
+.member h2 { font-size: 1.45rem; margin: 0; line-height: 1.1; }
+.member p { font-size: 1.1rem; margin: 0 0 .2rem; white-space: pre-line; line-height: 1.15; }
+.member .intro { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } /* 긴 소개는 두 줄까지만 */
 button, .back { font-family: inherit; font-size: 1.3rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 button:disabled { opacity: .6; cursor: default; }
 .back { display: inline-block; font-size: 1.4rem; }
@@ -31,12 +32,12 @@ dialog label { display: block; font-size: 1.3rem; margin: .75rem 0 .25rem; }
 dialog input:not([type=file]) { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .5rem; }
 .member .birth { font-size: 1.1rem; margin: 0; }
 /* 기분: 사진 머리 위에 걸친 이모지 배지 */
-.face { position: relative; width: 84px; margin: .6rem auto .3rem; }
-.face .photo { width: 84px; height: 84px; margin: 0; }
-.mood { position: absolute; top: -.7rem; right: -.8rem; font-size: 1.9rem; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
-.member .wish { display: inline-block; font-size: 1.15rem; background: #fff; border: 2px dashed #4a3b2a; border-radius: .8rem; padding: .05rem .6rem; margin: .2rem 0 .35rem; }
+.face { position: relative; width: 64px; margin: .45rem auto .15rem; }
+.face .photo { width: 64px; height: 64px; margin: 0; }
+.mood { position: absolute; top: -.55rem; right: -.75rem; font-size: 1.6rem; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.3)); }
+.member .wish { display: inline-block; font-size: 1.15rem; background: #fff; border: 2px dashed #4a3b2a; border-radius: .8rem; padding: .05rem .6rem; margin: .1rem 0 .2rem; }
 .member .btns { display: flex; gap: .4rem; justify-content: center; }
-.member button { font-size: 1.15rem; padding: .15rem .8rem; }
+.member button { font-size: 1.05rem; padding: .05rem .75rem; }
 .moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; }
 .moods button { display: flex; flex-direction: column; align-items: center; padding: .3rem 0; border-radius: .8rem; background: #fff; font-size: 1.1rem; }
 .moods button span { font-size: 2rem; }
