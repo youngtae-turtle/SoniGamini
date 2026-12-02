@@ -37,15 +37,16 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 html:not(.night) body { background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
 html:not(.night) .menu { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: 1.4rem 6% 0; }
 html:not(.night) .menu::after { content: ''; flex-basis: 100%; order: 1; } /* '우리' 다음 줄바꿈: 나머지 버튼은 그 아래 한 줄로 */
-html:not(.night) .m { order: 2; transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.2rem, 4.4vw, 1.9rem); font-weight: 700;
-  padding: .35em .8em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
+html:not(.night) .m { order: 2; transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.3rem, 4.8vw, 2.1rem); font-weight: 700;
+  padding: .3em .75em .35em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
   border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
 html:not(.night) .m:hover, html:not(.night) .m:focus-visible { transform: rotate(var(--r)) scale(1.07); }
-html:not(.night) .m i, html:not(.night) .m small { display: none; }
+html:not(.night) .m small { display: none; }
+html:not(.night) .m { text-align: center; }
+html:not(.night) .m i { display: block; }
 html:not(.night) #center { order: 0; --r: -2deg; font-size: clamp(1.8rem, 7vw, 3.2rem); padding: .5em .7em; background: #FFD43B;
   border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; }
-html:not(.night) #center i { display: block; }
-#center svg { display: block; width: 1.9em; height: 1.9em; margin: 0 auto -.1em; }
+.m svg { display: block; width: 1.9em; height: 1.9em; margin: 0 auto -.1em; } /* 색연필 그림 (필터 #crayon 은 '우리' 집 그림 안에 정의) */
 html:not(.night) .m:nth-child(2) { --r: 3deg; } html:not(.night) .m:nth-child(3) { --r: -4deg; }
 html:not(.night) .m:nth-child(4) { --r: 5deg; } html:not(.night) .m:nth-child(5) { --r: -3deg; } html:not(.night) .m:nth-child(6) { --r: 4deg; }
 html:not(.night) #dday { justify-content: flex-start; }
@@ -106,11 +107,40 @@ html.night #me { margin-top: .25rem; }
       <path d="M63 58 L74 58 L74 69 L63 69 Z M68.5 58 L68.5 69 M63 63.5 L74 63.5" fill="#74C0FC" stroke="#1971c2" stroke-width="2.5"/>
       <path d="M6 90 q8 -4 16 0 t16 0 t16 0 t16 0 t16 0 t10 0" fill="none" stroke="#40c057" stroke-width="4"/>
     </g></svg></i><b>우리<small>가족 소개 보러 가기 →</small></b></a>
-  <a class="m earth" href="calendar.html" style="--crayon:#FFA8A8"><i>📅</i><b>달력</b></a>
-  <a class="m ring" href="daily.html" style="--crayon:#A5D8FF;--planet:#ff8787"><i>📷</i><b>일상기록</b></a>
-  <a class="m" href="storage.html" style="--crayon:#B2F2BB;--planet:#63e6be"><i>📦</i><b>보관소</b></a>
-  <a class="m" href="games.html" style="--crayon:#D0BFFF;--planet:#da77f2"><i>🎮</i><b>게임</b></a>
-  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078;--planet:#ffa94d" hidden><i>⚙️</i><b>관리</b></a>
+  <a class="m earth" href="calendar.html" style="--crayon:#FFA8A8"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M16 24 L84 23 L85 86 L15 87 Z" fill="#fff" stroke="#495057" stroke-width="3.5"/>
+      <path d="M16 24 L84 23 L84 40 L16 41 Z" fill="#FF6B6B" stroke="#c92a2a" stroke-width="3"/>
+      <path d="M32 13 L32 30 M68 13 L68 30" stroke="#495057" stroke-width="5"/>
+      <path d="M26 53 l5 0 M42 53 l5 0 M58 53 l5 0 M73 53 l5 0 M26 65 l5 0 M42 65 l5 0 M73 65 l5 0 M26 77 l5 0 M42 77 l5 0 M58 77 l5 0" stroke="#868e96" stroke-width="4"/>
+      <path d="M54 65 q7 -10 14 -1 q3 9 -7 9 q-10 -1 -5 -11" fill="none" stroke="#e03131" stroke-width="3"/>
+    </g></svg></i><b>달력</b></a>
+  <a class="m ring" href="daily.html" style="--crayon:#A5D8FF;--planet:#ff8787"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M34 35 L40 22 L60 22 L66 35" fill="#4dabf7" stroke="#1864ab" stroke-width="3.5"/>
+      <path d="M12 35 L88 34 L89 81 L11 82 Z" fill="#74C0FC" stroke="#1864ab" stroke-width="3.5"/>
+      <path d="M19 28 l8 0" stroke="#e03131" stroke-width="5"/>
+      <path d="M74 42 l8 0" stroke="#FFD43B" stroke-width="6"/>
+      <circle cx="50" cy="58" r="17" fill="#fff" stroke="#343a40" stroke-width="4"/>
+      <circle cx="50" cy="58" r="8" fill="#343a40"/>
+      <path d="M44 52 l3 -2" stroke="#fff" stroke-width="3"/>
+    </g></svg></i><b>일상기록</b></a>
+  <a class="m" href="storage.html" style="--crayon:#B2F2BB;--planet:#63e6be"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M18 44 L6 30 L44 30 L50 44 M82 44 L94 30 L56 30 L50 44" fill="#F1C27D" stroke="#8B5A2B" stroke-width="3.5"/>
+      <path d="M18 44 L82 44 L80 88 L20 88 Z" fill="#E0A96D" stroke="#8B5A2B" stroke-width="3.5"/>
+      <path d="M44 45 L44 68 L56 68 L56 45" fill="#FFF3BF" stroke="#c9a227" stroke-width="2"/>
+      <path d="M27 70 q3 -6 7 -1 q4 -5 7 1 q-1 6 -7 10 q-6 -4 -7 -10 Z" fill="#ff8787" stroke="#e03131" stroke-width="2"/>
+    </g></svg></i><b>보관소</b></a>
+  <a class="m" href="games.html" style="--crayon:#D0BFFF;--planet:#da77f2"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+<path d="M20 36 Q50 28 80 36 Q95 40 93 66 Q91 82 78 76 Q70 65 50 65 Q30 65 22 76 Q9 82 7 66 Q5 40 20 36 Z" fill="#B197FC" stroke="#5f3dc4" stroke-width="3.5"/>
+      <path d="M29 44 L29 60 M21 52 L37 52" stroke="#343a40" stroke-width="5.5"/>
+      <circle cx="68" cy="45" r="5" fill="#ff6b6b" stroke="#c92a2a" stroke-width="2"/>
+      <circle cx="77" cy="54" r="5" fill="#51cf66" stroke="#2b8a3e" stroke-width="2"/>
+      <circle cx="59" cy="54" r="5" fill="#FFD43B" stroke="#e67700" stroke-width="2"/>
+    </g></svg></i><b>게임</b></a>
+  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078;--planet:#ffa94d" hidden><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="50" cy="52" r="29" fill="none" stroke="#868e96" stroke-width="14" stroke-dasharray="11.4 11.4"/>
+      <circle cx="50" cy="52" r="24" fill="#ADB5BD" stroke="#495057" stroke-width="3.5"/>
+      <circle cx="50" cy="52" r="9" fill="#FFF8E7" stroke="#495057" stroke-width="3"/>
+    </g></svg></i><b>관리</b></a>
 </nav>
 <ul id="dday" aria-label="다가오는 D-Day"></ul>
 <script src="config.js"></script>

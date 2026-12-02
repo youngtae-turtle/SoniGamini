@@ -175,7 +175,62 @@
     f.nextAt = now() + rand(1.5, 4);
   }
 
-  dancers.forEach((f, i) => { f.phase = rand(0, 6); f.waiting = true; f.wakeAt = now() + i * rand(.5, 2); });
+  dancers.forEach((f, i) => { f.phase = rand(0, 6); f.waiting = true; f.hold = 0; f.wakeAt = now() + i * rand(.5, 2); });
+
+  // ---- 가끔 2~4명이 나란히 서서 손잡고 춤추기 ----
+  // 모이는 동안은 각자 자리(slotX)로 걸어가고, 다 모이면 같은 박자로 발을 구르며 함께 좌우로 흔들림
+  const ARM1 = 16, ARM2 = 15;                                  // 위팔·아래팔 (limb 과 같은 길이)
+  const scaleOf = f => stage.clientHeight * f.h / 120;         // 졸라맨 좌표 1 = 몇 px
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const HOLD = p => ({ lh: 10 + 8 * sin(p), lk: 30 * Math.max(0, sin(p)), rh: 10 - 8 * sin(p), rk: 30 * Math.max(0, -sin(p)), bob: 3 * abs(sin(p)), tilt: 0 });
+  let group = null, nextGroupAt = now() + rand(8, 15);
+
+  function startGroup(t) {
+    nextGroupAt = t + rand(15, 35);
+    const n = 2 + Math.floor(Math.random() * 3);
+    const mixed = dancers.slice().sort(() => Math.random() - .5);
+    const members = [...mixed.filter(f => !f.waiting), ...mixed.filter(f => f.waiting)].slice(0, n); // 화면에 있는 사람 먼저
+    members.forEach(f => { if (f.waiting) enter(f); });
+    members.sort((a, b) => a.x - b.x);
+    // 이웃끼리 어깨 사이 = 양쪽 어깨폭 + 팔 길이의 70% 씩 (팔을 조금 굽혀 손이 닿는 거리)
+    const gaps = members.slice(1).map((f, i) => { const a = members[i]; return (6 + .7 * (ARM1 + ARM2)) * (scaleOf(a) + scaleOf(f)); });
+    const total = gaps.reduce((x, y) => x + y, 0), margin = Math.max(...members.map(widthOf));
+    const cx = total + 2 * margin < innerWidth ? clamp(rand(.3, .7) * innerWidth, total / 2 + margin, innerWidth - total / 2 - margin) : innerWidth / 2;
+    let x = cx - total / 2;
+    members.forEach((f, i) => { if (i) x += gaps[i - 1]; f.slotX = x; });
+    group = { members, phase: 0, sway: 0, formed: false, giveUpAt: t + 15 };
+    members.forEach(f => { f.group = group; });
+  }
+  function endGroup() {
+    for (const f of group.members) { f.group = null; change(f); }
+    group = null;
+  }
+
+  // 2관절 팔의 역기구학: 어깨에서 (바깥쪽 dx, 아래쪽 dy) 만큼 떨어진 곳에 손이 가도록 [어깨, 팔꿈치] 각도(도). 팔꿈치는 아래로 굽음
+  function reach(dx, dy) {
+    const D = clamp(Math.hypot(dx, dy), ARM1 - ARM2 + .5, ARM1 + ARM2 - .01);
+    const phi = Math.atan2(dx, dy);
+    const alpha = Math.acos((ARM1 * ARM1 + D * D - ARM2 * ARM2) / (2 * ARM1 * D));
+    const beta = Math.acos((ARM1 * ARM1 + ARM2 * ARM2 - D * D) / (2 * ARM1 * ARM2));
+    return [(phi - alpha) * 180 / Math.PI, (Math.PI - beta) * 180 / Math.PI];
+  }
+  // 어깨 위치(px): x 는 화면, y 는 무대 바닥에서 위로. side -1 = 왼쪽 어깨, +1 = 오른쪽
+  const shoulderAt = (f, side) => { const k = scaleOf(f); return { x: f.x + side * 6 * k, y: (120 - (SHOULDER - 1) + f.cur.bob) * k }; };
+  // 왼쪽 사람 A 의 오른손과 오른쪽 사람 B 의 왼손이 만날 곳: 둘 다 닿는 높이 중 낮은 쪽 (팔이 살짝 늘어지게)
+  function meetPoint(A, B) {
+    const a = shoulderAt(A, 1), b = shoulderAt(B, -1);
+    const la = (ARM1 + ARM2) * .95 * scaleOf(A), lb = (ARM1 + ARM2) * .95 * scaleOf(B);
+    const x = a.x + (b.x - a.x) * la / (la + lb);
+    const va = Math.sqrt(Math.max(0, la * la - (x - a.x) ** 2)), vb = Math.sqrt(Math.max(0, lb * lb - (b.x - x) ** 2));
+    const lo = Math.max(a.y - va, b.y - vb), hi = Math.min(a.y + va, b.y + vb);
+    return { x, y: lo <= hi ? lo + (hi - lo) * .25 : (a.y + b.y) / 2 };
+  }
+  // 그 점에 손을 뻗는 팔 각도. 맨 끝 사람의 바깥 팔은 신나게 위로 흔듦
+  function armTo(f, side, m) {
+    if (!m) return [125 + 12 * sin(group.phase), 25];
+    const k = scaleOf(f), sh = shoulderAt(f, side);
+    return reach(side * (m.x - sh.x) / k, (sh.y - m.y) / k);
+  }
 
   // 부드럽게: 값이 목표로 순간이동하지 않고 rate(1/초) 빠르기로 따라감 (프레임 속도와 무관)
   const ease = (cur, target, rate, dt) => cur + (target - cur) * (1 - Math.exp(-rate * dt));
@@ -185,10 +240,25 @@
   function frame() {
     const t = now(), dt = Math.min(t - last, .1); // 탭을 다녀오면 한 번에 순간이동하지 않게
     last = t;
+    if (!group && t >= nextGroupAt) startGroup(t);
+    if (group) {
+      group.phase += 5 * dt;
+      group.sway = 18 * sin(group.phase * .35);
+      if (!group.formed && group.members.every(f => !f.waiting && abs(f.slotX - f.x) < 6)) { group.formed = true; group.endAt = t + rand(7, 12); }
+      if (t > (group.formed ? group.endAt : group.giveUpAt)) endGroup();
+    }
     for (const f of dancers) {
       if (f.waiting) { if (t >= f.wakeAt) enter(f); else continue; }
-      if (t >= f.nextAt) change(f);
-      f.vel = ease(f.vel, f.dir * f.speed, 2.5, dt);   // 서서히 출발·멈춤
+      const g = f.group;
+      if (g) { // 내 자리로 가서 앞을 보고 서기
+        const goal = f.slotX + (g.formed ? g.sway : 0), d = goal - f.x;
+        f.dir = abs(d) > 6 && !g.formed ? Math.sign(d) : 1;
+        f.vel = ease(f.vel, clamp(d * 3, -110, 110), 4, dt);
+      } else {
+        if (t >= f.nextAt) change(f);
+        f.vel = ease(f.vel, f.dir * f.speed, 2.5, dt);   // 서서히 출발·멈춤
+      }
+      f.hold = ease(f.hold, g && g.formed ? 1 : 0, 4, dt);
       f.facing = ease(f.facing, f.dir, 7, dt);          // 뒤돌 때 몸이 돌아가듯 좁아졌다 넓어짐
       f.tempoNow = ease(f.tempoNow, f.tempo, 2, dt);
       f.x += f.vel * dt;
@@ -197,10 +267,18 @@
       if ((f.vel > 0 && f.x > innerWidth + w) || (f.vel < 0 && f.x < -w)) { leave(f); continue; }
       // 이동 중엔 다리가 걷는 속도에 맞춰 걸음 (발이 미끄러지지 않게), 팔·몸은 지금 춤 그대로
       f.stride = (f.stride || 0) + Math.abs(f.vel) / (w * .12) * dt;
-      const target = MOVES[f.move](f.phase), walking = Math.min(Math.abs(f.vel) / 50, 1);
+      const target = f.group && f.group.formed ? { ...MOVES.walk(0), ...HOLD(f.group.phase) } : MOVES[f.move](f.phase);
+      const walking = Math.min(Math.abs(f.vel) / 50, 1) * (1 - f.hold);
       if (walking > 0) { const wl = MOVES.walk(f.stride); for (const k of LEGS) target[k] += (wl[k] - target[k]) * walking; }
       // 춤이 바뀌어도 관절이 새 자세로 자연스럽게 이어짐
       if (!f.cur) f.cur = { ...target };
+      if (f.hold > .01 && group && f.group === group) { // 옆 사람 손을 향해 팔을 뻗음
+        const i = group.members.indexOf(f), L = group.members[i - 1], R = group.members[i + 1];
+        const [ls, le] = armTo(f, -1, L && meetPoint(L, f)), [rs, re] = armTo(f, 1, R && meetPoint(f, R));
+        const h = f.hold;
+        target.ls += (ls - target.ls) * h; target.le += (le - target.le) * h;
+        target.rs += (rs - target.rs) * h; target.re += (re - target.re) * h;
+      }
       for (const k in target) f.cur[k] = ease(f.cur[k], target[k], 12, dt);
       f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.facing})`;
       pose(f, f.cur);
