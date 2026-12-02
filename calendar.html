@@ -152,7 +152,7 @@ function renderWho() {
   $('who').replaceChildren($('who').querySelector('legend'), ...MEMBERS.map(([id, label]) => {
     const l = document.createElement('label');
     const r = Object.assign(document.createElement('input'), { type: 'radio', name: 'who', value: id, checked: id === picked });
-    l.append(r, avatar(id), label);
+    l.append(r, avatar(id), NAME[id]);
     return l;
   }));
 }
@@ -195,7 +195,7 @@ $('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
 
 render();
 api({ action: 'load' })
-  .then(out => { profiles = out.profiles; events = out.events || []; render(); $('status').textContent = ''; })
+  .then(out => { profiles = out.profiles; events = out.events || []; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
   .catch(() => { $('status').textContent = '달력을 불러오지 못했어요.'; });
 </script>
 </body>

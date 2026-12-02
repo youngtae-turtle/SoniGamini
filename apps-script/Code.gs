@@ -8,6 +8,7 @@ const MEMBERS = ['dad', 'mom', 'daughter1', 'daughter2'];
 const ADMINS = ['dad', 'mom']; // 비밀번호 변경 등 관리 기능을 쓸 수 있는 사람
 const MAX_PHOTO_CHARS = 300 * 1024; // 브라우저에서 256px JPEG로 줄여 보냄
 const MAX_INTRO = 200;
+const MAX_NAME = 20;
 const MAX_EVENT_TEXT = 100;
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
@@ -66,15 +67,23 @@ function upload_({ name, type, data }) {
   return { ok: true, name: file.getName() };
 }
 
-function saveProfile_({ who, intro, photo }) {
+function saveProfile_({ user, who, name, birth, intro, photo }) {
   if (!MEMBERS.includes(who)) throw new Error('알 수 없는 가족이에요');
+  if (who !== user && !ADMINS.includes(user)) throw new Error('내 프로필만 고칠 수 있어요');
+  if (birth && !/^\d{4}-\d{2}-\d{2}$/.test(String(birth))) throw new Error('태어난 날 형식이 올바르지 않아요');
   if (photo && (typeof photo !== 'string' || !photo.startsWith('data:image/jpeg;base64,') || photo.length > MAX_PHOTO_CHARS)) {
     throw new Error('사진 형식이 올바르지 않아요');
   }
   return withLock_(() => {
     const all = loadProfiles_();
     const prev = all[who] || {};
-    all[who] = { intro: String(intro || '').slice(0, MAX_INTRO), photo: photo || prev.photo || '', updated: Date.now() };
+    all[who] = {
+      name: String(name || '').trim().slice(0, MAX_NAME),
+      birth: birth || '',
+      intro: String(intro || '').slice(0, MAX_INTRO),
+      photo: photo || prev.photo || '',
+      updated: Date.now(),
+    };
     profileFile_().setContent(JSON.stringify(all));
     return all;
   });

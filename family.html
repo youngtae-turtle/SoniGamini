@@ -27,6 +27,8 @@ button:disabled { opacity: .6; cursor: default; }
 dialog { font-family: inherit; color: inherit; border: 2px solid #4a3b2a; border-radius: 1.25rem; background: #FFF6CC; width: min(90vw, 360px); }
 dialog h2 { margin: 0 0 .75rem; font-size: 1.8rem; }
 dialog label { display: block; font-size: 1.3rem; margin: .75rem 0 .25rem; }
+dialog input:not([type=file]) { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .5rem; }
+.member .birth { font-size: 1.1rem; margin: 0 0 .25rem; }
 dialog textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .4rem; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
 </style>
@@ -44,6 +46,10 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
     <div class="photo" id="preview"></div>
     <label for="photo-input">프로필 사진</label>
     <input id="photo-input" type="file" accept="image/*">
+    <label for="name-input">이름</label>
+    <input id="name-input" type="text" maxlength="20" required>
+    <label for="birth-input">태어난 날</label>
+    <input id="birth-input" type="date">
     <label for="intro-input">한 줄 소개</label>
     <textarea id="intro-input" rows="3" maxlength="200"></textarea>
     <p id="form-error" role="alert"></p>
@@ -68,14 +74,18 @@ function photoBox(box, src, alt) {
 
 function render() {
   grid.replaceChildren(...MEMBERS.map(([id, label]) => {
-    const p = profiles[id] || {};
+    const p = profiles[id] || {}, name = p.name || label;
     const sec = document.createElement('section');
     sec.className = 'member';
-    sec.innerHTML = '<div class="photo"></div><h2></h2><p></p><button type="button">수정</button>';
-    photoBox(sec.querySelector('.photo'), p.photo, `${label} 사진`);
-    sec.querySelector('h2').textContent = label;
-    sec.querySelector('p').textContent = p.intro || '소개를 적어주세요';
-    sec.querySelector('button').onclick = () => openEditor(id, label);
+    sec.innerHTML = '<div class="photo"></div><h2></h2><p class="birth"></p><p class="intro"></p><button type="button">수정</button>';
+    photoBox(sec.querySelector('.photo'), p.photo, `${name} 사진`);
+    sec.querySelector('h2').textContent = name;
+    sec.querySelector('.birth').textContent = p.birth ? `🎂 ${p.birth.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일')}` : '';
+    sec.querySelector('.intro').textContent = p.intro || '소개를 적어주세요';
+    // 내 프로필만 고칠 수 있음 (아빠·엄마는 모두). 서버도 같은 규칙으로 확인함
+    const edit = sec.querySelector('button');
+    if (id === me() || isAdmin()) edit.onclick = () => openEditor(id, name);
+    else edit.remove();
     return sec;
   }));
 }
@@ -85,6 +95,8 @@ function openEditor(id, label) {
   $('editor-title').textContent = `${label} 프로필 수정`;
   photoBox($('preview'), (profiles[id] || {}).photo, `${label} 사진`);
   $('photo-input').value = '';
+  $('name-input').value = label;
+  $('birth-input').value = (profiles[id] || {}).birth || '';
   $('intro-input').value = (profiles[id] || {}).intro || '';
   $('form-error').textContent = '';
   $('editor').showModal();
@@ -115,7 +127,7 @@ $('form').onsubmit = async e => {
   $('save').disabled = true;
   $('form-error').textContent = '저장하는 중…';
   try {
-    const out = await api({ action: 'profile', who: editing, intro: $('intro-input').value.trim(), photo: newPhoto });
+    const out = await api({ action: 'profile', who: editing, name: $('name-input').value.trim(), birth: $('birth-input').value, intro: $('intro-input').value.trim(), photo: newPhoto });
     profiles = out.profiles;
     render();
     $('editor').close();
@@ -126,7 +138,7 @@ $('form').onsubmit = async e => {
   }
 };
 
-render();
+unlocked.then(render); // 로그인 후에 그려야 내 카드에만 수정 버튼이 붙음
 api({ action: 'load' })
   .then(out => { profiles = out.profiles; render(); status.textContent = ''; })
   .catch(() => { status.textContent = '프로필을 불러오지 못했어요.'; });
