@@ -89,15 +89,15 @@ function saveProfile_({ user, who, name, birth, intro, photo }) {
   });
 }
 
-// 달력 할 일: [{ id, who, date: 'YYYY-MM-DD', text, created }]
-function addEvent_({ who, date, text }) {
+// 달력 할 일: [{ id, who, date: 'YYYY-MM-DD', text, dday, created }]  dday 면 홈에 D-Day 로 보임
+function addEvent_({ who, date, text, dday }) {
   if (!MEMBERS.includes(who)) throw new Error('알 수 없는 가족이에요');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('날짜 형식이 올바르지 않아요');
   text = String(text || '').trim().slice(0, MAX_EVENT_TEXT);
   if (!text) throw new Error('할 일을 적어주세요');
   return withLock_(() => {
     const events = loadEvents_();
-    events.push({ id: Utilities.getUuid(), who, date, text, created: Date.now() });
+    events.push({ id: Utilities.getUuid(), who, date, text, dday: dday === true, created: Date.now() });
     eventFile_().setContent(JSON.stringify(events));
     return events;
   });

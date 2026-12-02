@@ -17,6 +17,11 @@ h1 { word-break: keep-all; font-size: clamp(2.6rem, 11vw, 4.5rem); font-weight: 
 /* 색연필 형광펜 밑줄: 글자 아래쪽 절반에 highlight.svg, 줄이 바뀌면 줄마다 따로 칠함 */
 h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom .05em / 100% 55%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 [hidden] { display: none !important; }
+#dday { list-style: none; padding: 0; margin: 2rem auto 0; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; max-width: 640px; font-size: 1.4rem; color: #4a3b2a; }
+#dday li { border: 2px solid #4a3b2a; border-radius: 999px; padding: .2rem 1rem; background: #FFF6CC; }
+#dday li.bday { background: #FFE3EC; }
+#dday b { margin-left: .3rem; }
+#dday li.today { background: #FFD43B; font-weight: 700; }
 #me { font-size: 1.3rem; color: #4a3b2a; margin-top: 2rem; }
 #me button { font: inherit; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; }
 #family, #calendar, #storage, #games, #admin { display: inline-block; text-decoration: none; margin-left: .25rem; margin-right: .25rem; font-family: 'Gaegu', sans-serif; font-size: 1.6rem; padding: .5rem 1.5rem; margin-top: 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
@@ -29,6 +34,7 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 <a id="storage" href="storage.html">보관소</a>
 <a id="games" href="games.html">게임</a>
 <a id="admin" href="admin.html" hidden>관리</a>
+<ul id="dday" aria-label="다가오는 D-Day"></ul>
 <p id="me"></p>
 <script src="config.js"></script>
 <script src="auth.js"></script>
@@ -41,7 +47,36 @@ unlocked.then(() => {
   out.textContent = '나가기';
   out.onclick = logout;
   p.append(out);
+  showDday();
 });
+
+// 다가오는 생일(매년)과 D-Day로 표시한 할 일을 가까운 순서로
+async function showDday() {
+  const { profiles, events } = await api({ action: 'load' });
+  const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const until = d => Math.round((d - today) / 864e5);
+  const items = [];
+  for (const [id, label] of MEMBERS) {
+    const p = profiles[id] || {};
+    if (!p.birth) continue;
+    const [, m, d] = p.birth.split('-').map(Number);
+    let next = new Date(today.getFullYear(), m - 1, d);
+    if (next < today) next = new Date(today.getFullYear() + 1, m - 1, d);
+    items.push({ text: `🎂 ${p.name || label} 생일`, days: until(next), bday: true });
+  }
+  for (const ev of events || []) {
+    if (!ev.dday) continue;
+    const [y, m, d] = ev.date.split('-').map(Number), days = until(new Date(y, m - 1, d));
+    if (days >= 0) items.push({ text: `📌 ${ev.text}`, days });
+  }
+  items.sort((a, b) => a.days - b.days);
+  document.getElementById('dday').replaceChildren(...items.map(it => {
+    const li = document.createElement('li');
+    li.className = (it.bday ? 'bday' : '') + (it.days === 0 ? ' today' : '');
+    li.append(it.text, Object.assign(document.createElement('b'), { textContent: it.days === 0 ? 'D-Day' : `D-${it.days}` }));
+    return li;
+  }));
+}
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>

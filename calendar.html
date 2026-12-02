@@ -54,6 +54,11 @@ dialog h2 { margin: 0 0 .5rem; font-size: 1.8rem; }
 .who input:checked + .avatar { box-shadow: 0 0 0 3px #FFF6CC, 0 0 0 6px #4a3b2a; }
 .who input:focus-visible + .avatar { outline: 3px solid #1c7ed6; }
 dialog input[type=text] { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .4rem; }
+.dday-opt { display: flex; align-items: center; justify-content: center; gap: .4rem; font-size: 1.3rem; margin: .5rem 0 0; cursor: pointer; }
+.dday-opt input { width: 1.2rem; height: 1.2rem; }
+.list li .badge { font-size: 1rem; padding: 0 .4rem; border-radius: 999px; background: #FFD43B; margin-left: .3rem; }
+.list li.bday { background: #FFE3EC; border-radius: .5rem; padding-left: .25rem; }
+.ev.bday .t { color: #c2255c; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: .75rem; }
 </style>
 </head>
@@ -75,6 +80,7 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
   <form id="form">
     <fieldset class="who" id="who"><legend>누가 쓰나요?</legend></fieldset>
     <input id="text" type="text" maxlength="100" placeholder="할 일을 적어주세요" aria-label="할 일" required>
+    <label class="dday-opt"><input id="dday" type="checkbox"> 홈 화면에 D-Day로 보이기</label>
     <p id="form-error" role="alert"></p>
     <div class="actions">
       <button type="submit" id="save">추가</button>
@@ -104,6 +110,17 @@ function avatar(who) {
 }
 
 const eventsOn = k => events.filter(ev => ev.date === k).sort((a, b) => a.created - b.created);
+// 생일은 해마다 같은 월-일에 표시. 태어난 해보다 이전 날짜에는 안 보임
+// shortcut: 2월 29일 생일은 윤년에만 보임, 필요하면 평년엔 2월 28일로 옮기기
+const birthdaysOn = k => MEMBERS.map(([id]) => id).filter(id => {
+  const b = (profiles[id] || {}).birth;
+  return b && b.slice(5) === k.slice(5) && b <= k;
+});
+const ddayLabel = k => {
+  const [y, m, d] = k.split('-').map(Number);
+  const days = Math.round((new Date(y, m - 1, d) - new Date(now.getFullYear(), now.getMonth(), now.getDate())) / 864e5);
+  return days === 0 ? 'D-Day' : days > 0 ? `D-${days}` : `D+${-days}`;
+};
 
 function render() {
   const y = view.getFullYear(), m = view.getMonth();
@@ -111,18 +128,24 @@ function render() {
   const cells = DOW.map(d => Object.assign(document.createElement('div'), { className: 'dow', textContent: d }));
   for (let i = 0; i < new Date(y, m, 1).getDay(); i++) cells.push(document.createElement('div'));
   for (let d = 1, last = new Date(y, m + 1, 0).getDate(); d <= last; d++) {
-    const k = key(y, m, d), dow = new Date(y, m, d).getDay(), list = eventsOn(k);
+    const k = key(y, m, d), dow = new Date(y, m, d).getDay(), list = eventsOn(k), bdays = birthdaysOn(k);
     const cell = document.createElement('button');
     cell.type = 'button';
     cell.className = 'day' + (k === todayKey ? ' today' : '') + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
-    cell.setAttribute('aria-label', `${m + 1}월 ${d}일, 할 일 ${list.length}개`);
+    cell.setAttribute('aria-label', `${m + 1}월 ${d}일, ${bdays.map(id => `${NAME[id]} 생일, `).join('')}할 일 ${list.length}개`);
     const num = Object.assign(document.createElement('span'), { className: 'num', textContent: d });
     const evs = document.createElement('div');
     evs.className = 'evs';
+    for (const id of bdays) {
+      const row = document.createElement('div');
+      row.className = 'ev bday';
+      row.append('🎂', Object.assign(document.createElement('span'), { className: 't', textContent: `${NAME[id]} 생일` }));
+      evs.append(row);
+    }
     for (const ev of list) {
       const row = document.createElement('div');
       row.className = 'ev';
-      row.append(avatar(ev.who), Object.assign(document.createElement('span'), { className: 't', textContent: ev.text }));
+      row.append(avatar(ev.who), Object.assign(document.createElement('span'), { className: 't', textContent: (ev.dday ? '📌 ' : '') + ev.text }));
       evs.append(row);
     }
     cell.append(num, evs);
@@ -136,15 +159,25 @@ function renderDay() {
   const [y, m, d] = openKey.split('-').map(Number);
   $('day-title').textContent = `${m}월 ${d}일 (${DOW[new Date(y, m - 1, d).getDay()]})`;
   const list = eventsOn(openKey);
-  $('day-list').replaceChildren(...(list.length ? list.map(ev => {
+  const bdays = birthdaysOn(openKey).map(id => {
+    const li = document.createElement('li');
+    li.className = 'bday';
+    const p = document.createElement('p');
+    p.append(Object.assign(document.createElement('small'), { textContent: ddayLabel(openKey) }), `🎂 ${NAME[id]} 생일`);
+    li.append(avatar(id), p);
+    return li;
+  });
+  $('day-list').replaceChildren(...bdays, ...(list.length ? list.map(ev => {
     const li = document.createElement('li');
     const p = document.createElement('p');
-    p.append(Object.assign(document.createElement('small'), { textContent: NAME[ev.who] || '' }), ev.text);
+    const small = Object.assign(document.createElement('small'), { textContent: NAME[ev.who] || '' });
+    if (ev.dday) small.append(Object.assign(document.createElement('span'), { className: 'badge', textContent: ddayLabel(ev.date) }));
+    p.append(small, ev.text);
     const del = Object.assign(document.createElement('button'), { type: 'button', textContent: '지우기' });
     del.onclick = () => send({ action: 'event-delete', id: ev.id }, del);
     li.append(avatar(ev.who), p, del);
     return li;
-  }) : [Object.assign(document.createElement('li'), { className: 'empty', textContent: '아직 할 일이 없어요' })]));
+  }) : bdays.length ? [] : [Object.assign(document.createElement('li'), { className: 'empty', textContent: '아직 할 일이 없어요' })]));
 }
 
 function renderWho() {
@@ -162,6 +195,7 @@ function openDay(k) {
   renderDay();
   renderWho();
   $('text').value = '';
+  $('dday').checked = false;
   $('form-error').textContent = '';
   $('day').showModal();
 }
@@ -187,7 +221,7 @@ $('form').onsubmit = async e => {
   e.preventDefault();
   const who = new FormData($('form')).get('who');
   localStorage.setItem('who', who);
-  if (await send({ action: 'event-add', who, date: openKey, text: $('text').value.trim() }, $('save'))) $('text').value = '';
+  if (await send({ action: 'event-add', who, date: openKey, text: $('text').value.trim(), dday: $('dday').checked }, $('save'))) { $('text').value = ''; $('dday').checked = false; }
 };
 $('close').onclick = () => $('day').close();
 $('prev').onclick = () => { view.setMonth(view.getMonth() - 1); render(); };
