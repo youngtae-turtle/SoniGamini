@@ -69,6 +69,8 @@
     const body = make('g', { stroke: INK, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, svg);
     const dad = fam.outfit === 'dad';
     const shortsLeg = dad && { x: -5, y: -2, width: 10, height: 12, fill: fam.shorts };
+    // 슈퍼맨 망토: 날 때만 보이고 펄럭임 (몸 맨 뒤)
+    const cape = make('path', { d: `M-7,${SHOULDER - 4} L7,${SHOULDER - 4} L15,${HIP + 16} Q7,${HIP + 11} 0,${HIP + 17} Q-7,${HIP + 11} -15,${HIP + 16} Z`, ...crayonFill('#fa5252'), 'stroke-width': 2, display: 'none' }, body);
     const legL = limb(body, 21, 21, shortsLeg), legR = limb(body, 21, 21, shortsLeg);
     // 책가방: 몸 뒤에 있어서 양옆만 보이고, 어깨끈은 옷 위로 (평일에만 보임)
     // 긴 머리 뒷부분은 몸 뒤로
@@ -123,7 +125,7 @@
     const hit = make('rect', { x: -16, y: 0, width: 32, height: 108, fill: 'transparent' }, svg);
     hit.style.cssText = 'pointer-events:none;cursor:pointer';
     stage.append(svg);
-    return { svg, hit, tuft, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
+    return { svg, hit, tuft, cape, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
   }
 
   // 춤 동작: 위상 p 에서 관절 각도(도)와 몸 들썩임(bob)·기울기(tilt)
@@ -152,7 +154,7 @@
     l.lower.setAttribute('transform', `translate(0 ${l.upperLen}) rotate(${side * bend})`);
   }
   function pose(f, m) {
-    f.body.setAttribute('transform', `translate(0 ${-m.bob}) rotate(${m.tilt} 0 ${HIP})`);
+    f.body.setAttribute('transform', `translate(0 ${-m.bob}) rotate(${m.roll || 0} 0 60) rotate(${m.tilt} 0 ${HIP})`);
     if (f.tuft) { // 머리카락 한 가닥: 늘 살랑살랑 + 몸이 기울면 반대로, 높이 뛰면 더 크게 휘청
       const t = performance.now() / 1000;
       f.tuft.setAttribute('transform', `rotate(${22 * sin(t * 5) - m.tilt * .8 + Math.min(abs(m.bob), 60) * .4 * sin(t * 11)} 0 3.5)`);
@@ -162,7 +164,7 @@
     setLimb(f.legL, -3, HIP, 1, m.lh, -m.lk);
     setLimb(f.legR, 3, HIP, -1, m.rh, -m.rk);
     // 오른팔은 -(어깨+팔꿈치) 만큼, 몸은 tilt 만큼 돌아가 있으니 그만큼 되돌려야 가방이 곧게 늘어짐
-    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt})`);
+    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt - (m.roll || 0)})`);
   }
 
   const dancers = FAMILY.map(figure);
@@ -251,10 +253,11 @@
       { transform: 'translateX(-50%) scale(.2)', opacity: 1 },
       { transform: `translate(calc(-50% + ${side / 2}px), ${4 * k}px) scale(1.1)`, opacity: .95, offset: .3 },
       { transform: `translate(calc(-50% + ${side}px), ${-8 * k}px) scale(1.6)`, opacity: 0 }
-    ], { duration: 1300, easing: 'ease-out' }).onfinish = () => puff.remove();
+    ], { duration: 1300, easing: 'ease-out', fill: 'forwards' });
+    setTimeout(() => puff.remove(), 1400);
   }
   function hop(f) {
-    if (f.waiting || !f.cur || f.jumpAt != null) return;
+    if (f.waiting || !f.cur || f.jumpAt != null || f.magic) return;
     if (f.group) endGroup(); // 손잡고 있었으면 다 같이 손을 놓음
     f.jumpAt = now(); f.farted = false;
   }
@@ -262,6 +265,137 @@
     f.hit.style.pointerEvents = 'all';
     f.hit.addEventListener('pointerdown', e => { e.preventDefault(); hop(f); });
   });
+
+  // ---- 가끔 한 명이 마법을 부림: ❄️ 주문을 외워 눈 내리기 / 💖 다른 가족에게 하트 날리기 / 🦸 하늘로 솟아 슈퍼맨처럼 날아다니기 ----
+  let magicBusy = false, nextMagicAt = now() + rand(12, 20);
+  // 무대 위 잠깐 나타났다 사라지는 그림 (하트·반짝이): x 는 화면, y 는 무대 바닥에서 위로(px)
+  function fx(x, y, size, html, frames, duration, easing = 'ease-in-out') {
+    const d = document.createElement('div');
+    d.style.cssText = `position:absolute;left:${x - size / 2}px;bottom:${y - size / 2}px;width:${size}px;height:${size}px`;
+    d.innerHTML = html;
+    stage.append(d);
+    d.animate(frames, { duration, easing, fill: 'forwards' });
+    setTimeout(() => d.remove(), duration + 100);
+  }
+  const HEART = '<svg viewBox="-13 -12 26 24" width="100%" height="100%"><path d="M0,10 C-15,0 -11,-13 0,-4 C11,-13 15,0 0,10 Z" fill="#ff6b8b" stroke="#c2255c" stroke-width="2"/></svg>';
+  const STAR = '<svg viewBox="-10 -10 20 20" width="100%" height="100%"><path d="M0,-9 L2.5,-2.5 L9,0 L2.5,2.5 L0,9 L-2.5,2.5 L-9,0 L-2.5,-2.5 Z" fill="#FFE066" stroke="#f59f00" stroke-width="1.2"/></svg>';
+  const headAt = f => ({ x: f.x, y: (120 - 14 + (f.cur ? f.cur.bob : 0)) * scaleOf(f) });
+
+  function startMagic(t) {
+    const free = dancers.filter(f => !f.waiting && !f.group && f.jumpAt == null && f.x > 40 && f.x < innerWidth - 40);
+    if (!free.length) { nextMagicAt = t + 3; return; }
+    const f = pick(free), others = dancers.filter(o => o !== f && !o.waiting && !o.magic && o.x > 0 && o.x < innerWidth);
+    const type = pick(['snow', 'fly', ...(others.length ? ['heart'] : [])]);
+    f.magic = { type, t0: t };
+    if (type === 'heart') f.magic.target = pick(others);
+    if (type === 'fly') {
+      const W = innerWidth, far = f.x < W / 2 ? .88 : .12;
+      Object.assign(f.magic, { stage: 'up', targets: [far * W, (1 - far) * W, rand(.2, .8) * W], alt: innerHeight * .36 / scaleOf(f), x0: f.x });
+    }
+    magicBusy = true;
+  }
+  function endMagic(f, t) {
+    f.magic = null;
+    f.cur.roll = 0;
+    show(f.cape, false);
+    change(f);
+    magicBusy = false;
+    nextMagicAt = t + rand(15, 30);
+  }
+
+  // 마법 한 프레임: 자세(m)를 정하고, 끝났으면 true
+  function magicStep(f, t, dt) {
+    const g = f.magic, s = t - g.t0;
+    let m, done = false;
+    if (g.type === 'snow') { // 하늘에 두 팔을 휘저으며 주문 → 반짝반짝 → 눈이 펑펑
+      f.dir = f.facing < 0 ? -1 : 1;
+      f.vel = ease(f.vel, 0, 6, dt);
+      const w1 = sin(s * 14), w2 = sin(s * 9);
+      m = { ls: 130 + 10 * w1, le: 30 + 25 * w2, rs: 130 - 10 * w1, re: 30 - 25 * w2, lh: 10, lk: 8 + 6 * abs(sin(s * 6)), rh: 10, rk: 8 + 6 * abs(sin(s * 6)), bob: 2 * abs(sin(s * 6)), tilt: 4 * sin(s * 3), roll: 0 };
+      if (!g.sparkled && s > .2) {
+        g.sparkled = true;
+        const h = headAt(f), k = scaleOf(f);
+        for (let i = 0; i < 6; i++) {
+          const a = rand(-2.6, -.5), r = rand(18, 34) * k;
+          fx(h.x + Math.cos(a) * r, h.y + 10 * k - Math.sin(a) * r, 12 * k, STAR,
+            [{ transform: 'scale(0) rotate(0deg)', opacity: 0 }, { transform: 'scale(1.2) rotate(90deg)', opacity: 1, offset: .4 }, { transform: 'scale(0) rotate(180deg)', opacity: 0 }], 900 + i * 120);
+        }
+      }
+      if (!g.fired && s > 1.3) { g.fired = true; letItSnow(); }
+      done = s > 2.2;
+    } else if (g.type === 'heart') { // 손으로 하트를 만들었다가 → 상대에게 하트 세 개를 휙휙 → 받은 사람은 폴짝
+      const tgt = g.target;
+      f.dir = Math.sign(tgt.x - f.x) || 1;
+      f.vel = ease(f.vel, 0, 6, dt);
+      m = s < .7
+        ? { ls: 140, le: -95, rs: 140, re: -95, lh: 8, lk: 6, rh: 8, rk: 6, bob: 2 * abs(sin(s * 8)), tilt: 0, roll: 0 }
+        : { ls: 30, le: 20, rs: 95 + 10 * sin(s * 10), re: 10, lh: 14, lk: 10, rh: 6, rk: 4, bob: 0, tilt: -6, roll: 0 };
+      g.sent = g.sent || 0;
+      if (s > .7 + g.sent * .18 && g.sent < 3) {
+        g.sent++;
+        const k = scaleOf(f), from = { x: f.x + f.dir * 16 * k, y: (120 - 34) * k }, to = headAt(tgt);
+        const dx = to.x - from.x, dy = to.y - from.y, arc = .35 * abs(dx) + 40;
+        fx(from.x, from.y, 24 * k, HEART, [
+          { transform: 'translate(0,0) scale(.3)', opacity: 1 },
+          { transform: `translate(${dx / 2}px, ${-(dy / 2 + arc)}px) scale(1.1)`, offset: .5 },
+          { transform: `translate(${dx}px, ${-dy}px) scale(.9)`, opacity: 1, offset: .85 },
+          { transform: `translate(${dx}px, ${-dy - 12}px) scale(1.7)`, opacity: 0 }], 1100, 'linear');
+      }
+      if (!g.hit && s > 1.65) { g.hit = true; tgt.bumpAt = t; } // 첫 하트가 닿을 즈음
+      done = s > 2.3;
+    } else { // 슈퍼맨: 쑥 솟아 가로로 누워 날아다니다가 → 사뿐히 내려옴
+      const fly = { ls: 20, le: 10, rs: 165, re: 0, lh: 4, lk: 4 + 6 * sin(t * 9), rh: 6, rk: 4 - 6 * sin(t * 9), tilt: 0 };
+      show(f.cape, true);
+      f.cape.setAttribute('transform', `rotate(${7 * sin(t * 13)} 0 ${SHOULDER - 4})`);
+      if (g.stage === 'up') {
+        const p = Math.min(1, s / 1.1), e = 1 - (1 - p) ** 3;
+        f.vel = ease(f.vel, 0, 6, dt);
+        m = { ...fly, bob: g.alt * e, roll: 90 * Math.min(1, p * 1.4) };
+        if (p >= 1) { g.stage = 'cruise'; g.idx = 0; }
+      } else if (g.stage === 'cruise') {
+        const goal = g.targets[g.idx], d = goal - f.x;
+        f.dir = Math.sign(d) || 1;
+        f.vel = ease(f.vel, f.dir * 300, 2.2, dt);
+        m = { ...fly, bob: g.alt + 8 * sin(t * 3), roll: 90 };
+        if (abs(d) < 25) { g.idx++; if (g.idx >= g.targets.length) { g.stage = 'down'; g.downAt = t; } }
+      } else {
+        const p = Math.min(1, (t - g.downAt) / 1.2), e = p * p * (3 - 2 * p);
+        f.vel = ease(f.vel, 0, 4, dt);
+        m = { ...(p < .7 ? fly : MOVES.walk(0)), bob: g.alt * (1 - e), roll: 90 * (1 - e), tilt: 0 };
+        done = p >= 1;
+      }
+    }
+    return { m, done };
+  }
+
+  // 눈: 화면 위에서 하얀 눈송이가 살랑살랑 내림 (8초 동안 내리고, 다 떨어지면 사라짐)
+  let snowCanvas = null, snowUntil = 0;
+  function letItSnow() {
+    snowUntil = performance.now() + 8000;
+    if (snowCanvas) return;
+    const cv = snowCanvas = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4';
+    document.body.append(cv);
+    const ctx = cv.getContext('2d');
+    let flakes = [], prev = performance.now();
+    (function tick(ms) {
+      const dt = Math.min((ms - prev) / 1000, .1), w = innerWidth, h = innerHeight, dpr = devicePixelRatio || 1;
+      prev = ms;
+      if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (ms < snowUntil) for (let i = 0; i < w / 400 * 60 * dt; i++) flakes.push({ x: rand(0, w), y: -10, r: rand(2, 5.5), vy: rand(40, 95), a: rand(10, 30), ph: rand(0, 6) });
+      flakes = flakes.filter(fl => fl.y < h + 10);
+      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#74c0fc'; ctx.lineWidth = 1.2;
+      for (const fl of flakes) {
+        fl.y += fl.vy * dt; fl.ph += dt * 1.5;
+        ctx.beginPath(); ctx.arc(fl.x + fl.a * sin(fl.ph), fl.y, fl.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      if (ms < snowUntil || flakes.length) requestAnimationFrame(tick);
+      else { cv.remove(); snowCanvas = null; }
+    })(prev);
+  }
 
   // ---- 가끔 2~4명이 나란히 서서 손잡고 춤추기 ----
   // 모이는 동안은 각자 자리(slotX)로 걸어가고, 다 모이면 같은 박자로 발을 구르며 함께 좌우로 흔들림
@@ -274,7 +408,7 @@
   function startGroup(t) {
     nextGroupAt = t + rand(15, 35);
     const mixed = dancers.slice().sort(() => Math.random() - .5);
-    const up = mixed.filter(f => f.jumpAt == null); // 뛰고 있는 사람은 빼고
+    const up = mixed.filter(f => f.jumpAt == null && !f.magic); // 뛰거나 마법 부리는 사람은 빼고
     const n = up.length >= 4 && Math.random() < .5 ? 4 : 2; // 2명 또는 4명 (3명은 없음)
     const members = [...up.filter(f => !f.waiting), ...up.filter(f => f.waiting)].slice(0, n); // 화면에 있는 사람 먼저
     if (members.length !== n) return;
@@ -329,6 +463,7 @@
     const t = now(), dt = Math.min(t - last, .1); // 탭을 다녀오면 한 번에 순간이동하지 않게
     last = t;
     if (!group && t >= nextGroupAt) startGroup(t);
+    if (!magicBusy && t >= nextMagicAt) startMagic(t);
     if (group) {
       group.phase += 5 * dt;
       group.sway = 18 * sin(group.phase * .35);
@@ -347,6 +482,17 @@
         f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.facing})`;
         pose(f, f.cur);
         if (done) { f.jumpAt = null; change(f); }
+        continue;
+      }
+      if (f.magic) { // 마법 부리는 중
+        const { m, done } = magicStep(f, t, dt), w = widthOf(f);
+        f.facing = ease(f.facing, f.dir, 7, dt);
+        f.x += f.vel * dt;
+        for (const k in m) f.cur[k] = ease(f.cur[k] ?? m[k], m[k], 12, dt);
+        f.cur.bob = m.bob; f.cur.roll = m.roll; // 높이·눕기는 계산한 그대로
+        f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.facing})`;
+        pose(f, f.cur);
+        if (done) endMagic(f, t);
         continue;
       }
       const g = f.group;
@@ -370,6 +516,10 @@
       const target = f.group && f.group.formed ? { ...MOVES.walk(0), ...HOLD(f.group.phase) } : MOVES[f.move](f.phase);
       const walking = Math.min(Math.abs(f.vel) / 50, 1) * (1 - f.hold);
       if (walking > 0) { const wl = MOVES.walk(f.stride); for (const k of LEGS) target[k] += (wl[k] - target[k]) * walking; }
+      if (f.bumpAt != null) { // 하트를 맞으면 기뻐서 폴짝
+        const p = (t - f.bumpAt) / .5;
+        if (p >= 1) f.bumpAt = null; else target.bob += 16 * sin(Math.PI * p);
+      }
       // 춤이 바뀌어도 관절이 새 자세로 자연스럽게 이어짐
       if (!f.cur) f.cur = { ...target };
       if (f.hold > .01 && group && f.group === group) { // 옆 사람 손을 향해 팔을 뻗음
