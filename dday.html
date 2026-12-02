@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>D-Day · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+[hidden] { display: none !important; }
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; background: #FFF8E7; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0; }
+main { max-width: 640px; margin: 1rem auto 0; }
+button, .back { font-family: inherit; font-size: 1.3rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+.back { display: inline-block; margin-top: 1.5rem; font-size: 1.4rem; }
+#status { font-size: 1.3rem; min-height: 1.5em; margin: .5rem 0; }
+/* D-Day 카드: 왼쪽에 큰 D-숫자, 오른쪽에 무엇·언제 */
+#list { list-style: none; padding: 0; margin: 0; display: grid; gap: .75rem; }
+.card { display: grid; grid-template-columns: 7.2rem 1fr auto; align-items: center; gap: .75rem; text-align: left; background: #fff; border: 2.5px solid #4a3b2a; border-radius: 1.2rem; padding: .6rem .9rem; box-shadow: 3px 4px 0 rgba(74,59,42,.25); }
+.card .d { font-size: 2.4rem; font-weight: 700; text-align: center; line-height: 1; padding: .45rem 0; border-radius: .9rem; background: #E7F5FF; }
+.card .what { font-size: 1.6rem; font-weight: 700; line-height: 1.2; word-break: keep-all; }
+.card .when { font-size: 1.2rem; opacity: .8; }
+.card.bday { background: #FFF0F6; }
+.card.bday .d { background: #FFDEEB; }
+.card.soon .d { background: #FFE066; }                     /* 일주일 안 */
+.card.today { background: #FFD43B; animation: wiggle 1.6s ease-in-out infinite; }
+.card.today .d { background: #fff; color: #e03131; }
+@keyframes wiggle { 50% { transform: rotate(-1deg) scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .card.today { animation: none; } }
+.card .del { font-size: 1.1rem; padding: .1rem .6rem; background: #fff; }
+.card .sub { font-size: 1.05rem; opacity: .7; }
+@media (max-width: 520px) { /* 휴대폰: D-숫자 칸을 줄이고 지우기는 아래 줄로 */
+  .card { grid-template-columns: 5.4rem 1fr; gap: .6rem; padding: .55rem .7rem; }
+  .card .d { font-size: 1.9rem; }
+  .card .what { font-size: 1.45rem; }
+  .card .del { grid-column: 2; justify-self: start; }
+}
+.empty { font-size: 1.5rem; opacity: .7; }
+/* 새 D-Day 넣기 */
+form { margin-top: 1.5rem; background: #FFF3BF; border: 2px dashed #4a3b2a; border-radius: 1.2rem; padding: .8rem 1rem 1rem; text-align: left; }
+form h2 { font-size: 1.7rem; margin: 0 0 .5rem; text-align: center; }
+form label { display: block; font-size: 1.3rem; margin: .5rem 0 .2rem; }
+form input { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.4rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .6rem; background: #fff; }
+form .actions { text-align: center; margin-top: .8rem; }
+#form-msg { min-height: 1.4em; font-size: 1.2rem; margin: .4rem 0 0; text-align: center; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">D-Day</p>
+<main>
+  <p id="status" role="status">불러오는 중…</p>
+  <ul id="list" aria-label="다가오는 D-Day"></ul>
+  <form id="form">
+    <h2>📌 D-Day 만들기</h2>
+    <label for="text">무엇인가요?</label>
+    <input id="text" type="text" maxlength="100" required placeholder="예: 가족 여행">
+    <label for="date">언제인가요?</label>
+    <input id="date" type="date" required>
+    <div class="actions"><button type="submit" id="save">만들기</button></div>
+    <p id="form-msg" role="alert"></p>
+  </form>
+</main>
+<a class="back" href="./">처음으로</a>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const DAY = ['일', '월', '화', '수', '목', '금', '토'];
+let profiles = {}, events = [];
+
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const nameOf = id => (profiles[id] || {}).name || memberName(id);
+
+// 생일(매년)과 D-Day로 표시한 할 일을 가까운 순서로. 지난 D-Day는 빼고, 오늘은 맨 위에
+function items() {
+  const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+  const until = d => Math.round((d - today) / 864e5);
+  const out = [];
+  for (const [id] of MEMBERS) {
+    const p = profiles[id] || {};
+    if (!p.birth) continue;
+    const [by, m, d] = p.birth.split('-').map(Number);
+    let next = new Date(today.getFullYear(), m - 1, d);
+    if (next < today) next = new Date(today.getFullYear() + 1, m - 1, d);
+    out.push({ what: `🎂 ${nameOf(id)} 생일`, sub: `${next.getFullYear() - by}번째 생일이에요`, date: next, days: until(next), bday: true });
+  }
+  for (const ev of events) {
+    if (!ev.dday) continue;
+    const [y, m, d] = ev.date.split('-').map(Number), date = new Date(y, m - 1, d), days = until(date);
+    if (days >= 0) out.push({ what: `📌 ${ev.text}`, sub: `✏️ ${nameOf(ev.who)}`, date, days, ev });
+  }
+  return out.sort((a, b) => a.days - b.days);
+}
+
+function render() {
+  const list = items();
+  $('list').replaceChildren(...list.map(it => {
+    const li = document.createElement('li');
+    li.className = 'card' + (it.bday ? ' bday' : '') + (it.days === 0 ? ' today' : it.days <= 7 ? ' soon' : '');
+    const d = Object.assign(document.createElement('div'), { className: 'd', textContent: it.days === 0 ? 'D-Day' : `D-${it.days}` });
+    const info = document.createElement('div');
+    info.append(Object.assign(document.createElement('div'), { className: 'what', textContent: it.what }),
+      Object.assign(document.createElement('div'), { className: 'when',
+        textContent: `${it.date.getFullYear() !== new Date().getFullYear() ? `${it.date.getFullYear()}년 ` : ''}${it.date.getMonth() + 1}월 ${it.date.getDate()}일 (${DAY[it.date.getDay()]})${it.days === 0 ? ' · 오늘이에요! 🎉' : ''}` }),
+      Object.assign(document.createElement('div'), { className: 'sub', textContent: it.sub }));
+    li.append(d, info);
+    // 내가 만든 D-Day는 지울 수 있음 (아빠·엄마는 모두)
+    if (it.ev && (it.ev.who === me() || isAdmin())) {
+      const del = Object.assign(document.createElement('button'), { type: 'button', className: 'del', textContent: '지우기' });
+      del.setAttribute('aria-label', `${it.ev.text} D-Day 지우기`);
+      del.onclick = () => confirm(`'${it.ev.text}' D-Day를 지울까요?`) && send({ action: 'event-delete', id: it.ev.id }, del);
+      li.append(del);
+    }
+    return li;
+  }));
+  if (!list.length) $('list').innerHTML = '<li class="empty">아직 D-Day가 없어요. 아래에서 만들어 보세요!</li>';
+}
+
+async function send(body, btn) {
+  btn.disabled = true;
+  $('form-msg').textContent = '저장하는 중…';
+  try {
+    events = (await api(body)).events;
+    render();
+    $('form-msg').textContent = '';
+    return true;
+  } catch (err) {
+    $('form-msg').textContent = `저장 실패 — ${err.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+$('date').min = ymd(new Date());
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  if (await send({ action: 'event-add', who: me(), date: $('date').value, text: $('text').value.trim(), dday: true }, $('save'))) {
+    $('form-msg').textContent = '만들었어요! 달력에도 보여요.';
+    $('text').value = ''; $('date').value = '';
+  }
+};
+
+cachedApi('load', out => { profiles = out.profiles || {}; events = out.events || []; render(); $('status').textContent = ''; })
+  .catch(() => { $('status').textContent = 'D-Day를 불러오지 못했어요.'; });
+</script>
+</body>
+</html>
