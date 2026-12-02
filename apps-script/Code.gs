@@ -162,12 +162,26 @@ function withLock_(fn) {
   try { return fn(); } finally { lock.releaseLock(); }
 }
 
-// 프로필·달력은 내 Drive의 JSON 파일 하나씩에 저장 (업로드 폴더와 분리)
+// 프로필·달력·일상기록·여행기록은 'SoniGamini' 폴더 안 JSON 파일 하나씩에 저장
+// 이 사이트의 모든 데이터(JSON 파일·사진 폴더·보관소 폴더)는 내 Drive 'SoniGamini' 폴더 안에 둠.
+// 처음 한 번 이름으로 찾아 아이디를 DATA_FOLDER_ID 에 저장 (그 뒤엔 폴더 이름을 바꾸거나 옮겨도 그대로 씀)
+function dataFolder_() {
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('DATA_FOLDER_ID');
+  if (id) return DriveApp.getFolderById(id);
+  const found = DriveApp.getFoldersByName('SoniGamini');
+  if (!found.hasNext()) throw new Error("Drive 에 'SoniGamini' 폴더가 없어요");
+  const folder = found.next();
+  if (found.hasNext()) throw new Error("Drive 에 'SoniGamini' 폴더가 여러 개예요. 하나만 남겨주세요");
+  props.setProperty('DATA_FOLDER_ID', folder.getId());
+  return folder;
+}
+
 function jsonFile_(key, name, empty) {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty(key);
   if (id) return DriveApp.getFileById(id);
-  const file = DriveApp.createFile(name, empty, MimeType.PLAIN_TEXT);
+  const file = dataFolder_().createFile(name, empty, MimeType.PLAIN_TEXT);
   props.setProperty(key, file.getId());
   return file;
 }
@@ -239,7 +253,7 @@ function dailyFolder_() {
   const props = PropertiesService.getScriptProperties();
   const id = props.getProperty('DAILY_FOLDER_ID');
   if (id) return DriveApp.getFolderById(id);
-  const folder = DriveApp.createFolder('곰김중무-일상기록');
+  const folder = dataFolder_().createFolder('곰김중무-일상기록');
   props.setProperty('DAILY_FOLDER_ID', folder.getId());
   return folder;
 }
@@ -377,3 +391,4 @@ function deleteComment_({ user, id, commentId }) {
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
+
