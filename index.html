@@ -33,20 +33,20 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 #dday li { border-radius: 12px; padding: .2rem 1rem; }
 #dday b { margin-left: .3rem; }
 
-/* ---------- 낮: 동화책 (크림색 종이, 손으로 그린 듯 삐뚤빼뚤한 크레파스 색 버튼이 '우리' 둘레에) ---------- */
-html:not(.night) body { text-align: center; background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
-html:not(.night) header { flex-direction: column; align-items: center; }
-html:not(.night) .menu { position: relative; width: min(94vw, 600px); aspect-ratio: 1; margin: .5rem auto 0; }
-html:not(.night) .m { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); white-space: nowrap; font-size: clamp(1.2rem, 4.4vw, 1.9rem); font-weight: 700;
+/* ---------- 낮: 동화책 (크림색 종이, 손으로 그린 듯 삐뚤빼뚤한 크레파스 색 버튼. 왼쪽 위 '우리'부터 아래로 차례대로) ---------- */
+html:not(.night) body { background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
+html:not(.night) .menu { display: flex; flex-direction: column; align-items: flex-start; gap: 1.1rem; padding: 1.4rem 6% 0; }
+html:not(.night) .m { transform: rotate(var(--r)); white-space: nowrap; font-size: clamp(1.2rem, 4.4vw, 1.9rem); font-weight: 700;
   padding: .35em .8em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
   border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
-html:not(.night) .m:hover, html:not(.night) .m:focus-visible { transform: translate(-50%, -50%) rotate(var(--r)) scale(1.07); }
+html:not(.night) .m:hover, html:not(.night) .m:focus-visible { transform: rotate(var(--r)) scale(1.07); }
 html:not(.night) .m i, html:not(.night) .m small { display: none; }
-html:not(.night) #center { left: 50%; top: 50%; --r: -2deg; font-size: clamp(1.8rem, 7vw, 3.2rem); padding: .5em .7em; background: #FFD43B;
+html:not(.night) #center { --r: -2deg; font-size: clamp(1.8rem, 7vw, 3.2rem); padding: .5em .7em; background: #FFD43B;
   border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; }
 html:not(.night) #center i { display: block; font-size: .7em; }
 html:not(.night) .m:nth-child(2) { --r: 3deg; } html:not(.night) .m:nth-child(3) { --r: -4deg; }
 html:not(.night) .m:nth-child(4) { --r: 5deg; } html:not(.night) .m:nth-child(5) { --r: -3deg; } html:not(.night) .m:nth-child(6) { --r: 4deg; }
+html:not(.night) #dday { justify-content: flex-start; }
 html:not(.night) #dday li { border: 2px dashed #4a3b2a; border-radius: 999px; background: #fff; }
 html:not(.night) #dday li.bday { background: #FFE3EC; }
 html:not(.night) #dday li.today { background: #FFD43B; font-weight: 700; }
@@ -97,7 +97,7 @@ html.night #me { margin-top: .25rem; }
 <script src="auth.js"></script>
 <script src="dancers.js"></script>
 <script>
-// 낮(동화책)·밤(행성) 모두 버튼을 '우리' 둘레에 12시부터 시계방향으로 같은 간격에 놓음
+// 밤: 행성 버튼을 달('우리') 둘레에 12시부터 시계방향으로 같은 간격에 놓음 (낮엔 버튼이 제자리 배치라 left/top이 무시됨)
 // 좁은 화면에선 가장 넓은 버튼이 화면 밖으로 안 나가게 반지름을 줄임
 function placeOrbit() {
   const W = document.querySelector('.menu').clientWidth;
