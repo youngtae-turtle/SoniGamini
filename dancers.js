@@ -103,8 +103,15 @@
     // 머리: 프로필 사진이 있으면 얼굴 가면처럼 둥글게 씌움
     const clipId = `face-${fam.id}`;
     make('circle', { cx: 0, cy: 14, r: 11 }, make('clipPath', { id: clipId }, make('defs', {}, svg)));
-    make('circle', { cx: 0, cy: 14, r: 11, fill: '#fff' }, body);
-    const smile = make('path', { d: 'M-4,16 Q0,20 4,16', 'stroke-width': 2 }, body); // 사진이 없을 때 웃는 입
+    make('circle', { cx: 0, cy: 14, r: 11, fill: '#FFDDC1' }, body); // 살색 얼굴
+    // 사진이 없을 때 그리는 얼굴: 반짝이는 동그란 눈, 발그레한 볼, 웃는 입 (사진을 올리면 통째로 숨김)
+    const smile = make('g', {}, body);
+    for (const x of [-4, 4]) {
+      make('ellipse', { cx: x, cy: 12.2, rx: 1.7, ry: 2.2, fill: INK, stroke: 'none' }, smile);
+      make('circle', { cx: x + .6, cy: 11.3, r: .65, fill: '#fff', stroke: 'none' }, smile); // 눈 속 반짝임
+      make('circle', { cx: x * 1.65, cy: 16.6, r: 1.9, fill: '#ff8fa3', opacity: .55, stroke: 'none' }, smile);
+    }
+    make('path', { d: 'M-3,16.6 Q0,19.6 3,16.6', 'stroke-width': 1.7 }, smile);
     const face = make('image', { x: -11, y: 3, width: 22, height: 22, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, body);
     make('circle', { cx: 0, cy: 14, r: 11, 'stroke-width': 3 }, body); // 얼굴 테두리
     // 앞머리 (여자 셋): 이마를 덮는 머리 윗부분
