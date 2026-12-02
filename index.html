@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="곰김중무">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <style>
-body { text-align: center; font-family: 'Gaegu', sans-serif; }
+body { text-align: center; font-family: 'Gaegu', sans-serif; padding-bottom: 20vh; } /* 아래 20%는 춤추는 졸라맨 자리 */
 h1 { word-break: keep-all; font-size: clamp(2.6rem, 11vw, 4.5rem); font-weight: 700; line-height: 1.25; margin: 0; padding: 1.5rem .5rem 0; color: #4a3b2a; }
 /* 색연필 형광펜 밑줄: 글자 아래쪽 절반에 highlight.svg, 줄이 바뀌면 줄마다 따로 칠함 */
 h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom .05em / 100% 55%; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
@@ -39,6 +39,7 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 <p id="me"></p>
 <script src="config.js"></script>
 <script src="auth.js"></script>
+<script src="dancers.js"></script>
 <script>
 unlocked.then(() => {
   document.getElementById('admin').hidden = !isAdmin();
