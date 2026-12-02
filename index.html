@@ -33,25 +33,23 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 #dday li { border-radius: 12px; padding: .2rem 1rem; }
 #dday b { margin-left: .3rem; }
 
-/* ---------- 낮: 깔끔한 타일 ---------- */
-html:not(.night) body { background: #F6F1E7; }
-html:not(.night) .menu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 1.4rem 6% 0; }
-html:not(.night) .m { display: flex; flex-direction: column; justify-content: space-between; min-height: 140px; padding: 16px 18px; border-radius: 24px; background: #fff; text-align: left;
-  box-shadow: 0 2px 0 rgba(74,59,42,.08), 0 10px 24px rgba(74,59,42,.08); }
-html:not(.night) .m i { font-size: 2.4rem; width: 60px; height: 60px; display: grid; place-items: center; border-radius: 18px; background: var(--tile); }
-html:not(.night) .m b { font-size: 1.8rem; }
-html:not(.night) .m small { display: none; }
-html:not(.night) #center { grid-column: 1 / -1; min-height: 170px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 28px; background: linear-gradient(120deg, #FFE066, #FFC078); }
-html:not(.night) #center i { width: 110px; height: 110px; font-size: 4.2rem; border-radius: 28px; background: rgba(255,255,255,.55); }
-html:not(.night) #center b { font-size: 3.2rem; }
-html:not(.night) #center small { display: block; }
-html:not(.night) #dday li { background: #FFF6CC; }
+/* ---------- 낮: 동화책 (크림색 종이, 손으로 그린 듯 삐뚤빼뚤한 크레파스 색 버튼이 '우리' 둘레에) ---------- */
+html:not(.night) body { text-align: center; background: #FFF8E7 radial-gradient(#e9dcc0 1px, transparent 1.5px) 0 0 / 18px 18px; }
+html:not(.night) header { flex-direction: column; align-items: center; }
+html:not(.night) .menu { position: relative; width: min(94vw, 600px); aspect-ratio: 1; margin: .5rem auto 0; }
+html:not(.night) .m { position: absolute; transform: translate(-50%, -50%) rotate(var(--r)); white-space: nowrap; font-size: clamp(1.2rem, 4.4vw, 1.9rem); font-weight: 700;
+  padding: .35em .8em; background: var(--crayon); border: 3px solid #4a3b2a; box-shadow: 4px 5px 0 #4a3b2a;
+  border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px; }
+html:not(.night) .m:hover, html:not(.night) .m:focus-visible { transform: translate(-50%, -50%) rotate(var(--r)) scale(1.07); }
+html:not(.night) .m i, html:not(.night) .m small { display: none; }
+html:not(.night) #center { left: 50%; top: 50%; --r: -2deg; font-size: clamp(1.8rem, 7vw, 3.2rem); padding: .5em .7em; background: #FFD43B;
+  border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; }
+html:not(.night) #center i { display: block; font-size: .7em; }
+html:not(.night) .m:nth-child(2) { --r: 3deg; } html:not(.night) .m:nth-child(3) { --r: -4deg; }
+html:not(.night) .m:nth-child(4) { --r: 5deg; } html:not(.night) .m:nth-child(5) { --r: -3deg; } html:not(.night) .m:nth-child(6) { --r: 4deg; }
+html:not(.night) #dday li { border: 2px dashed #4a3b2a; border-radius: 999px; background: #fff; }
 html:not(.night) #dday li.bday { background: #FFE3EC; }
 html:not(.night) #dday li.today { background: #FFD43B; font-weight: 700; }
-@media (max-width: 520px) {
-  html:not(.night) .menu { grid-template-columns: 1fr 1fr; gap: 12px; }
-  html:not(.night) .m { min-height: 116px; }
-}
 
 /* ---------- 밤: 밤하늘 (가운데 달이 '우리', 둘레 행성이 메뉴, 달력은 지구) ---------- */
 html.night body { color: #fff; text-align: center; background-attachment: fixed;
@@ -88,28 +86,32 @@ html.night #me { margin-top: .25rem; }
 <header><h1><span>곰김중무 가족 연구소</span></h1><p id="me"></p></header>
 <nav class="menu" aria-label="메뉴">
   <a class="m" id="center" href="family.html"><i>👨‍👩‍👧‍👧</i><b>우리<small>가족 소개 보러 가기 →</small></b></a>
-  <a class="m earth" href="calendar.html" style="--tile:#FFE3E3"><i>📅</i><b>달력</b></a>
-  <a class="m ring" href="daily.html" style="--tile:#E7F5FF;--planet:#ff8787"><i>📷</i><b>일상기록</b></a>
-  <a class="m" href="storage.html" style="--tile:#EBFBEE;--planet:#63e6be"><i>📦</i><b>보관소</b></a>
-  <a class="m" href="games.html" style="--tile:#F3F0FF;--planet:#da77f2"><i>🎮</i><b>게임</b></a>
-  <a class="m" id="admin" href="admin.html" style="--tile:#FFF4E6;--planet:#ffa94d" hidden><i>⚙️</i><b>관리</b></a>
+  <a class="m earth" href="calendar.html" style="--crayon:#FFA8A8"><i>📅</i><b>달력</b></a>
+  <a class="m ring" href="daily.html" style="--crayon:#A5D8FF;--planet:#ff8787"><i>📷</i><b>일상기록</b></a>
+  <a class="m" href="storage.html" style="--crayon:#B2F2BB;--planet:#63e6be"><i>📦</i><b>보관소</b></a>
+  <a class="m" href="games.html" style="--crayon:#D0BFFF;--planet:#da77f2"><i>🎮</i><b>게임</b></a>
+  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078;--planet:#ffa94d" hidden><i>⚙️</i><b>관리</b></a>
 </nav>
 <ul id="dday" aria-label="다가오는 D-Day"></ul>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="dancers.js"></script>
 <script>
-// 밤: 행성들을 달 둘레 궤도(지름의 37%)에 12시부터 시계방향으로 같은 간격에 놓음. 낮(타일)에는 위치를 지움
+// 낮(동화책)·밤(행성) 모두 버튼을 '우리' 둘레에 12시부터 시계방향으로 같은 간격에 놓음
+// 좁은 화면에선 가장 넓은 버튼이 화면 밖으로 안 나가게 반지름을 줄임
 function placeOrbit() {
-  const night = isNight();
-  const planets = [...document.querySelectorAll('.m:not([hidden]):not(#center)')];
-  planets.forEach((a, i) => {
-    const ang = (-90 + i * 360 / planets.length) * Math.PI / 180;
-    a.style.left = night ? `${50 + 37 * Math.cos(ang)}%` : '';
-    a.style.top = night ? `${50 + 37 * Math.sin(ang)}%` : '';
+  const W = document.querySelector('.menu').clientWidth;
+  const spots = [...document.querySelectorAll('.m:not([hidden]):not(#center)')];
+  const r = Math.min(W * .37, W / 2 - Math.max(...spots.map(a => a.offsetWidth / 2)) - 6);
+  spots.forEach((a, i) => {
+    const ang = (-90 + i * 360 / spots.length) * Math.PI / 180;
+    a.style.left = `${W / 2 + r * Math.cos(ang)}px`;
+    a.style.top = `${W / 2 + r * Math.sin(ang)}px`;
   });
 }
 placeOrbit();
+document.fonts.ready.then(placeOrbit); // 손글씨 글꼴이 늦게 오면 버튼 폭이 바뀜
+addEventListener('resize', placeOrbit);
 // 켜 둔 채로 7시·19시를 넘기면 낮·밤 바꾸기
 setInterval(() => {
   if (document.documentElement.classList.contains('night') === isNight()) return;
