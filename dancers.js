@@ -1,15 +1,17 @@
 // 홈 화면 아래 30% 영역에서 졸라맨 가족 4명이 춤추며 왔다갔다 함 (장식용, 클릭은 그대로 통과)
 (() => {
   const FAMILY = [
-    { h: .88, outfit: 'dad', shirt: '#4dabf7', shorts: '#495057' }, // 아빠: 반팔·반바지 (점프할 여유를 남겨 영역보다 조금 작게)
-    { h: .84, outfit: 'dress', dress: '#f783ac' },                   // 엄마: 원피스
-    { h: .66, outfit: 'dress', dress: '#9775fa' },                   // 소은
-    { h: .58, outfit: 'dress', dress: '#ffa94d' },                   // 가민
+    // h: 영역 높이 대비 키 (왕관 쓰고 점프할 여유를 남겨 1보다 작게). bag: 평일에 드는 가방
+    { id: 'dad', h: .8, outfit: 'dad', shirt: '#4dabf7', shorts: '#495057', bag: 'briefcase' }, // 아빠: 반팔·반바지, 서류가방
+    { id: 'mom', h: .76, outfit: 'dress', dress: '#f783ac', bag: 'handbag' },                   // 엄마: 원피스, 손가방
+    { id: 'daughter1', h: .6, outfit: 'dress', dress: '#9775fa', bag: 'backpack', pack: '#ff6b6b' }, // 소은: 책가방
+    { id: 'daughter2', h: .53, outfit: 'dress', dress: '#ffa94d', bag: 'backpack', pack: '#20c997' }, // 가민
   ];
   const NS = 'http://www.w3.org/2000/svg', INK = '#4a3b2a';
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
   const sin = Math.sin, abs = Math.abs;
+  let fireworksOn = false; // 움직임 줄이기 설정이면 아래에서 일찍 return 하므로 위에 둠
 
   const stage = document.createElement('div');
   stage.setAttribute('aria-hidden', 'true');
@@ -42,6 +44,8 @@
     const dad = fam.outfit === 'dad';
     const shortsLeg = dad && { x: -5, y: -2, width: 10, height: 12, fill: fam.shorts };
     const legL = limb(body, 21, 21, shortsLeg), legR = limb(body, 21, 21, shortsLeg);
+    // 책가방: 몸 뒤에 있어서 양옆만 보이고, 어깨끈은 옷 위로 (평일에만 보임)
+    const packBack = fam.bag === 'backpack' && make('rect', { x: -12, y: SHOULDER - 3, width: 24, height: 28, rx: 5, fill: fam.pack, 'stroke-width': 2, display: 'none' }, body);
     make('line', { x1: 0, y1: 24, x2: 0, y2: HIP }, body); // 몸통
     if (dad) {
       make('rect', { x: -9, y: HIP - 8, width: 18, height: 10, fill: fam.shorts, 'stroke-width': 2, rx: 2 }, body); // 반바지 허리
@@ -50,12 +54,32 @@
       // 원피스: 어깨에서 무릎 위까지 퍼지는 모양 (다리는 치맛자락 아래로 나옴)
       make('path', { d: `M-6,${SHOULDER - 5} L6,${SHOULDER - 5} L8,${SHOULDER + 8} L18,${HIP + 14} Q0,${HIP + 18} -18,${HIP + 14} L-8,${SHOULDER + 8} Z`, fill: fam.dress, 'stroke-width': 2 }, body);
     }
+    const packStraps = fam.bag === 'backpack' && make('path', { d: `M-5,${SHOULDER - 4} L-7,${SHOULDER + 14} M5,${SHOULDER - 4} L7,${SHOULDER + 14}`, stroke: fam.pack, 'stroke-width': 3, display: 'none' }, body);
     const sleeve = dad && { x: -4.5, y: -3, width: 9, height: 11, fill: fam.shirt };
     const armL = limb(body, 16, 15, sleeve), armR = limb(body, 16, 15, sleeve);
-    make('circle', { cx: 0, cy: 14, r: 10, fill: '#fff' }, body);
-    make('path', { d: 'M-4,16 Q0,20 4,16', 'stroke-width': 2 }, body); // 웃는 입
+    // 손에 든 가방: 오른손 끝에 매달려 팔을 어떻게 움직여도 아래로 늘어짐 (pose 에서 회전을 되돌림)
+    let handBag = null;
+    if (fam.bag === 'briefcase') {
+      handBag = make('g', { display: 'none', 'stroke-width': 2 }, armR.lower);
+      make('path', { d: 'M-3,2 L-3,-1 L3,-1 L3,2', fill: 'none' }, handBag); // 손잡이
+      make('rect', { x: -9, y: 2, width: 18, height: 13, rx: 2, fill: '#8d5524' }, handBag);
+      make('line', { x1: -9, y1: 7, x2: 9, y2: 7 }, handBag);
+    } else if (fam.bag === 'handbag') {
+      handBag = make('g', { display: 'none', 'stroke-width': 2 }, armR.lower);
+      make('path', { d: 'M-4,4 Q0,-3 4,4', fill: 'none' }, handBag); // 손잡이
+      make('path', { d: 'M-7,4 L7,4 L9,14 L-9,14 Z', fill: '#e64980' }, handBag);
+    }
+    // 머리: 프로필 사진이 있으면 얼굴 가면처럼 둥글게 씌움
+    const clipId = `face-${fam.id}`;
+    make('circle', { cx: 0, cy: 14, r: 11 }, make('clipPath', { id: clipId }, make('defs', {}, svg)));
+    make('circle', { cx: 0, cy: 14, r: 11, fill: '#fff' }, body);
+    const smile = make('path', { d: 'M-4,16 Q0,20 4,16', 'stroke-width': 2 }, body); // 사진이 없을 때 웃는 입
+    const face = make('image', { x: -11, y: 3, width: 22, height: 22, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, body);
+    make('circle', { cx: 0, cy: 14, r: 11, 'stroke-width': 3 }, body); // 얼굴 테두리
+    // 생일 왕관
+    const crown = make('path', { d: 'M-9,4 L-10,-8 L-5,-2 L0,-11 L5,-2 L10,-8 L9,4 Z', fill: '#FFD43B', 'stroke-width': 2, display: 'none' }, body);
     stage.append(svg);
-    return { svg, body, armL, armR, legL, legR, h: fam.h };
+    return { svg, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
   }
 
   // 춤 동작: 위상 p 에서 관절 각도(도)와 몸 들썩임(bob)·기울기(tilt)
@@ -89,9 +113,31 @@
     setLimb(f.armR, 6, SHOULDER - 1, -1, m.rs, m.re);
     setLimb(f.legL, -3, HIP, 1, m.lh, -m.lk);
     setLimb(f.legR, 3, HIP, -1, m.rh, -m.rk);
+    // 오른팔은 -(어깨+팔꿈치) 만큼, 몸은 tilt 만큼 돌아가 있으니 그만큼 되돌려야 가방이 곧게 늘어짐
+    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt})`);
   }
 
   const dancers = FAMILY.map(figure);
+
+  // 홈 화면이 가족 정보를 불러오면 부름: 얼굴 사진, 생일 왕관·폭죽, 평일 가방
+  // shortcut: 날짜는 이 함수가 불릴 때 기준, 페이지를 자정 넘어 켜 두면 새로고침해야 바뀜
+  const show = (el, on) => el && el.setAttribute('display', on ? 'inline' : 'none');
+  window.updateDancers = ({ profiles = {}, holidays = {} }) => {
+    const t = new Date(), pad = n => String(n).padStart(2, '0');
+    const today = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
+    const weekday = t.getDay() !== 0 && t.getDay() !== 6 && !holidays[today];
+    let anyBirthday = false;
+    for (const f of dancers) {
+      const p = profiles[f.id] || {};
+      if (p.photo) f.face.setAttribute('href', p.photo);
+      show(f.face, p.photo); show(f.smile, !p.photo);
+      const bday = !!p.birth && p.birth.slice(5) === today.slice(5);
+      anyBirthday ||= bday;
+      show(f.crown, bday);
+      show(f.handBag, weekday); show(f.packBack, weekday); show(f.packStraps, weekday);
+    }
+    if (anyBirthday) fireworks();
+  };
 
   // 움직임 줄이기 설정이면 멈춘 채로 서 있기만
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -147,4 +193,44 @@
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);
+
+  // 생일날 하루 종일 화면 곳곳에서 터지는 폭죽 (움직임 줄이기 설정이면 안 함)
+  function fireworks() {
+    if (fireworksOn || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    fireworksOn = true;
+    const cv = document.createElement('canvas');
+    cv.setAttribute('aria-hidden', 'true');
+    cv.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4';
+    document.body.append(cv);
+    const ctx = cv.getContext('2d');
+    const COLORS = ['#ff6b6b', '#FFD43B', '#69db7c', '#4dabf7', '#da77f2', '#ffa94d', '#ffffff'];
+    let sparks = [], nextBurst = 0, prev = performance.now();
+    function burst(w, h) {
+      const x = rand(.1, .9) * w, y = rand(.08, .5) * h, color = pick(COLORS), n = 36 + Math.floor(rand(0, 24)), speed = rand(120, 220);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, v = speed * rand(.6, 1);
+        sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1, color: Math.random() < .2 ? pick(COLORS) : color });
+      }
+    }
+    function tick(ms) {
+      const dt = Math.min((ms - prev) / 1000, .1);
+      prev = ms;
+      const dpr = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+      if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+      if (ms > nextBurst) { burst(w, h); nextBurst = ms + rand(500, 1400); }
+      sparks = sparks.filter(s => (s.life -= dt * .8) > 0);
+      for (const s of sparks) {
+        s.vy += 140 * dt; s.vx *= .985; s.vy *= .985; // 중력과 공기 저항
+        s.x += s.vx * dt; s.y += s.vy * dt;
+        ctx.globalAlpha = s.life;
+        ctx.fillStyle = s.color;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }
 })();

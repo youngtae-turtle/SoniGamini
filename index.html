@@ -54,7 +54,8 @@ unlocked.then(() => {
 
 // 다가오는 생일(매년)과 D-Day로 표시한 할 일을 가까운 순서로
 async function showDday() {
-  const { profiles, events } = await api({ action: 'load' });
+  const { profiles, events, holidays } = await api({ action: 'load' });
+  updateDancers({ profiles, holidays }); // 졸라맨 얼굴·생일 왕관·평일 가방
   const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   const until = d => Math.round((d - today) / 864e5);
   const items = [];
