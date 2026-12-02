@@ -70,7 +70,7 @@ async function showDday() {
     if (days >= 0) items.push({ text: `📌 ${ev.text}`, days });
   }
   items.sort((a, b) => a.days - b.days);
-  document.getElementById('dday').replaceChildren(...items.map(it => {
+  document.getElementById('dday').replaceChildren(...items.slice(0, 10).map(it => { // 가까운 10개만
     const li = document.createElement('li');
     li.className = (it.bday ? 'bday' : '') + (it.days === 0 ? ' today' : '');
     li.append(it.text, Object.assign(document.createElement('b'), { textContent: it.days === 0 ? 'D-Day' : `D-${it.days}` }));
