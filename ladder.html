@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>사다리타기 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0 0 1rem; }
+[hidden] { display: none !important; }
+button, .back { font-family: inherit; font-size: 1.4rem; text-decoration: none; padding: .3rem 1.2rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+.back { display: block; width: fit-content; margin: 1.5rem auto 0; }
+.step { max-width: 640px; margin: 0 auto; font-size: 1.4rem; }
+.count { display: flex; align-items: center; justify-content: center; gap: 1rem; font-size: 2rem; margin: .5rem 0 1rem; }
+.count button { width: 3rem; padding: .1rem; font-size: 1.8rem; }
+.inputs { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem 1rem; margin: 1rem 0; }
+.inputs h2 { font-size: 1.5rem; margin: 0; }
+.inputs input { font: inherit; font-size: 1.3rem; padding: .3rem .5rem; border: 2px solid #4a3b2a; border-radius: .75rem; text-align: center; min-width: 0; }
+.row { display: flex; }
+.row > * { flex: 1; min-width: 0; margin: 0 2px; font-size: clamp(.9rem, 3.5vw, 1.3rem); padding: .3rem .1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .result { border: 2px dashed #4a3b2a; border-radius: .75rem; background: #fff; }
+.row .result.shown { border-style: solid; font-weight: 700; }
+svg { display: block; width: 100%; height: auto; }
+.actions { display: flex; gap: .5rem; justify-content: center; flex-wrap: wrap; margin-top: 1rem; }
+#summary { list-style: none; padding: 0; font-size: 1.5rem; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">사다리타기</p>
+
+<form class="step" id="setup">
+  <p>몇 명이 할까요?</p>
+  <div class="count">
+    <button type="button" id="minus" aria-label="한 명 빼기">−</button>
+    <output id="n" aria-live="polite">4</output>
+    <button type="button" id="plus" aria-label="한 명 더하기">+</button>
+  </div>
+  <p>이름과 결과를 적어주세요</p>
+  <div class="inputs" id="inputs"></div>
+  <button type="submit">사다리 만들기</button>
+</form>
+
+<div class="step" id="game" hidden>
+  <p>이름을 누르면 사다리를 타요!</p>
+  <div class="row" id="names"></div>
+  <svg id="ladder" aria-hidden="true"></svg>
+  <div class="row" id="results"></div>
+  <ul id="summary" aria-live="polite"></ul>
+  <div class="actions">
+    <button type="button" id="all">모두 보기</button>
+    <button type="button" id="again">다시 하기</button>
+    <button type="button" id="edit">이름 바꾸기</button>
+  </div>
+</div>
+
+<a class="back" href="games.html">게임 목록으로</a>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const MIN = 2, MAX = 8, ROWS = 12, COL_W = 100, ROW_H = 40;
+const COLORS = ['#e8590c', '#1c7ed6', '#2f9e44', '#c2255c', '#7048e8', '#f08c00', '#0c8599', '#5c940d'];
+let n = 4, names = [], results = [], rungs = [], revealed = new Set();
+
+// 처음엔 가족 이름으로 채우고, 결과는 당첨 하나 + 나머지 꽝
+const defaultName = i => (MEMBERS[i] || [, `${i + 1}번`])[1];
+const defaultResult = i => (i === 0 ? '당첨' : '꽝');
+
+function renderInputs() {
+  const old = [...$('inputs').querySelectorAll('input')].map(i => i.value);
+  const oldNames = old.filter((_, i) => i % 2 === 0), oldResults = old.filter((_, i) => i % 2 === 1);
+  $('n').textContent = n;
+  $('minus').disabled = n <= MIN; $('plus').disabled = n >= MAX;
+  $('inputs').innerHTML = '<h2>이름</h2><h2>결과</h2>';
+  for (let i = 0; i < n; i++) {
+    const name = Object.assign(document.createElement('input'), { required: true, maxLength: 10, value: oldNames[i] ?? defaultName(i) });
+    const res = Object.assign(document.createElement('input'), { required: true, maxLength: 10, value: oldResults[i] ?? defaultResult(i) });
+    name.setAttribute('aria-label', `${i + 1}번 이름`); res.setAttribute('aria-label', `${i + 1}번 결과`);
+    $('inputs').append(name, res);
+  }
+}
+$('minus').onclick = () => { n--; renderInputs(); };
+$('plus').onclick = () => { n++; renderInputs(); };
+
+// 가로줄: rungs[r][c] 가 true 면 r번째 줄에서 c 와 c+1 세로줄이 이어짐. 바로 옆 칸과는 겹치지 않게
+function makeRungs() {
+  for (;;) {
+    const rs = Array.from({ length: ROWS }, () => []);
+    for (let r = 0; r < ROWS; r++)
+      for (let c = 0; c < n - 1; c++) rs[r][c] = !rs[r][c - 1] && Math.random() < 0.45;
+    // 모든 칸 사이에 가로줄이 하나 이상 있어야 결과가 섞임
+    if ([...Array(n - 1).keys()].every(c => rs.some(row => row[c]))) return rs;
+  }
+}
+
+// 시작 세로줄에서 내려가며 지나는 점들과 도착 칸
+function trace(start) {
+  const x = c => (c + 0.5) * COL_W;
+  let c = start, pts = [[x(c), 0]];
+  for (let r = 0; r < ROWS; r++) {
+    const y = (r + 1) * ROW_H;
+    const next = rungs[r][c] ? c + 1 : rungs[r][c - 1] ? c - 1 : c;
+    if (next !== c) { pts.push([x(c), y], [x(next), y]); c = next; }
+  }
+  pts.push([x(c), (ROWS + 1) * ROW_H]);
+  return { pts, end: c };
+}
+
+function draw() {
+  const W = n * COL_W, H = (ROWS + 1) * ROW_H, svg = $('ladder');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  let s = '';
+  for (let c = 0; c < n; c++) s += `<line x1="${(c + .5) * COL_W}" y1="0" x2="${(c + .5) * COL_W}" y2="${H}" />`;
+  rungs.forEach((row, r) => row.forEach((on, c) => {
+    if (on) s += `<line x1="${(c + .5) * COL_W}" y1="${(r + 1) * ROW_H}" x2="${(c + 1.5) * COL_W}" y2="${(r + 1) * ROW_H}" />`;
+  }));
+  svg.innerHTML = `<g stroke="#4a3b2a" stroke-width="5" stroke-linecap="round">${s}</g><g id="paths"></g>`;
+  $('names').replaceChildren(...names.map((name, i) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: name });
+    b.style.borderColor = COLORS[i];
+    b.onclick = () => reveal(i);
+    return b;
+  }));
+  $('results').replaceChildren(...results.map(() => Object.assign(document.createElement('div'), { className: 'result', textContent: '?' })));
+  $('summary').replaceChildren();
+}
+
+function reveal(i) {
+  if (revealed.has(i)) return;
+  revealed.add(i);
+  const { pts, end } = trace(i);
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+  Object.entries({ points: pts.join(' '), fill: 'none', stroke: COLORS[i], 'stroke-width': 9, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', pathLength: 1, 'stroke-dasharray': 1, 'stroke-dashoffset': 1 })
+    .forEach(([k, v]) => path.setAttribute(k, v));
+  $('paths').append(path);
+  const slow = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  path.style.transition = slow ? 'stroke-dashoffset 1.6s linear' : 'none';
+  requestAnimationFrame(() => requestAnimationFrame(() => { path.style.strokeDashoffset = 0; }));
+  setTimeout(() => {
+    const box = $('results').children[end];
+    box.textContent = results[end];
+    box.classList.add('shown');
+    box.style.borderColor = box.style.color = COLORS[i];
+    $('summary').append(Object.assign(document.createElement('li'), { textContent: `${names[i]} → ${results[end]}` }));
+  }, slow ? 1600 : 0);
+}
+
+function start() {
+  rungs = makeRungs();
+  revealed = new Set();
+  // 자체 확인: 도착 칸이 모두 달라야 함 (사다리는 항상 한 사람당 결과 하나)
+  console.assert(new Set(names.map((_, i) => trace(i).end)).size === n, '사다리 결과가 겹쳐요');
+  draw();
+}
+
+$('setup').onsubmit = e => {
+  e.preventDefault();
+  const vals = [...$('inputs').querySelectorAll('input')].map(i => i.value.trim());
+  names = vals.filter((_, i) => i % 2 === 0);
+  results = vals.filter((_, i) => i % 2 === 1);
+  $('setup').hidden = true; $('game').hidden = false;
+  start();
+};
+$('all').onclick = () => names.forEach((_, i) => reveal(i));
+$('again').onclick = start;
+$('edit').onclick = () => { $('game').hidden = true; $('setup').hidden = false; };
+
+renderInputs();
+</script>
+</body>
+</html>
