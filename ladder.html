@@ -145,16 +145,18 @@ function reveal(i) {
   const slow = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   path.style.transition = slow ? 'stroke-dashoffset 1.6s linear' : 'none';
   requestAnimationFrame(() => requestAnimationFrame(() => { path.style.strokeDashoffset = 0; }));
-  setTimeout(() => {
+  timers.push(setTimeout(() => {
     const box = $('results').children[end];
     box.textContent = results[end];
     box.classList.add('shown');
     box.style.borderColor = box.style.color = COLORS[i];
     $('summary').append(Object.assign(document.createElement('li'), { textContent: `${names[i]} → ${results[end]}` }));
-  }, slow ? 1600 : 0);
+  }, slow ? 1600 : 0));
 }
 
+let timers = []; // 아직 결과를 안 보여준 타이머 (새 판을 시작하면 취소)
 function start() {
+  timers.forEach(clearTimeout); timers = [];
   rungs = makeRungs();
   revealed = new Set();
   // 자체 확인: 도착 칸이 모두 달라야 함 (사다리는 항상 한 사람당 결과 하나)

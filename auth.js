@@ -8,7 +8,14 @@ const isAdmin = () => localStorage.getItem(AUTH.admin) === '1'; // 화면 표시
 const memberName = id => (MEMBERS.find(([m]) => m === id) || [, id])[1];
 
 // text/plain 이라 CORS 사전 요청 없이 Apps Script로 보낼 수 있음
-const post = body => fetch(API_URL, { method: 'POST', body: JSON.stringify(body) }).then(r => r.json());
+// ms 를 주면 그 시간 안에 답이 없을 때 요청을 끊음
+const post = (body, ms) => {
+  const ctl = new AbortController(), timer = ms && setTimeout(() => ctl.abort(), ms);
+  return fetch(API_URL, { method: 'POST', body: JSON.stringify(body), signal: ctl.signal }).then(r => r.json()).finally(() => clearTimeout(timer));
+};
+// 읽기만 하는 요청: 서버가 가끔 멈칫해도 '불러오는 중…'에 갇히지 않게 20초 제한 + 한 번 더 시도
+// (저장·업로드는 다시 보내면 두 번 저장될 수 있고, 큰 파일은 오래 걸려서 제한을 두지 않음)
+const READS = ['ping', 'load', 'daily-list', 'daily-photo', 'translate'];
 
 // 서버(Apps Script)는 답이 2~3초 걸려서, 마지막으로 받은 목록을 이 기기에 저장해 두고 화면을 먼저 그림
 const CACHED = ['load', 'daily-list'];
@@ -24,7 +31,9 @@ function logout() {
 // 페이지에서 서버를 부를 때 쓰는 함수. 로그인이 끝날 때까지 기다렸다가 보냄.
 async function api(body) {
   await unlocked;
-  const out = await post({ ...body, user: me(), key: localStorage.getItem(AUTH.key) });
+  const read = READS.includes(body.action), send = () => post({ ...body, user: me(), key: localStorage.getItem(AUTH.key) }, read ? 20000 : 0);
+  let out;
+  try { out = await send(); } catch (err) { if (!read) throw err; out = await send(); }
   if (out.auth === false) logout(); // 비밀번호가 바뀐 경우
   if (!out.ok) throw new Error(out.error);
   if (CACHED.includes(body.action)) cachePut(body.action, out);

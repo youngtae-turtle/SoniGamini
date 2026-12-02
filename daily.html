@@ -189,6 +189,7 @@ async function shrink(file) {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height); // 투명 PNG도 검게 안 나오게
   ctx.drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close(); // 원본 크기 비트맵 메모리를 바로 돌려줌
   return c.toDataURL('image/jpeg', 0.85);
 }
 

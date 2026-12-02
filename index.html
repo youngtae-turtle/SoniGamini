@@ -243,6 +243,8 @@ unlocked.then(() => {
   const p = document.getElementById('me');
   p.textContent = memberName(me()); // 누가 들어와 있는지만 보여줌 (나가기 버튼은 없앰)
   showDday();
+  // 일상기록 목록도 한가할 때 미리 받아 저장해 둠 → 메뉴를 누르면 바로 최신 목록이 뜸 (실패해도 그만)
+  (window.requestIdleCallback || (f => setTimeout(f, 2000)))(() => api({ action: 'daily-list' }).catch(() => {}));
 });
 
 // 다가오는 생일(매년)과 D-Day로 표시한 할 일을 가까운 순서로

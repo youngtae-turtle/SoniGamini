@@ -159,11 +159,13 @@ function openEditor(id, label) {
 
 // 사진을 가운데 기준 정사각형 256px JPEG로 줄여서 보냄 (Apps Script 저장 한도 안쪽)
 async function toSquareJpeg(file, size = 256) {
-  const bmp = await createImageBitmap(file);
+  // 큰 원본(수천만 화소)을 그대로 풀지 않게 가로 1024px로 줄여 읽음. 이 옵션을 모르는 브라우저는 원본 그대로
+  const bmp = await createImageBitmap(file, { resizeWidth: 1024, resizeQuality: 'high' }).catch(() => createImageBitmap(file));
   const s = Math.min(bmp.width, bmp.height);
   const c = document.createElement('canvas');
   c.width = c.height = size;
   c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  bmp.close(); // 비트맵 메모리를 바로 돌려줌
   return c.toDataURL('image/jpeg', 0.85);
 }
 
