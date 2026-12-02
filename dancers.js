@@ -282,6 +282,7 @@
   const headAt = f => ({ x: f.x, y: (120 - 14 + (f.cur ? f.cur.bob : 0)) * scaleOf(f) });
 
   function startMagic(t) {
+    if (fourDueAt - t < 10) { nextMagicAt = t + 5; return; } // 곧 넷이 손잡을 때라 마법은 잠깐 미룸
     const free = dancers.filter(f => !f.waiting && !f.group && f.jumpAt == null && f.x > 40 && f.x < innerWidth - 40);
     if (!free.length) { nextMagicAt = t + 3; return; }
     const f = pick(free), others = dancers.filter(o => o !== f && !o.waiting && !o.magic && o.x > 0 && o.x < innerWidth);
@@ -404,14 +405,16 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const HOLD = p => ({ lh: 10 + 8 * sin(p), lk: 30 * Math.max(0, sin(p)), rh: 10 - 8 * sin(p), rk: 30 * Math.max(0, -sin(p)), bob: 3 * abs(sin(p)), tilt: 0 });
   let group = null, nextGroupAt = now() + rand(8, 15);
+  // 넷이 다 같이 손잡기는 적어도 30초에 한 번: 손을 잡은 때부터 21초 뒤에 다시 모이기 시작 (넓은 화면에서 모이는 데 몇 초 걸리므로 여유)
+  let fourDueAt = now() + 20;
 
-  function startGroup(t) {
+  function startGroup(t, four) {
     nextGroupAt = t + rand(15, 35);
     const mixed = dancers.slice().sort(() => Math.random() - .5);
     const up = mixed.filter(f => f.jumpAt == null && !f.magic); // 뛰거나 마법 부리는 사람은 빼고
-    const n = up.length >= 4 && Math.random() < .5 ? 4 : 2; // 2명 또는 4명 (3명은 없음)
+    const n = four || (up.length >= 4 && Math.random() < .5) ? 4 : 2; // 2명 또는 4명 (3명은 없음)
     const members = [...up.filter(f => !f.waiting), ...up.filter(f => f.waiting)].slice(0, n); // 화면에 있는 사람 먼저
-    if (members.length !== n) return;
+    if (members.length !== n) { if (four) fourDueAt = t + 1; return; } // 넷이 안 되면(점프 중 등) 1초 뒤 다시
     members.forEach(f => { if (f.waiting) enter(f); });
     members.sort((a, b) => a.x - b.x);
     // 이웃끼리 어깨 사이 = 양쪽 어깨폭 + 팔 길이의 70% 씩 (팔을 조금 굽혀 손이 닿는 거리)
@@ -462,12 +465,14 @@
   function frame() {
     const t = now(), dt = Math.min(t - last, .1); // 탭을 다녀오면 한 번에 순간이동하지 않게
     last = t;
-    if (!group && t >= nextGroupAt) startGroup(t);
+    const fourDue = t >= fourDueAt;
+    if (fourDue && group && group.members.length < 4) endGroup(); // 둘이 손잡고 있었으면 놓고 넷이 모임
+    if (!group && (t >= nextGroupAt || fourDue)) startGroup(t, fourDue);
     if (!magicBusy && t >= nextMagicAt) startMagic(t);
     if (group) {
       group.phase += 5 * dt;
       group.sway = 18 * sin(group.phase * .35);
-      if (!group.formed && group.members.every(f => !f.waiting && abs(f.slotX - f.x) < 6)) { group.formed = true; group.endAt = t + rand(7, 12); }
+      if (!group.formed && group.members.every(f => !f.waiting && abs(f.slotX - f.x) < 6)) { group.formed = true; group.endAt = t + rand(7, 12); if (group.members.length === 4) fourDueAt = t + 21; }
       if (t > (group.formed ? group.endAt : group.giveUpAt)) endGroup();
     }
     for (const f of dancers) {
