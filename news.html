@@ -18,9 +18,11 @@ main { max-width: 720px; margin: .5rem auto 0; }
 .back { display: inline-block; margin-top: 1.5rem; font-family: inherit; font-size: 1.4rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; }
 #status { font-size: 1.3rem; min-height: 1.5em; margin: .5rem 0; }
 /* 날짜 고르기: 오늘 + 지난 6일 */
-#days { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin: .25rem 0 1rem; }
-#days button { font-family: inherit; font-size: 1.2rem; padding: .15rem .8rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #fff; color: #4a3b2a; cursor: pointer; }
-#days button[aria-pressed=true] { background: #FFD43B; font-weight: 700; }
+.pager { display: flex; align-items: center; justify-content: center; gap: .8rem; margin: .5rem 0 1rem; }
+.pager button { white-space: nowrap; font-family: inherit; font-size: 1.2rem; padding: .2rem .8rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
+.pager button:disabled { opacity: .35; cursor: default; }
+.pager .where { font-size: 1.3rem; min-width: 7rem; }
+.pager .where b { display: block; font-size: 1.1rem; font-weight: 400; opacity: .75; }
 /* 뉴스 카드 */
 #list { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; counter-reset: n; text-align: left; }
 #list li { background: #fff; border: 2.5px solid #4a3b2a; border-radius: 1.2rem; padding: .7rem .9rem .8rem; box-shadow: 3px 4px 0 rgba(74,59,42,.2); }
@@ -41,9 +43,10 @@ main { max-width: 720px; margin: .5rem auto 0; }
 <p class="subtitle">📰 뉘우스</p>
 <main>
   <p id="status" role="status">오늘의 뉴스를 가져오는 중…</p>
-  <div id="days" role="group" aria-label="날짜 고르기"></div>
+  <nav class="pager" aria-label="뉴스 쪽 넘기기"><button type="button" class="prev">◀ 최근</button><span class="where" aria-live="polite"></span><button type="button" class="next">지난 ▶</button></nav>
   <ol id="list" aria-label="뉴스 목록"></ol>
-  <p class="src">뉴스 출처: 소년한국일보 · 매일 처음 열 때 새 뉴스 10개로 바뀌어요</p>
+  <nav class="pager" aria-label="뉴스 쪽 넘기기"><button type="button" class="prev">◀ 최근</button><span class="where"></span><button type="button" class="next">지난 ▶</button></nav>
+  <p class="src">뉴스 출처: 소년한국일보 · 매일 새 뉴스 10개, 지난 뉴스는 일주일 동안 볼 수 있어요</p>
 </main>
 <a class="back" href="./">처음으로</a>
 
@@ -53,7 +56,7 @@ main { max-width: 720px; margin: .5rem auto 0; }
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const DAY = ['일', '월', '화', '수', '목', '금', '토'];
-let news = {}, picked = null;
+let news = {}, page = 0; // 0쪽 = 가장 최근(오늘)
 
 // 제목·내용으로 고르는 주제 그림
 const TOPICS = [
@@ -74,15 +77,15 @@ function speak(text) {
 }
 
 function render() {
-  const dates = Object.keys(news).sort().reverse();
-  if (!picked || !news[picked]) picked = dates[0];
-  $('days').replaceChildren(...dates.map((d, i) => {
-    const b = el('button', { type: 'button', textContent: i === 0 ? `오늘 · ${label(d)}` : label(d) });
-    b.setAttribute('aria-pressed', String(d === picked));
-    b.onclick = () => { picked = d; render(); };
-    return b;
-  }));
-  $('list').replaceChildren(...(news[picked] || []).map((n, i) => {
+  const dates = Object.keys(news).sort().reverse(), d = dates[page = Math.min(page, Math.max(0, dates.length - 1))];
+  for (const p of document.querySelectorAll('.pager')) {
+    p.hidden = !dates.length;
+    p.querySelector('.prev').disabled = page === 0;
+    p.querySelector('.next').disabled = page >= dates.length - 1;
+    p.querySelector('.where').innerHTML = '';
+    if (d) p.querySelector('.where').append(`${page + 1} / ${dates.length}쪽`, el('b', { textContent: page === 0 && d === today() ? `오늘 · ${label(d)}` : label(d) }));
+  }
+  $('list').replaceChildren(...(news[d] || []).map((n, i) => {
     const foot = el('div', { className: 'foot' }, el('a', { href: n.link, target: '_blank', rel: 'noopener', textContent: '기사 전체 보기 →' }));
     if ('speechSynthesis' in window) foot.append(el('button', { type: 'button', textContent: '🔊 읽어 줘', onclick: () => speak(`${n.title}. ${n.summary}`) }));
     return el('li', {},
@@ -91,6 +94,11 @@ function render() {
   }));
 }
 
+const today = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };
+for (const p of document.querySelectorAll('.pager')) {
+  p.querySelector('.prev').onclick = () => { page--; render(); scrollTo(0, 0); };
+  p.querySelector('.next').onclick = () => { page++; render(); scrollTo(0, 0); };
+}
 cachedApi('news', out => { news = out.news || {}; render(); $('status').textContent = Object.keys(news).length ? '' : '아직 뉴스가 없어요.'; })
   .catch(() => { $('status').textContent = '뉴스를 가져오지 못했어요. 잠시 뒤 다시 열어 주세요.'; });
 </script>

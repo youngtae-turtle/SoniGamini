@@ -215,16 +215,19 @@ const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 // (대체공휴일·선거일 같은 임시공휴일도 구글이 넣어 줌)
 const HOLIDAY_ICS = 'https://calendar.google.com/calendar/ical/ko.south_korea%23holiday%40group.v.calendar.google.com/public/basic.ics';
 // 뉘우스: 어린이 신문 '소년한국일보' 새 기사 중 10개를 하루 한 번 골라 요약해 둠 (그날 처음 열 때, 한국 시간 기준)
-// { 'YYYY-MM-DD': [{ title, summary, link, date }] } 최근 7일치만 'SoniGamini' 폴더의 JSON 에 보관
+// { 'YYYY-MM-DD': [{ title, summary, link, date }] } 받은 날부터 7일(오늘 포함)만 'SoniGamini' 폴더의 JSON 에 보관, 그보다 오래된 건 지움
 const NEWS_FEED = 'https://www.kidshankook.kr/rss/allArticle.xml';
 const NEWS_PER_DAY = 10, NEWS_DAYS = 7;
 const newsFile_ = () => jsonFile_('NEWS_FILE_ID', '곰김중무-뉴스.json', '{}');
+const kst = ms => Utilities.formatDate(new Date(ms), 'Asia/Seoul', 'yyyy-MM-dd');
+// 일주일 지난 날짜는 빼고 돌려줌 (저장할 때도 같은 기준으로 지움)
+const recentNews_ = all => { const cutoff = kst(Date.now() - (NEWS_DAYS - 1) * 864e5); return Object.fromEntries(Object.entries(all).filter(([d]) => d >= cutoff)); };
 function news_() {
-  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
-  const all = readJson_(newsFile_, 'json:news', '{}');
+  const today = kst(Date.now());
+  const all = recentNews_(readJson_(newsFile_, 'json:news', '{}'));
   if (all[today] && all[today].every(n => n.summary)) return all; // 요약 없는 기사가 섞인 목록이면 다시 고름
   return withLock_(() => {
-    const fresh = readJson_(newsFile_, 'json:news', '{}');
+    const fresh = recentNews_(readJson_(newsFile_, 'json:news', '{}'));
     if (fresh[today] && fresh[today].every(n => n.summary)) return fresh; // 그사이 다른 가족이 먼저 받아 둠
     let picked;
     const shownBefore = new Set(Object.entries(fresh).filter(([d]) => d !== today).flatMap(([, list]) => list.map(n => n.link))); // 지난날 보여준 기사는 빼고
@@ -232,7 +235,6 @@ function news_() {
     catch (err) { if (Object.keys(fresh).length) return fresh; throw new Error('뉴스를 가져오지 못했어요'); } // 신문사가 잠깐 안 되면 지난 뉴스라도
     if (!picked.length) return fresh;
     fresh[today] = picked;
-    Object.keys(fresh).sort().reverse().slice(NEWS_DAYS).forEach(d => delete fresh[d]);
     return writeJson_(newsFile_, 'json:news', fresh);
   });
 }
