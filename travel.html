@@ -58,6 +58,13 @@ dialog .members { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 1
 dialog .members label { display: inline-flex; gap: .3rem; align-items: center; margin: 0; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
 #form-msg { min-height: 1.4em; font-size: 1.2rem; margin: .4rem 0 0; text-align: center; }
+/* 여행 이야기 음성 입력 */
+.voice { display: flex; align-items: center; gap: .6rem; margin-top: .4rem; }
+#mic { background: #FFC9C9; font-size: 1.25rem; white-space: nowrap; }
+#mic.on { background: #ff8787; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 135, 135, .3); } }
+@media (prefers-reduced-motion: reduce) { #mic.on { animation: none; } }
+#heard { font-size: 1.15rem; opacity: .75; min-height: 1.3em; }
 #viewer { width: min(96vw, 1000px); padding: .5rem; background: #222; border: 0; }
 #viewer img { display: block; max-width: 100%; max-height: 82vh; margin: 0 auto; }
 #viewer button { display: block; margin: .5rem auto 0; }
@@ -107,6 +114,7 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
     <div class="members" id="f-members"></div>
     <label for="f-story">여행 이야기</label>
     <textarea id="f-story" rows="7" maxlength="3000" placeholder="무엇을 했고, 무엇을 먹었고, 어떤 게 제일 재밌었나요?"></textarea>
+    <div class="voice" id="voice" hidden><button type="button" id="mic">🎤 말로 쓰기</button><span id="heard" aria-live="polite"></span></div>
     <p id="form-msg" role="alert"></p>
     <div class="actions">
       <button type="submit" id="save">저장</button>
@@ -216,6 +224,42 @@ function openEditor(t) {
 $('new').onclick = () => openEditor();
 $('edit').onclick = () => openEditor(trips.find(t => t.id === decodeURIComponent(location.hash.slice(1))));
 $('cancel').onclick = () => $('editor').close();
+
+// ---- 여행 이야기 음성 입력: 말한 내용을 커서 자리에 이어 붙임 (지원하는 브라우저에서만 버튼이 보임) ----
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null;
+$('voice').hidden = !Recognition;
+function insertStory(text) {
+  const ta = $('f-story'), at = ta.selectionStart ?? ta.value.length;
+  const before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd ?? at);
+  const add = (before && !/\s$/.test(before) ? ' ' : '') + text.trim();
+  ta.value = (before + add + after).slice(0, 3000);
+  ta.selectionStart = ta.selectionEnd = Math.min(before.length + add.length, ta.value.length);
+}
+function micOn(on) { $('mic').classList.toggle('on', on); $('mic').textContent = on ? '⏹️ 그만 듣기' : '🎤 말로 쓰기'; }
+$('mic').onclick = () => {
+  if (rec) { rec.stop(); return; }
+  rec = new Recognition();
+  rec.lang = 'ko-KR';
+  rec.continuous = true;      // 누를 때까지 계속 들음
+  rec.interimResults = true;  // 말하는 중인 글자는 버튼 옆에 미리 보여줌
+  rec.onresult = e => {
+    let live = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      if (e.results[i].isFinal) insertStory(e.results[i][0].transcript); else live += e.results[i][0].transcript;
+    }
+    $('heard').textContent = live;
+  };
+  rec.onerror = e => {
+    $('heard').textContent = e.error === 'not-allowed' || e.error === 'service-not-allowed' ? '마이크를 쓸 수 있게 허락해주세요'
+      : e.error === 'no-speech' ? '말소리가 안 들렸어요' : e.error === 'aborted' ? '' : '알아듣지 못했어요. 다시 해주세요';
+  };
+  rec.onend = () => { rec = null; micOn(false); };
+  $('heard').textContent = '';
+  micOn(true);
+  rec.start();
+};
+$('editor').addEventListener('close', () => { if (rec) rec.abort(); }); // 창을 닫으면 듣기도 멈춤
 $('f-start').onchange = () => { if (!$('f-end').value || $('f-end').value < $('f-start').value) $('f-end').value = $('f-start').value; };
 $('form').onsubmit = async e => {
   e.preventDefault();
