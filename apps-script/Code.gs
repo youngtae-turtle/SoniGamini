@@ -19,7 +19,7 @@ function doPost(e) {
     if (!checkUser_(body.user, body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
     if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
     if (body.action === 'set-password') return json_(setPassword_(body));
-    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_() });
+    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
@@ -136,6 +136,35 @@ function loadProfiles_() {
 
 function loadEvents_() {
   return JSON.parse(eventFile_().getBlob().getDataAsString() || '[]');
+}
+
+// 한국 공휴일: 구글 '대한민국의 휴일' 공개 캘린더에서 '공휴일'만 골라 { 'YYYY-MM-DD': 이름 } 으로. 6시간 캐시
+// (대체공휴일·선거일 같은 임시공휴일도 구글이 넣어 줌)
+const HOLIDAY_ICS = 'https://calendar.google.com/calendar/ical/ko.south_korea%23holiday%40group.v.calendar.google.com/public/basic.ics';
+function loadHolidays_() {
+  const cache = CacheService.getScriptCache();
+  const hit = cache.get('holidays');
+  if (hit) return JSON.parse(hit);
+  const out = {};
+  try {
+    const ics = UrlFetchApp.fetch(HOLIDAY_ICS).getContentText().replace(/\r?\n[ \t]/g, ''); // 접힌 줄 펴기
+    for (const ev of ics.split('BEGIN:VEVENT').slice(1)) {
+      const date = (ev.match(/^DTSTART;VALUE=DATE:(\d{4})(\d{2})(\d{2})/m) || []).slice(1).join('-');
+      const name = ((ev.match(/^SUMMARY:(.*)$/m) || [])[1] || '').trim().replace(/^쉬는 날 (.+)$/, '$1 대체공휴일');
+      if (!date || !name || !/^DESCRIPTION:공휴일/m.test(ev)) continue; // 어버이날 같은 기념일은 빼기
+      out[date] = out[date] ? `${out[date]}, ${name}` : name;
+    }
+  } catch (err) {
+    return {}; // 공휴일을 못 불러와도 달력은 보이게 (캐시 안 함 → 다음에 다시 시도)
+  }
+  cache.put('holidays', JSON.stringify(out), 6 * 60 * 60);
+  return out;
+}
+
+// 처음 한 번 Apps Script 편집기에서 실행해 '외부 주소 접속' 권한을 허용하는 용도
+function authorizeHolidays() {
+  CacheService.getScriptCache().remove('holidays');
+  Logger.log(JSON.stringify(loadHolidays_()));
 }
 
 function json_(obj) {

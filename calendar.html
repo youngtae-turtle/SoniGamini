@@ -23,7 +23,9 @@ button:disabled { opacity: .6; cursor: default; }
 .nav button { padding: .1rem .8rem; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 900px; margin: .75rem auto 1.5rem; }
 .dow { font-size: 1.3rem; }
-.dow:first-child, .day.sun .num { color: #d9480f; }
+.dow:first-child, .day.sun .num, .day.holiday .num { color: #d9480f; }
+.day .hname { font-size: .85rem; line-height: 1.1; color: #d9480f; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list li.hday { justify-content: center; color: #d9480f; border: 0; }
 .dow:last-child, .day.sat .num { color: #1c7ed6; }
 .day { min-height: 80px; padding: 4px; border: 2px solid #4a3b2a; border-radius: .75rem; background: #fff; text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
 .day.today { background: #FFF6CC; box-shadow: inset 0 0 0 3px #FFD43B; }
@@ -98,7 +100,7 @@ const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const pad = n => String(n).padStart(2, '0');
 const key = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`; // 로컬 날짜 기준 (toISOString은 UTC라 하루 밀릴 수 있음)
 const now = new Date(), todayKey = key(now.getFullYear(), now.getMonth(), now.getDate());
-let view = new Date(now.getFullYear(), now.getMonth(), 1), profiles = {}, events = [], openKey = null;
+let view = new Date(now.getFullYear(), now.getMonth(), 1), profiles = {}, events = [], holidays = {}, openKey = null;
 
 function avatar(who) {
   const el = document.createElement('span');
@@ -131,8 +133,8 @@ function render() {
     const k = key(y, m, d), dow = new Date(y, m, d).getDay(), list = eventsOn(k), bdays = birthdaysOn(k);
     const cell = document.createElement('button');
     cell.type = 'button';
-    cell.className = 'day' + (k === todayKey ? ' today' : '') + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '');
-    cell.setAttribute('aria-label', `${m + 1}월 ${d}일, ${bdays.map(id => `${NAME[id]} 생일, `).join('')}할 일 ${list.length}개`);
+    cell.className = 'day' + (k === todayKey ? ' today' : '') + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') + (holidays[k] ? ' holiday' : '');
+    cell.setAttribute('aria-label', `${m + 1}월 ${d}일, ${holidays[k] ? `${holidays[k]}, ` : ''}${bdays.map(id => `${NAME[id]} 생일, `).join('')}할 일 ${list.length}개`);
     const num = Object.assign(document.createElement('span'), { className: 'num', textContent: d });
     const evs = document.createElement('div');
     evs.className = 'evs';
@@ -148,7 +150,9 @@ function render() {
       row.append(avatar(ev.who), Object.assign(document.createElement('span'), { className: 't', textContent: (ev.dday ? '📌 ' : '') + ev.text }));
       evs.append(row);
     }
-    cell.append(num, evs);
+    cell.append(num);
+    if (holidays[k]) cell.append(Object.assign(document.createElement('span'), { className: 'hname', textContent: holidays[k] }));
+    cell.append(evs);
     cell.onclick = () => openDay(k);
     cells.push(cell);
   }
@@ -167,7 +171,8 @@ function renderDay() {
     li.append(avatar(id), p);
     return li;
   });
-  $('day-list').replaceChildren(...bdays, ...(list.length ? list.map(ev => {
+  const hday = holidays[openKey] ? [Object.assign(document.createElement('li'), { className: 'hday', textContent: `🎌 ${holidays[openKey]}` })] : [];
+  $('day-list').replaceChildren(...hday, ...bdays, ...(list.length ? list.map(ev => {
     const li = document.createElement('li');
     const p = document.createElement('p');
     const small = Object.assign(document.createElement('small'), { textContent: NAME[ev.who] || '' });
@@ -229,7 +234,7 @@ $('next').onclick = () => { view.setMonth(view.getMonth() + 1); render(); };
 
 render();
 api({ action: 'load' })
-  .then(out => { profiles = out.profiles; events = out.events || []; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
+  .then(out => { profiles = out.profiles; events = out.events || []; holidays = out.holidays || {}; for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id]; render(); $('status').textContent = ''; })
   .catch(() => { $('status').textContent = '달력을 불러오지 못했어요.'; });
 </script>
 </body>
