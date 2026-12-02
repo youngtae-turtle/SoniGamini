@@ -25,6 +25,7 @@ function doPost(e) {
     if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
+    if (body.action === 'news') return json_({ ok: true, news: news_() });
     if (body.action === 'translate') return json_({ ok: true, text: translate_(body) });
     if (body.action === 'trip-list') return json_({ ok: true, trips: loadTrips_(), profiles: loadProfiles_() });
     if (body.action === 'trip-save') return json_({ ok: true, trips: saveTrip_(body) });
@@ -213,6 +214,55 @@ const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 // 한국 공휴일: 구글 '대한민국의 휴일' 공개 캘린더에서 '공휴일'만 골라 { 'YYYY-MM-DD': 이름 } 으로. 6시간 캐시
 // (대체공휴일·선거일 같은 임시공휴일도 구글이 넣어 줌)
 const HOLIDAY_ICS = 'https://calendar.google.com/calendar/ical/ko.south_korea%23holiday%40group.v.calendar.google.com/public/basic.ics';
+// 뉘우스: 어린이 신문 '소년한국일보' 새 기사 중 10개를 하루 한 번 골라 요약해 둠 (그날 처음 열 때, 한국 시간 기준)
+// { 'YYYY-MM-DD': [{ title, summary, link, date }] } 최근 7일치만 'SoniGamini' 폴더의 JSON 에 보관
+const NEWS_FEED = 'https://www.kidshankook.kr/rss/allArticle.xml';
+const NEWS_PER_DAY = 10, NEWS_DAYS = 7;
+const newsFile_ = () => jsonFile_('NEWS_FILE_ID', '곰김중무-뉴스.json', '{}');
+function news_() {
+  const today = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  const all = readJson_(newsFile_, 'json:news', '{}');
+  if (all[today] && all[today].every(n => n.summary)) return all; // 요약 없는 기사가 섞인 목록이면 다시 고름
+  return withLock_(() => {
+    const fresh = readJson_(newsFile_, 'json:news', '{}');
+    if (fresh[today] && fresh[today].every(n => n.summary)) return fresh; // 그사이 다른 가족이 먼저 받아 둠
+    let picked;
+    const shownBefore = new Set(Object.entries(fresh).filter(([d]) => d !== today).flatMap(([, list]) => list.map(n => n.link))); // 지난날 보여준 기사는 빼고
+    try { picked = fetchNews_(shownBefore); }
+    catch (err) { if (Object.keys(fresh).length) return fresh; throw new Error('뉴스를 가져오지 못했어요'); } // 신문사가 잠깐 안 되면 지난 뉴스라도
+    if (!picked.length) return fresh;
+    fresh[today] = picked;
+    Object.keys(fresh).sort().reverse().slice(NEWS_DAYS).forEach(d => delete fresh[d]);
+    return writeJson_(newsFile_, 'json:news', fresh);
+  });
+}
+function fetchNews_(seen) {
+  const res = UrlFetchApp.fetch(NEWS_FEED, { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error(`feed ${res.getResponseCode()}`);
+  const clean = t => String(t || '').replace(/<!\[CDATA\[|\]\]>/g, '').replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/g, ' ').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ').trim();
+  const tag = (item, name) => clean((item.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`)) || [])[1]);
+  const out = [];
+  for (const item of res.getContentText('UTF-8').split('<item>').slice(1)) {
+    const title = tag(item, 'title'), link = tag(item, 'link'), text = tag(item, 'description');
+    const summary = summarize_(text);
+    // 본문 없는 기사, 같은 내용을 제목만 바꿔 두 번 낸 기사는 뺌
+    if (!title || !summary || !/^https:\/\/www\.kidshankook\.kr\//.test(link) || seen.has(link) || out.some(n => n.summary === summary)) continue;
+    out.push({ title, summary, link, date: tag(item, 'pubDate').slice(0, 10) });
+    if (out.length >= NEWS_PER_DAY) break;
+  }
+  return out;
+}
+// 요약: 기사 첫머리 한두 문장 (어린이 신문 기사는 첫 문장에 핵심이 있음), 200자 안쪽
+function summarize_(text) {
+  const sents = text.replace(/…$/, '').split(/(?<=다\.)\s*/).map(x => x.trim()).filter(Boolean);
+  let out = sents[0] || text;
+  if (!out) return '';
+  if (sents[1] && out.length < 90 && out.length + sents[1].length < 200) out += ' ' + sents[1];
+  return out.length > 200 ? out.slice(0, 199) + '…' : out;
+}
+
 function loadHolidays_() {
   const cache = CacheService.getScriptCache();
   const hit = cache.get('holidays');

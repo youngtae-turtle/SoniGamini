@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>뉘우스 · 곰김중무</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#FFD43B">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
+<style>
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 1rem 2rem; background: #FFF8E7; }
+h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
+h1 a { color: inherit; text-decoration: none; }
+.subtitle { font-size: 2rem; margin: 0; }
+main { max-width: 720px; margin: .5rem auto 0; }
+.back { display: inline-block; margin-top: 1.5rem; font-family: inherit; font-size: 1.4rem; text-decoration: none; padding: .3rem 1.1rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; }
+#status { font-size: 1.3rem; min-height: 1.5em; margin: .5rem 0; }
+/* 날짜 고르기: 오늘 + 지난 6일 */
+#days { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: center; margin: .25rem 0 1rem; }
+#days button { font-family: inherit; font-size: 1.2rem; padding: .15rem .8rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #fff; color: #4a3b2a; cursor: pointer; }
+#days button[aria-pressed=true] { background: #FFD43B; font-weight: 700; }
+/* 뉴스 카드 */
+#list { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; counter-reset: n; text-align: left; }
+#list li { background: #fff; border: 2.5px solid #4a3b2a; border-radius: 1.2rem; padding: .7rem .9rem .8rem; box-shadow: 3px 4px 0 rgba(74,59,42,.2); }
+#list li:nth-child(odd) { transform: rotate(-.4deg); } #list li:nth-child(even) { transform: rotate(.4deg); }
+.head { display: flex; gap: .5rem; align-items: flex-start; }
+.num { flex: none; width: 2.1rem; height: 2.1rem; border-radius: 50%; background: #FFE066; border: 2px solid #4a3b2a; display: grid; place-items: center; font-weight: 700; font-size: 1.3rem; }
+.head h2 { font-size: 1.55rem; line-height: 1.25; margin: .1rem 0 0; word-break: keep-all; }
+.head .emoji { font-size: 1.6rem; flex: none; }
+.sum { font-size: 1.35rem; line-height: 1.5; margin: .45rem 0 .35rem; }
+.foot { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1.15rem; }
+.foot a { color: #1864ab; }
+.foot button { font-family: inherit; font-size: 1.1rem; padding: .05rem .7rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #E7F5FF; color: #4a3b2a; cursor: pointer; }
+.src { font-size: 1.1rem; opacity: .7; margin-top: 1rem; }
+</style>
+</head>
+<body>
+<h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
+<p class="subtitle">📰 뉘우스</p>
+<main>
+  <p id="status" role="status">오늘의 뉴스를 가져오는 중…</p>
+  <div id="days" role="group" aria-label="날짜 고르기"></div>
+  <ol id="list" aria-label="뉴스 목록"></ol>
+  <p class="src">뉴스 출처: 소년한국일보 · 매일 처음 열 때 새 뉴스 10개로 바뀌어요</p>
+</main>
+<a class="back" href="./">처음으로</a>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const DAY = ['일', '월', '화', '수', '목', '금', '토'];
+let news = {}, picked = null;
+
+// 제목·내용으로 고르는 주제 그림
+const TOPICS = [
+  [/우주|로켓|달 |행성|천문|위성/, '🚀'], [/과학|실험|발명|로봇|AI|인공지능|코딩/, '🔬'], [/환경|기후|지구|탄소|쓰레기|플라스틱|인류세/, '🌍'],
+  [/동물|새|고양이|강아지|곰|펭귄|고래|곤충/, '🐾'], [/축구|야구|농구|배구|핸드볼|올림픽|선수|대회|스포츠/, '⚽'], [/책|도서|독서|한자|논술|글쓰기/, '📚'],
+  [/음악|공연|미술|전시|영화|화가|무용|춤/, '🎨'], [/건강|병원|감기|독감|비만|운동|영양/, '🩺'], [/크리스마스|산타|축제|눈길/, '🎄'],
+  [/날씨|추위|더위|기온|눈이|비가/, '⛅'], [/역사|조선|문화재|유산|왕/, '🏯'], [/학교|교육|학생|수업|초등/, '🏫'], [/수학|수과학/, '➗'],
+];
+const topic = n => (TOPICS.find(([re]) => re.test(n.title + ' ' + n.summary)) || [, '📰'])[1];
+const label = d => { const [y, m, dd] = d.split('-').map(Number); return `${m}월 ${dd}일 (${DAY[new Date(y, m - 1, dd).getDay()]})`; };
+
+// 🔊 읽어 주기 (지원하는 기기에서만)
+function speak(text) {
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ko-KR'; u.rate = .95;
+  speechSynthesis.speak(u);
+}
+
+function render() {
+  const dates = Object.keys(news).sort().reverse();
+  if (!picked || !news[picked]) picked = dates[0];
+  $('days').replaceChildren(...dates.map((d, i) => {
+    const b = el('button', { type: 'button', textContent: i === 0 ? `오늘 · ${label(d)}` : label(d) });
+    b.setAttribute('aria-pressed', String(d === picked));
+    b.onclick = () => { picked = d; render(); };
+    return b;
+  }));
+  $('list').replaceChildren(...(news[picked] || []).map((n, i) => {
+    const foot = el('div', { className: 'foot' }, el('a', { href: n.link, target: '_blank', rel: 'noopener', textContent: '기사 전체 보기 →' }));
+    if ('speechSynthesis' in window) foot.append(el('button', { type: 'button', textContent: '🔊 읽어 줘', onclick: () => speak(`${n.title}. ${n.summary}`) }));
+    return el('li', {},
+      el('div', { className: 'head' }, el('span', { className: 'num', textContent: i + 1 }), el('span', { className: 'emoji', textContent: topic(n), ariaHidden: 'true' }), el('h2', { textContent: n.title })),
+      el('p', { className: 'sum', textContent: n.summary }), foot);
+  }));
+}
+
+cachedApi('news', out => { news = out.news || {}; render(); $('status').textContent = Object.keys(news).length ? '' : '아직 뉴스가 없어요.'; })
+  .catch(() => { $('status').textContent = '뉴스를 가져오지 못했어요. 잠시 뒤 다시 열어 주세요.'; });
+</script>
+</body>
+</html>
