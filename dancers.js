@@ -114,6 +114,8 @@
     make('path', { d: 'M-3,16.6 Q0,19.6 3,16.6', 'stroke-width': 1.7 }, smile);
     const face = make('image', { x: -11, y: 3, width: 22, height: 22, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, body);
     make('circle', { cx: 0, cy: 14, r: 11, 'stroke-width': 3 }, body); // 얼굴 테두리
+    // 아빠: 정수리에 머리카락 한 가닥 (pose 에서 흔들흔들)
+    const tuft = dad && make('path', { d: 'M0,3.5 Q-3,-4 1,-8 Q4.5,-11 2,-14.5', stroke: HAIR, 'stroke-width': 2.2, fill: 'none' }, body);
     // 앞머리 (여자 셋): 이마를 덮는 머리 윗부분
     if (fam.hair) make('path', { d: 'M-12,15 Q-13,1 0,1.5 Q13,1 12,15 Q8,7 0,8 Q-8,7 -12,15 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
     // 생일 왕관
@@ -121,7 +123,7 @@
     const hit = make('rect', { x: -16, y: 0, width: 32, height: 108, fill: 'transparent' }, svg);
     hit.style.cssText = 'pointer-events:none;cursor:pointer';
     stage.append(svg);
-    return { svg, hit, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
+    return { svg, hit, tuft, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
   }
 
   // 춤 동작: 위상 p 에서 관절 각도(도)와 몸 들썩임(bob)·기울기(tilt)
@@ -151,6 +153,10 @@
   }
   function pose(f, m) {
     f.body.setAttribute('transform', `translate(0 ${-m.bob}) rotate(${m.tilt} 0 ${HIP})`);
+    if (f.tuft) { // 머리카락 한 가닥: 늘 살랑살랑 + 몸이 기울면 반대로, 높이 뛰면 더 크게 휘청
+      const t = performance.now() / 1000;
+      f.tuft.setAttribute('transform', `rotate(${22 * sin(t * 5) - m.tilt * .8 + Math.min(abs(m.bob), 60) * .4 * sin(t * 11)} 0 3.5)`);
+    }
     setLimb(f.armL, -6, SHOULDER - 1, 1, m.ls, m.le); // 어깨는 옷 가장자리에서
     setLimb(f.armR, 6, SHOULDER - 1, -1, m.rs, m.re);
     setLimb(f.legL, -3, HIP, 1, m.lh, -m.lk);
