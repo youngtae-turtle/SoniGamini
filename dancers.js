@@ -3,9 +3,9 @@
   const FAMILY = [
     // h: 영역 높이 대비 키 (왕관 쓰고 점프할 여유를 남겨 1보다 작게). bag: 평일에 드는 가방
     { id: 'dad', h: .8, outfit: 'dad', shirt: '#4dabf7', shorts: '#495057', bag: 'briefcase' }, // 아빠: 반팔·반바지, 서류가방
-    { id: 'mom', h: .76, outfit: 'dress', dress: '#f783ac', bag: 'handbag' },                   // 엄마: 원피스, 손가방
-    { id: 'daughter1', h: .6, outfit: 'dress', dress: '#9775fa', bag: 'backpack', pack: '#ff6b6b' }, // 소은: 책가방
-    { id: 'daughter2', h: .53, outfit: 'dress', dress: '#ffa94d', bag: 'backpack', pack: '#20c997' }, // 가민
+    { id: 'mom', h: .76, outfit: 'dress', dress: '#f783ac', bag: 'handbag', hair: 'long' },     // 엄마: 원피스, 손가방, 긴 머리
+    { id: 'daughter1', h: .6, outfit: 'dress', dress: '#9775fa', bag: 'backpack', pack: '#ff6b6b', hair: 'braid' },   // 소은: 책가방, 한 갈래 땋은 머리
+    { id: 'daughter2', h: .53, outfit: 'dress', dress: '#ffa94d', bag: 'backpack', pack: '#20c997', hair: 'pigtails' }, // 가민: 양갈래 땋은 머리
   ];
   const NS = 'http://www.w3.org/2000/svg', INK = '#4a3b2a';
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -15,7 +15,7 @@
 
   const stage = document.createElement('div');
   stage.setAttribute('aria-hidden', 'true');
-  stage.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:30vh;pointer-events:none;overflow:hidden;z-index:5';
+  stage.style.cssText = 'position:fixed;left:0;right:0;bottom:0;height:30vh;pointer-events:none;overflow:visible;clip-path:inset(-300% 0 0 0);z-index:5'; // 키만큼 뛰어도 위는 안 잘리고, 화면 밖 양옆만 숨김
   document.body.append(stage);
 
   const make = (tag, attrs, parent) => {
@@ -25,6 +25,32 @@
     return e;
   };
 
+  // ---- 색연필로 칠한 옷: 연한 바탕에 같은 색 빗금을 고르지 않게 긋고, 테두리는 같은 색을 진하게 ----
+  // (움직이는 그림이라 매 프레임 계산되는 필터 대신 가벼운 무늬(pattern)로)
+  const defs = make('defs', {}, make('svg', { width: 0, height: 0, style: 'position:absolute' }, stage));
+  const mixHex = (hex, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('');
+  const crayonFill = color => {
+    const id = `crayon-${color.slice(1)}`;
+    if (!document.getElementById(id)) {
+      const pat = make('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6, patternTransform: 'rotate(38)' }, defs);
+      make('rect', { width: 6, height: 6, fill: mixHex(color, 255, .55) }, pat);
+      make('line', { x1: -1, y1: 1.3, x2: 7, y2: 1.1, stroke: color, 'stroke-width': 2.6, 'stroke-linecap': 'round', opacity: .95 }, pat);
+      make('line', { x1: -1, y1: 4.2, x2: 7, y2: 4.4, stroke: color, 'stroke-width': 1.7, 'stroke-linecap': 'round', opacity: .7 }, pat);
+    }
+    return { fill: `url(#${id})`, stroke: mixHex(color, 0, .3) };
+  };
+  const HAIR = '#4a2c17';
+  // 땋은 머리: (x1,y1)에서 (x2,y2)까지 엇갈린 매듭 + 끝에 리본과 머리끝
+  function braid(parent, x1, y1, x2, y2, ribbon) {
+    const n = 5;
+    for (let i = 0; i < n; i++) {
+      const t = i / (n - 1), x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
+      make('ellipse', { cx: x + (i % 2 ? 1 : -1) * .8, cy: y, rx: 2.8, ry: 3.3, fill: HAIR, stroke: INK, 'stroke-width': 1.2 }, parent);
+    }
+    make('circle', { cx: x2, cy: y2 + 3.5, r: 2.2, fill: ribbon, stroke: INK, 'stroke-width': 1 }, parent);
+    make('path', { d: `M${x2 - 2},${y2 + 5} L${x2},${y2 + 10} L${x2 + 2},${y2 + 5} Z`, fill: HAIR, stroke: INK, 'stroke-width': 1 }, parent);
+  }
+
   // 정면을 보는 졸라맨. 좌표계: 가운데 x=0, 키 120 (머리 위 4 ~ 발 106, 위아래로 뛸 여유 포함)
   // 팔 = 위팔(16) + 아래팔(15), 다리 = 허벅지(21) + 정강이(21). 관절마다 g 를 겹쳐서 팔꿈치·무릎이 따로 굽혀짐
   const SHOULDER = 32, HIP = 64;
@@ -33,7 +59,7 @@
     make('line', { x1: 0, y1: 0, x2: 0, y2: upperLen }, upper);
     const lower = make('g', { transform: `translate(0 ${upperLen})` }, upper);
     make('line', { x1: 0, y1: 0, x2: 0, y2: lowerLen }, lower);
-    if (cloth) make('rect', { ...cloth, 'stroke-width': 2, rx: 2 }, upper); // 반팔 소매·반바지 가랑이는 위팔·허벅지와 같이 움직임
+    if (cloth) make('rect', { ...cloth, ...crayonFill(cloth.fill), 'stroke-width': 2, rx: 2 }, upper); // 반팔 소매·반바지 가랑이는 위팔·허벅지와 같이 움직임
     return { upper, lower, upperLen };
   }
 
@@ -45,16 +71,21 @@
     const shortsLeg = dad && { x: -5, y: -2, width: 10, height: 12, fill: fam.shorts };
     const legL = limb(body, 21, 21, shortsLeg), legR = limb(body, 21, 21, shortsLeg);
     // 책가방: 몸 뒤에 있어서 양옆만 보이고, 어깨끈은 옷 위로 (평일에만 보임)
-    const packBack = fam.bag === 'backpack' && make('rect', { x: -12, y: SHOULDER - 3, width: 24, height: 28, rx: 5, fill: fam.pack, 'stroke-width': 2, display: 'none' }, body);
+    // 긴 머리 뒷부분은 몸 뒤로
+    if (fam.hair === 'long') make('path', { d: 'M-12,10 Q-15,30 -12,44 Q0,47 12,44 Q15,30 12,10 Q0,-1 -12,10 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
+    const packBack = fam.bag === 'backpack' && make('rect', { x: -12, y: SHOULDER - 3, width: 24, height: 28, rx: 5, ...crayonFill(fam.pack), 'stroke-width': 2, display: 'none' }, body);
     make('line', { x1: 0, y1: 24, x2: 0, y2: HIP }, body); // 몸통
     if (dad) {
-      make('rect', { x: -9, y: HIP - 8, width: 18, height: 10, fill: fam.shorts, 'stroke-width': 2, rx: 2 }, body); // 반바지 허리
-      make('path', { d: `M-8,${SHOULDER - 4} L8,${SHOULDER - 4} L9,${HIP - 6} L-9,${HIP - 6} Z`, fill: fam.shirt, 'stroke-width': 2 }, body); // 티셔츠
+      make('rect', { x: -9, y: HIP - 8, width: 18, height: 10, ...crayonFill(fam.shorts), 'stroke-width': 2, rx: 2 }, body); // 반바지 허리
+      make('path', { d: `M-8,${SHOULDER - 4} L8,${SHOULDER - 4} L9,${HIP - 6} L-9,${HIP - 6} Z`, ...crayonFill(fam.shirt), 'stroke-width': 2 }, body); // 티셔츠
     } else {
       // 원피스: 어깨에서 무릎 위까지 퍼지는 모양 (다리는 치맛자락 아래로 나옴)
-      make('path', { d: `M-6,${SHOULDER - 5} L6,${SHOULDER - 5} L8,${SHOULDER + 8} L18,${HIP + 14} Q0,${HIP + 18} -18,${HIP + 14} L-8,${SHOULDER + 8} Z`, fill: fam.dress, 'stroke-width': 2 }, body);
+      make('path', { d: `M-6,${SHOULDER - 5} L6,${SHOULDER - 5} L8,${SHOULDER + 8} L18,${HIP + 14} Q0,${HIP + 18} -18,${HIP + 14} L-8,${SHOULDER + 8} Z`, ...crayonFill(fam.dress), 'stroke-width': 2.5 }, body);
     }
     const packStraps = fam.bag === 'backpack' && make('path', { d: `M-5,${SHOULDER - 4} L-7,${SHOULDER + 14} M5,${SHOULDER - 4} L7,${SHOULDER + 14}`, stroke: fam.pack, 'stroke-width': 3, display: 'none' }, body);
+    // 큰딸: 한 갈래로 땋아 왼쪽 어깨 앞으로 / 막내: 양쪽 귀 옆으로 두 갈래
+    if (fam.hair === 'braid') braid(body, -9, 22, -11, 42, '#ffd43b');
+    if (fam.hair === 'pigtails') { braid(body, -12, 15, -17, 31, '#ff6b6b'); braid(body, 12, 15, 17, 31, '#ff6b6b'); }
     const sleeve = dad && { x: -4.5, y: -3, width: 9, height: 11, fill: fam.shirt };
     const armL = limb(body, 16, 15, sleeve), armR = limb(body, 16, 15, sleeve);
     // 손에 든 가방: 오른손 끝에 매달려 팔을 어떻게 움직여도 아래로 늘어짐 (pose 에서 회전을 되돌림)
@@ -76,6 +107,8 @@
     const smile = make('path', { d: 'M-4,16 Q0,20 4,16', 'stroke-width': 2 }, body); // 사진이 없을 때 웃는 입
     const face = make('image', { x: -11, y: 3, width: 22, height: 22, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, body);
     make('circle', { cx: 0, cy: 14, r: 11, 'stroke-width': 3 }, body); // 얼굴 테두리
+    // 앞머리 (여자 셋): 이마를 덮는 머리 윗부분
+    if (fam.hair) make('path', { d: 'M-12,15 Q-13,1 0,1.5 Q13,1 12,15 Q8,7 0,8 Q-8,7 -12,15 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
     // 생일 왕관
     const crown = make('path', { d: 'M-9,4 L-10,-8 L-5,-2 L0,-11 L5,-2 L10,-8 L9,4 Z', fill: '#FFD43B', 'stroke-width': 2, display: 'none' }, body);
     const hit = make('rect', { x: -16, y: 0, width: 32, height: 108, fill: 'transparent' }, svg);
@@ -109,16 +142,14 @@
     l.upper.setAttribute('transform', `translate(${x} ${y}) rotate(${side * outer})`);
     l.lower.setAttribute('transform', `translate(0 ${l.upperLen}) rotate(${side * bend})`);
   }
-  const FEET = 106;
   function pose(f, m) {
-    const fall = m.fall || 0;
-    f.body.setAttribute('transform', `rotate(${fall} 0 ${FEET}) translate(0 ${-m.bob - 20 * abs(fall) / 90}) rotate(${m.tilt} 0 ${HIP})`);
+    f.body.setAttribute('transform', `translate(0 ${-m.bob}) rotate(${m.tilt} 0 ${HIP})`);
     setLimb(f.armL, -6, SHOULDER - 1, 1, m.ls, m.le); // 어깨는 옷 가장자리에서
     setLimb(f.armR, 6, SHOULDER - 1, -1, m.rs, m.re);
     setLimb(f.legL, -3, HIP, 1, m.lh, -m.lk);
     setLimb(f.legR, 3, HIP, -1, m.rh, -m.rk);
     // 오른팔은 -(어깨+팔꿈치) 만큼, 몸은 tilt 만큼 돌아가 있으니 그만큼 되돌려야 가방이 곧게 늘어짐
-    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt - fall})`);
+    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt})`);
   }
 
   const dancers = FAMILY.map(figure);
@@ -181,37 +212,42 @@
 
   dancers.forEach((f, i) => { f.phase = rand(0, 6); f.waiting = true; f.hold = 0; f.wakeAt = now() + i * rand(.5, 2); });
 
-  // ---- 누르면 넘어짐: 허우적거리며 점점 빨리 쓰러지고 → 바닥에서 살짝 튀고 → 잠깐 뻗어 있다가 → 털고 일어남 ----
-  const FALL = .55, BOUNCE = .3, LIE = 1.8, RISE = .8;
-  function fallPose(f, t) {
-    const s = t - f.fallAt;
-    let a, limbs;
-    if (s < FALL) {
-      const k = s / FALL; a = 90 * k * k; // 중력처럼 갈수록 빨라짐
-      limbs = { ls: 130 + 25 * sin(s * 30), le: 40, rs: 130 - 25 * sin(s * 30), re: 40, lh: 20, lk: 50, rh: 10, rk: 30 };
-    } else if (s < FALL + BOUNCE) {
-      a = 90 - 10 * sin(Math.PI * (s - FALL) / BOUNCE);
-      limbs = { ls: 110, le: 30, rs: 110, re: 30, lh: 18, lk: 25, rh: 8, rk: 15 };
-    } else if (s < FALL + BOUNCE + LIE) {
-      a = 90;
-      limbs = { ls: 95, le: 15, rs: 70, re: 25, lh: 14, lk: 12, rh: 4, rk: 8 };
-    } else {
-      const k = Math.min(1, (s - FALL - BOUNCE - LIE) / RISE), e = k * k * (3 - 2 * k);
-      a = 90 * (1 - e);
-      limbs = { ...MOVES.walk(0), lk: 40 * (1 - e), rk: 40 * (1 - e) };
-    }
-    return { m: { ...limbs, bob: 0, tilt: 0, fall: f.fallDir * a }, done: s >= FALL + BOUNCE + LIE + RISE };
+  // ---- 누르면 방귀를 뿡! 뀌며 제 키만큼 점프: 움츠렸다가 → 뿡과 함께 솟구쳐 → 포물선으로 내려와 → 착지하며 무릎을 굽힘 ----
+  const CROUCH = .16, AIR = .95, LAND = .22, JUMP_H = 104; // JUMP_H: 졸라맨 키(발~정수리)만큼, 졸라맨 좌표 단위
+  function jumpPose(f, t) {
+    const s = t - f.jumpAt;
+    if (s < CROUCH) { const k = s / CROUCH; // 움츠리기
+      return { m: { ls: 25, le: 30, rs: 25, re: 30, lh: 22 * k, lk: 55 * k, rh: 22 * k, rk: 55 * k, bob: -6 * k, tilt: 0 }, done: false }; }
+    if (s < CROUCH + AIR) { const k = (s - CROUCH) / AIR, up = 4 * k * (1 - k); // 포물선 (중력처럼 올라갈수록 느려짐)
+      return { m: { ls: 135 - 30 * k, le: 20 + 30 * sin(s * 18), rs: 135 - 30 * k, re: 20 - 30 * sin(s * 18), // 깜짝 놀라 팔을 번쩍
+        lh: 25 * up, lk: 60 * up, rh: 25 * up, rk: 60 * up, bob: JUMP_H * up, tilt: 6 * sin(k * Math.PI * 2) }, done: false }; }
+    const k = Math.min(1, (s - CROUCH - AIR) / LAND), sq = sin(k * Math.PI); // 착지하며 쿵
+    return { m: { ...MOVES.walk(0), lk: 45 * sq, rk: 45 * sq, lh: 18 * sq, rh: 18 * sq, bob: -5 * sq }, done: k >= 1 };
   }
-  function knockDown(f, e) {
-    if (f.waiting || !f.cur || f.fallAt != null) return;
+  // 방귀 구름: 엉덩이 높이에서 뭉게뭉게 퍼지며 사라짐 (졸라맨 뒤에, 뛴 자리에 남음)
+  function fart(f) {
+    const k = scaleOf(f), puff = make('svg', { viewBox: '-40 -26 80 52' });
+    puff.style.cssText = `position:absolute;left:${f.x}px;bottom:${(120 - HIP - 4) * k}px;width:${46 * k}px;overflow:visible;transform:translateX(-50%)`;
+    const look = { fill: '#E9FAC8', stroke: '#94d82d', 'stroke-width': 2.2 };
+    [[-14, 6, 11], [0, -2, 14], [15, 6, 11], [-4, 12, 10], [10, 14, 8]].forEach(([cx, cy, r]) => make('circle', { cx, cy, r, ...look }, puff));
+    const txt = make('text', { x: 0, y: -18, 'text-anchor': 'middle', 'font-size': 15, 'font-weight': 700, fill: '#5c940d', 'font-family': 'Gaegu, sans-serif' }, puff);
+    txt.textContent = '뿡!';
+    stage.insertBefore(puff, f.svg);
+    const side = (Math.random() < .5 ? -1 : 1) * 12 * k;
+    puff.animate([
+      { transform: 'translateX(-50%) scale(.2)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${side / 2}px), ${4 * k}px) scale(1.1)`, opacity: .95, offset: .3 },
+      { transform: `translate(calc(-50% + ${side}px), ${-8 * k}px) scale(1.6)`, opacity: 0 }
+    ], { duration: 1300, easing: 'ease-out' }).onfinish = () => puff.remove();
+  }
+  function hop(f) {
+    if (f.waiting || !f.cur || f.jumpAt != null) return;
     if (f.group) endGroup(); // 손잡고 있었으면 다 같이 손을 놓음
-    // 누른 쪽 반대로 쓰러짐 (몸이 거울처럼 뒤집혀 있으면 회전 방향도 뒤집음)
-    f.fallDir = (e.clientX > f.x ? -1 : 1) * (f.facing < 0 ? -1 : 1);
-    f.fallAt = now();
+    f.jumpAt = now(); f.farted = false;
   }
   dancers.forEach(f => {
     f.hit.style.pointerEvents = 'all';
-    f.hit.addEventListener('pointerdown', e => { e.preventDefault(); knockDown(f, e); });
+    f.hit.addEventListener('pointerdown', e => { e.preventDefault(); hop(f); });
   });
 
   // ---- 가끔 2~4명이 나란히 서서 손잡고 춤추기 ----
@@ -224,11 +260,11 @@
 
   function startGroup(t) {
     nextGroupAt = t + rand(15, 35);
-    const n = 2 + Math.floor(Math.random() * 3);
     const mixed = dancers.slice().sort(() => Math.random() - .5);
-    const up = mixed.filter(f => f.fallAt == null); // 넘어져 있는 사람은 빼고
+    const up = mixed.filter(f => f.jumpAt == null); // 뛰고 있는 사람은 빼고
+    const n = up.length >= 4 && Math.random() < .5 ? 4 : 2; // 2명 또는 4명 (3명은 없음)
     const members = [...up.filter(f => !f.waiting), ...up.filter(f => f.waiting)].slice(0, n); // 화면에 있는 사람 먼저
-    if (members.length < 2) return;
+    if (members.length !== n) return;
     members.forEach(f => { if (f.waiting) enter(f); });
     members.sort((a, b) => a.x - b.x);
     // 이웃끼리 어깨 사이 = 양쪽 어깨폭 + 팔 길이의 70% 씩 (팔을 조금 굽혀 손이 닿는 거리)
@@ -288,15 +324,16 @@
     }
     for (const f of dancers) {
       if (f.waiting) { if (t >= f.wakeAt) enter(f); else continue; }
-      if (f.fallAt != null) { // 넘어지는 중: 미끄러지듯 멈추고 넘어짐 동작만
-        const { m, done } = fallPose(f, t), w = widthOf(f);
-        f.vel = ease(f.vel, 0, 6, dt);
+      if (f.jumpAt != null) { // 점프 중: 가던 방향으로 조금 흘러가며 점프 동작만
+        const { m, done } = jumpPose(f, t), w = widthOf(f);
+        if (!f.farted && t - f.jumpAt >= CROUCH) { f.farted = true; fart(f); }
+        f.vel = ease(f.vel, f.vel * .3, 3, dt);
         f.x += f.vel * dt;
-        for (const k in m) f.cur[k] = ease(f.cur[k] ?? m[k], m[k], 14, dt);
-        f.cur.fall = m.fall; // 쓰러지는 각도는 그대로 따라감 (부드럽게 하면 굼떠 보임)
+        for (const k in m) f.cur[k] = ease(f.cur[k], m[k], 16, dt);
+        f.cur.bob = m.bob; // 높이는 포물선 그대로 (부드럽게 하면 둥실 떠 보임)
         f.svg.style.transform = `translateX(${f.x - w / 2}px) scaleX(${f.facing})`;
         pose(f, f.cur);
-        if (done) { f.fallAt = null; f.cur.fall = 0; change(f); }
+        if (done) { f.jumpAt = null; change(f); }
         continue;
       }
       const g = f.group;
