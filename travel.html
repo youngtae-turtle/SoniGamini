@@ -65,6 +65,31 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
 @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(255, 135, 135, .3); } }
 @media (prefers-reduced-motion: reduce) { #mic.on { animation: none; } }
 #heard { font-size: 1.15rem; opacity: .75; min-height: 1.3em; }
+/* 날짜별 일정 (글쓰기 창) */
+.day { min-width: 0; border: 2px solid #4a3b2a; border-radius: 1rem; background: #fff; padding: .3rem .7rem .6rem; margin: .6rem 0 0; } /* fieldset 은 기본으로 내용만큼 넓어져서 좁은 화면에서 넘침 */
+.day .line > * { min-width: 0; }
+.day legend { font-size: 1.35rem; font-weight: 700; padding: 0 .3rem; }
+.day .line { display: grid; grid-template-columns: 1fr 7rem; gap: .4rem; align-items: center; margin-top: .35rem; }
+.day input[type=number] { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.2rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .25rem .4rem; text-align: right; }
+.day .ride { display: inline-flex; gap: .3rem; align-items: center; font-size: 1.25rem; margin: 0; }
+.day .rcpt { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; grid-column: 1 / -1; }
+.day .rcpt input { font-size: .95rem; min-width: 0; max-width: 100%; }
+.day textarea { font-size: 1.2rem !important; }
+/* 날짜별 일정 (여행 보기) */
+#d-days { margin: 1rem 0; }
+#d-days .total { text-align: center; font-size: 1.35rem; background: #FFF3BF; border-radius: 1rem; padding: .4rem .8rem; }
+#d-days article { background: #fff; border: 2px solid #4a3b2a; border-radius: 1rem; padding: .5rem .9rem; margin-top: .6rem; }
+#d-days h3 { margin: 0; font-size: 1.5rem; }
+#d-days .plan { white-space: pre-wrap; font-size: 1.3rem; margin: .2rem 0; }
+#d-days .plan::before { content: '🗓️ '; }
+#d-days .blog { white-space: pre-wrap; font-size: 1.4rem; line-height: 1.5; margin: .4rem 0; }
+#d-days .album { margin: .4rem 0; }
+#d-days .day-tools { text-align: center; margin: .4rem 0 .1rem; }
+#d-days .day-tools button { font-size: 1.1rem; }
+.day .pics { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; margin-top: .35rem; }
+.day .pics input { font-size: .95rem; min-width: 0; max-width: 100%; }
+#d-days ul { list-style: none; padding: 0; margin: .2rem 0 0; font-size: 1.25rem; }
+#d-days li button { font-size: 1rem; padding: 0 .55rem; margin-left: .3rem; }
 #viewer { width: min(96vw, 1000px); padding: .5rem; background: #222; border: 0; }
 #viewer img { display: block; max-width: 100%; max-height: 82vh; margin: 0 auto; }
 #viewer button { display: block; margin: .5rem auto 0; }
@@ -87,6 +112,7 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
     <p class="meta" id="d-meta"></p>
     <p class="who" id="d-who"></p>
     <div class="story" id="d-story"></div>
+    <section id="d-days"></section>
     <div class="album" id="d-album"></div>
     <p id="up-msg" role="status"></p>
     <div class="tools">
@@ -112,9 +138,11 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
     </div>
     <label>누구랑?</label>
     <div class="members" id="f-members"></div>
-    <label for="f-story">여행 이야기</label>
+    <label for="f-story">여행 이야기 <small>(전체 소개 · 날마다 이야기는 아래 날짜 칸에)</small></label>
     <textarea id="f-story" rows="7" maxlength="3000" placeholder="무엇을 했고, 무엇을 먹었고, 어떤 게 제일 재밌었나요?"></textarea>
     <div class="voice" id="voice" hidden><button type="button" id="mic">🎤 말로 쓰기</button><span id="heard" aria-live="polite"></span></div>
+    <label>날짜별 이야기 · 사진 · 숙소 · 교통 <small>(날짜를 고르면 하루씩 칸이 생겨요)</small></label>
+    <div id="f-days"></div>
     <p id="form-msg" role="alert"></p>
     <div class="actions">
       <button type="submit" id="save">저장</button>
@@ -180,24 +208,136 @@ function render() {
   }) : [el('li', { className: 'empty', textContent: '아직 여행 기록이 없어요. 첫 여행을 남겨 보세요!' })]));
 }
 
+function photoFig(t, f, i) {
+  const fig = el('figure', {}, lazyPhoto(el('button', { type: 'button', className: 'photo', textContent: '📷', ariaLabel: `사진 ${i + 1} 크게 보기` }), t.id, f, `${t.title} 사진 ${i + 1}`));
+  fig.firstChild.onclick = async () => { $('viewer').querySelector('img').src = await tripPhoto(t.id, f); $('viewer').showModal(); };
+  if (canEdit(t)) fig.append(el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: `사진 ${i + 1} 지우기`,
+    onclick: () => confirm('이 사진을 지울까요?') && send({ action: 'trip-photo-delete', id: t.id, fileId: f }) }));
+  return fig;
+}
+
 function renderDetail(t) {
   $('d-title').textContent = `✈️ ${t.title}`;
   $('d-meta').textContent = `${t.place ? `📍 ${t.place}
 ` : ''}🗓️ ${when(t)}`;
   $('d-who').replaceChildren(...(t.members.length ? whoChips(t) : []));
   $('d-story').textContent = t.story || '';
-  $('d-album').replaceChildren(...t.photos.map((f, i) => {
-    const fig = el('figure', {}, lazyPhoto(el('button', { type: 'button', className: 'photo', textContent: '📷', ariaLabel: `사진 ${i + 1} 크게 보기` }), t.id, f, `${t.title} 사진 ${i + 1}`));
-    fig.firstChild.onclick = async () => { $('viewer').querySelector('img').src = await tripPhoto(t.id, f); $('viewer').showModal(); };
-    if (canEdit(t)) fig.append(el('button', { type: 'button', className: 'x', textContent: '×', ariaLabel: `사진 ${i + 1} 지우기`,
-      onclick: () => confirm('이 사진을 지울까요?') && send({ action: 'trip-photo-delete', id: t.id, fileId: f }) }));
-    return fig;
-  }));
-  $('edit').hidden = $('remove').hidden = !canEdit(t);
-  $('add-photo').hidden = t.photos.length >= 30;
+  renderDays(t);
+  $('d-album').replaceChildren(...t.photos.filter(f => !(t.photoDate || {})[f]).map(f => photoFig(t, f, t.photos.indexOf(f)))); // 날짜 없는 사진만 (날짜 있는 건 그날 블로그에)
+  $('remove').hidden = !canEdit(t); // 고치기는 누구나, 지우기는 만든 사람·아빠·엄마
+  $('add-photo').hidden = t.photos.length >= 100;
 }
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 $('viewer').querySelector('button').onclick = () => $('viewer').close();
+
+// ---- 날짜별 일정: 숙소·렌트·비행기·기차 비용과 영수증 ----
+const ITEMS = [['stay', '🏨 숙소'], ['rent', '🚗 렌트'], ['flight', '✈️ 비행기'], ['train', '🚆 기차']];
+const won = n => `${Number(n || 0).toLocaleString('ko-KR')}원`;
+const dayLabel = (date, i) => { const d = new Date(`${date}T00:00:00`); return `${i + 1}일차 · ${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
+function datesBetween(a, b) {
+  const out = [];
+  for (const d = new Date(`${a}T00:00:00Z`), e = new Date(`${b}T00:00:00Z`); d <= e && out.length < 31; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10));
+  return out;
+}
+const costOf = d => d.stayCost + d.rentCost + d.flightCost + d.trainCost;
+
+// 영수증 내려받기: 파일 이름은 날짜-종류
+async function downloadReceipt(t, d, k, fileId) {
+  try {
+    const { file } = await api({ action: 'trip-receipt', id: t.id, fileId });
+    const a = el('a', { href: URL.createObjectURL(await (await fetch(file)).blob()), download: `${t.title}-${d.date}-${ITEMS.find(([x]) => x === k)[1].split(' ')[1]}-영수증.${file.startsWith('data:application/pdf') ? 'pdf' : 'jpg'}` });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (err) { alert(`영수증을 못 받았어요 — ${err.message}`); }
+}
+
+// 영수증 보기: 사진은 크게 보기 창, PDF 는 새 탭 (새 탭이 막히면 이 화면에서 열고, 뒤로 가기로 돌아옴)
+async function openReceipt(t, fileId) {
+  try {
+    const { file } = await api({ action: 'trip-receipt', id: t.id, fileId });
+    if (file.startsWith('data:application/pdf')) {
+      const url = URL.createObjectURL(await (await fetch(file)).blob());
+      if (!window.open(url, '_blank')) location.href = url;
+    } else { $('viewer').querySelector('img').src = file; $('viewer').showModal(); }
+  } catch (err) { alert(`영수증을 못 열었어요 — ${err.message}`); }
+}
+
+function renderDays(t) {
+  const days = (t.days || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const box = $('d-days'), photoDate = t.photoDate || {};
+  if (!days.length) return box.replaceChildren();
+  const sum = k => days.reduce((n, d) => n + (d[`${k}Cost`] || 0), 0), all = days.reduce((n, d) => n + costOf(d), 0);
+  const parts = ITEMS.filter(([k]) => sum(k)).map(([k, l]) => `${l} ${won(sum(k))}`).join(' · ');
+  box.replaceChildren(...(all ? [el('p', { className: 'total', textContent: `💰 총 비용 ${won(all)}${parts ? `\n${parts}` : ''}`, style: 'white-space:pre-line' })] : []),
+    ...days.map(d => {
+      const items = ITEMS.filter(([k]) => k === 'stay' ? d.stay || d.stayCost || d.receipts.stay : d[k]).map(([k, l]) => {
+        const li = el('li', { textContent: `${l}${k === 'stay' && d.stay ? ` ${d.stay}` : ''} · ${won(d[`${k}Cost`])}` });
+        const f = d.receipts[k];
+        if (f) li.append(el('button', { type: 'button', className: 'plain', textContent: '🧾 보기', onclick: () => openReceipt(t, f) }),
+          el('button', { type: 'button', className: 'plain', textContent: '⬇️ 받기', ariaLabel: `${l} 영수증 내려받기`, onclick: () => downloadReceipt(t, d, k, f) }));
+        if (f) li.append(el('button', { type: 'button', className: 'plain', textContent: '×', ariaLabel: `${l} 영수증 지우기`,
+          onclick: () => confirm('이 영수증을 지울까요?') && send({ action: 'trip-receipt-delete', id: t.id, date: d.date, kind: k }) }));
+        return li;
+      });
+      const pics = t.photos.filter(f => photoDate[f] === d.date);
+      return el('article', {}, el('h3', { textContent: `📅 ${dayLabel(d.date, days.indexOf(d))}` }),
+        ...(d.plan ? [el('p', { className: 'plan', textContent: d.plan })] : []),
+        ...(d.story ? [el('p', { className: 'blog', textContent: d.story })] : []),
+        ...(pics.length ? [el('div', { className: 'album' }, ...pics.map(f => photoFig(t, f, t.photos.indexOf(f))))] : []),
+        el('ul', {}, ...items),
+        el('p', { className: 'day-tools' }, el('button', { type: 'button', className: 'plain', textContent: '📷 이날 사진 추가', onclick: () => pickPhotos(d.date) })));
+    }));
+}
+
+// 글쓰기 창: 떠난 날~돌아온 날 하루씩 칸. 날짜를 바꿔도 이미 적은 날은 그대로 둠
+let receiptFiles = {}, dayPhotos = {}; // 고른 영수증(`${date}|${kind}` → 파일)·이날 사진(날짜 → 파일들): 여행을 저장한 다음 하나씩 올림
+function readDays() {
+  return [...$('f-days').children].map(fs => {
+    const v = n => fs.querySelector(`[name=${n}]`);
+    const d = { date: fs.dataset.date, plan: v('plan').value, story: v('story').value, stay: v('stay').value.trim(), stayCost: +v('stayCost').value || 0 };
+    for (const [k] of ITEMS.slice(1)) { d[k] = v(k).checked; d[`${k}Cost`] = d[k] ? +v(`${k}Cost`).value || 0 : 0; }
+    return d;
+  });
+}
+function buildDays(days, receipts = {}) {
+  const start = $('f-start').value, end = $('f-end').value || start;
+  const byDate = Object.fromEntries(days.map(d => [d.date, d]));
+  $('f-days').replaceChildren(...(start && end >= start ? datesBetween(start, end) : []).map((date, i) => {
+    const d = byDate[date] || {}, had = receipts[date] || {};
+    const fs = el('fieldset', { className: 'day' });
+    fs.dataset.date = date;
+    const rcpt = k => `<div class="rcpt" data-kind="${k}">🧾 <input type="file" accept="image/*,application/pdf" aria-label="영수증"><span>${had[k] ? '✅ 올림' : ''}</span></div>`;
+    fs.innerHTML = `<legend></legend>
+      <textarea name="plan" rows="2" maxlength="1000" placeholder="이날 일정 (예: 오전 성산일출봉, 점심 고기국수)" aria-label="일정"></textarea>
+      <textarea name="story" rows="4" maxlength="3000" placeholder="이날 이야기 (블로그처럼 자유롭게!)" aria-label="이날 이야기"></textarea>
+      <div class="pics">📷 <input type="file" accept="image/*" multiple aria-label="이날 사진"><span></span></div>
+      <div class="line"><input type="text" name="stay" maxlength="40" placeholder="🏨 숙소 이름" aria-label="숙소"><input type="number" name="stayCost" min="0" step="1000" inputmode="numeric" placeholder="숙소비(원)" aria-label="숙소 비용">${rcpt('stay')}</div>
+      ${ITEMS.slice(1).map(([k, l]) => `<div class="line"><label class="ride"><input type="checkbox" name="${k}"> ${l}</label><input type="number" name="${k}Cost" min="0" step="1000" inputmode="numeric" placeholder="비용(원)" aria-label="${l} 비용">${rcpt(k)}</div>`).join('')}`;
+    fs.querySelector('legend').textContent = dayLabel(date, i);
+    const v = n => fs.querySelector(`[name=${n}]`);
+    v('plan').value = d.plan || ''; v('story').value = d.story || ''; v('stay').value = d.stay || ''; v('stayCost').value = d.stayCost || '';
+    for (const [k] of ITEMS.slice(1)) {
+      v(k).checked = !!d[k]; v(`${k}Cost`).value = d[`${k}Cost`] || '';
+      const sync = () => { v(`${k}Cost`).hidden = !v(k).checked; fs.querySelector(`.rcpt[data-kind=${k}]`).hidden = !v(k).checked; };
+      v(k).onchange = sync; sync();
+    }
+    const pics = fs.querySelector('.pics input');
+    pics.onchange = () => { dayPhotos[date] = [...pics.files]; pics.nextSibling.textContent = pics.files.length ? `${pics.files.length}장 골랐어요` : ''; };
+    for (const r of fs.querySelectorAll('.rcpt')) {
+      const key = `${date}|${r.dataset.kind}`, input = r.querySelector('input');
+      input.onchange = () => { if (input.files[0]) receiptFiles[key] = input.files[0]; else delete receiptFiles[key]; };
+    }
+    return fs;
+  }));
+}
+// 영수증 파일 → 서버로 보낼 글자: 사진은 줄인 JPEG, PDF 는 그대로 (6MB 까지)
+async function receiptData(file) {
+  if (file.type === 'application/pdf') {
+    if (file.size > 6 * 1024 * 1024) throw new Error('PDF는 6MB까지예요');
+    return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(file); });
+  }
+  return shrink(file);
+}
 
 // ---- 저장 ----
 async function send(body, btn) {
@@ -218,6 +358,8 @@ function openEditor(t) {
   $('f-story').value = t ? t.story : '';
   for (const c of $('f-members').querySelectorAll('input')) c.checked = t ? t.members.includes(c.value) : true; // 새 여행은 모두 같이 간 걸로
   for (const l of $('f-members').querySelectorAll('label')) l.lastChild.textContent = nameOf(l.firstChild.value);
+  receiptFiles = {}; dayPhotos = {};
+  buildDays(t ? t.days || [] : [], t ? Object.fromEntries((t.days || []).map(d => [d.date, d.receipts])) : {});
   $('form-msg').textContent = '';
   $('editor').showModal();
 }
@@ -229,11 +371,13 @@ $('cancel').onclick = () => $('editor').close();
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null;
 $('voice').hidden = !Recognition;
+let lastTa = null; // 말로 쓰기는 마지막으로 누른 글 칸(전체 이야기 또는 날짜별 이야기)에 들어감
+$('form').addEventListener('focusin', e => { if (e.target.tagName === 'TEXTAREA') lastTa = e.target; });
 function insertStory(text) {
-  const ta = $('f-story'), at = ta.selectionStart ?? ta.value.length;
+  const ta = lastTa && lastTa.isConnected ? lastTa : $('f-story'), at = ta.selectionStart ?? ta.value.length;
   const before = ta.value.slice(0, at), after = ta.value.slice(ta.selectionEnd ?? at);
   const add = (before && !/\s$/.test(before) ? ' ' : '') + text.trim();
-  ta.value = (before + add + after).slice(0, 3000);
+  ta.value = (before + add + after).slice(0, ta.maxLength > 0 ? ta.maxLength : 3000);
   ta.selectionStart = ta.selectionEnd = Math.min(before.length + add.length, ta.value.length);
 }
 function micOn(on) { $('mic').classList.toggle('on', on); $('mic').textContent = on ? '⏹️ 그만 듣기' : '🎤 말로 쓰기'; }
@@ -260,7 +404,9 @@ $('mic').onclick = () => {
   rec.start();
 };
 $('editor').addEventListener('close', () => { if (rec) rec.abort(); }); // 창을 닫으면 듣기도 멈춤
-$('f-start').onchange = () => { if (!$('f-end').value || $('f-end').value < $('f-start').value) $('f-end').value = $('f-start').value; };
+const rebuildDays = () => buildDays(readDays(), editing ? Object.fromEntries((editing.days || []).map(d => [d.date, d.receipts])) : {});
+$('f-start').onchange = () => { if (!$('f-end').value || $('f-end').value < $('f-start').value) $('f-end').value = $('f-start').value; rebuildDays(); };
+$('f-end').onchange = rebuildDays;
 $('form').onsubmit = async e => {
   e.preventDefault();
   if ($('f-end').value && $('f-end').value < $('f-start').value) { $('form-msg').textContent = '돌아온 날이 떠난 날보다 빨라요'; return; }
@@ -269,9 +415,26 @@ $('form').onsubmit = async e => {
     const before = new Set(trips.map(t => t.id));
     trips = (await api({ action: 'trip-save', id: editing && editing.id, title: $('f-title').value.trim(), place: $('f-place').value.trim(),
       start: $('f-start').value, end: $('f-end').value || $('f-start').value, story: $('f-story').value,
-      members: [...$('f-members').querySelectorAll('input:checked')].map(c => c.value) })).trips;
-    $('editor').close();
+      members: [...$('f-members').querySelectorAll('input:checked')].map(c => c.value), days: readDays() })).trips;
     const made = trips.find(t => !before.has(t.id)); // 새로 만든 여행이면 그 일지로 바로 이동
+    // 고른 영수증을 하나씩 올림 (여행 기간에 남아 있는 날만)
+    const id = made ? made.id : editing.id, dates = new Set(readDays().map(d => d.date));
+    const todo = Object.entries(receiptFiles).filter(([key]) => dates.has(key.split('|')[0]));
+    const failed = [];
+    for (const [i, [key, file]] of todo.entries()) {
+      $('form-msg').textContent = `영수증 올리는 중… ${i + 1} / ${todo.length}`;
+      const [date, kind] = key.split('|');
+      try { trips = (await api({ action: 'trip-receipt-add', id, date, kind, file: await receiptData(file) })).trips; }
+      catch (err) { failed.push(`${date} ${ITEMS.find(([k]) => k === kind)[1]}: ${err.message}`); }
+    }
+    const pics = Object.entries(dayPhotos).filter(([date]) => dates.has(date)).flatMap(([date, fs]) => fs.map(f => [date, f]));
+    for (const [i, [date, f]] of pics.entries()) {
+      $('form-msg').textContent = `사진 올리는 중… ${i + 1} / ${pics.length}`;
+      try { trips = (await api({ action: 'trip-photo-add', id, date, photo: await shrink(f) })).trips; }
+      catch (err) { failed.push(`${date} 사진: ${err.message}`); if (/까지예요/.test(err.message)) break; }
+    }
+    if (failed.length) alert(`여행은 저장했지만 ${failed.length}개는 못 올렸어요\n${failed.join('\n')}`);
+    $('editor').close();
     if (made) location.hash = encodeURIComponent(made.id); else render();
   } catch (err) { $('form-msg').textContent = `저장하지 못했어요 — ${err.message}`; }
   finally { $('save').disabled = false; }
@@ -292,7 +455,9 @@ async function shrink(file) {
   bmp.close();
   return c.toDataURL('image/jpeg', 0.85);
 }
-$('add-photo').onclick = () => $('files').click();
+let photoDay = ''; // 사진을 붙일 날 ('' 이면 날짜 없이 맨 아래 앨범)
+function pickPhotos(date) { photoDay = date; $('files').click(); }
+$('add-photo').onclick = () => pickPhotos('');
 $('files').onchange = async () => {
   const id = decodeURIComponent(location.hash.slice(1)), files = [...$('files').files];
   $('files').value = '';
@@ -300,7 +465,7 @@ $('files').onchange = async () => {
   let done = 0, failed = 0;
   for (const f of files) {
     $('up-msg').textContent = `사진 올리는 중… ${done + failed + 1} / ${files.length}`;
-    try { trips = (await api({ action: 'trip-photo-add', id, photo: await shrink(f) })).trips; done++; render(); }
+    try { trips = (await api({ action: 'trip-photo-add', id, date: photoDay, photo: await shrink(f) })).trips; done++; render(); }
     catch (err) { failed++; if (/까지예요/.test(err.message)) { $('up-msg').textContent = err.message; break; } }
   }
   if (!/까지예요/.test($('up-msg').textContent)) $('up-msg').textContent = failed ? `${done}장 올렸고 ${failed}장은 못 올렸어요` : `${done}장 올렸어요`;
