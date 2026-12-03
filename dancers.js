@@ -1,12 +1,15 @@
 // 홈 화면 아래 30% 영역에서 졸라맨 가족 4명이 춤추며 왔다갔다 함 (장식용, 클릭은 그대로 통과)
 (() => {
+  // 꾸미기: 관리 화면에서 각자 고른 look(프로필에 저장)이 기본 모습 위에 덮임
+  const BASE = { hair: 'short', hairColor: '#4a2c17', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoes: 'sneakers', shoeColor: '#ffffff', hat: 'none', glasses: 'none' };
   const FAMILY = [
     // h: 영역 높이 대비 키 (왕관 쓰고 점프할 여유를 남겨 1보다 작게). bag: 평일에 드는 가방
-    { id: 'dad', h: .8, outfit: 'dad', shoes: 'hightop', shirt: '#4dabf7', shorts: '#495057', bag: 'briefcase' }, // 아빠: 반팔·반바지, 서류가방
-    { id: 'mom', h: .76, outfit: 'dress', shoes: 'heels', dress: '#f783ac', bag: 'handbag', hair: 'long' },     // 엄마: 원피스, 손가방, 긴 머리
-    { id: 'daughter1', h: .6, outfit: 'dress', shoes: 'sneakers', dress: '#9775fa', bag: 'backpack', pack: '#ff6b6b', hair: 'braid' },   // 소은: 책가방, 한 갈래 땋은 머리
-    { id: 'daughter2', h: .53, outfit: 'dress', shoes: 'sneakers', dress: '#ffa94d', bag: 'backpack', pack: '#20c997', hair: 'pigtails' }, // 가민: 양갈래 땋은 머리
+    { id: 'dad', h: .8, bag: 'briefcase', look: { hair: 'tuft', shoes: 'hightop' } },                                            // 아빠: 흰 반팔·반바지, 흰 농구화, 서류가방
+    { id: 'mom', h: .76, bag: 'handbag', look: { hair: 'long', top: 'dress', topColor: '#f783ac', shoes: 'flats', shoeColor: '#212529' } }, // 엄마: 원피스, 검정 플랫, 손가방
+    { id: 'daughter1', h: .6, bag: 'backpack', pack: '#ff6b6b', look: { hair: 'braid', top: 'dress', topColor: '#9775fa' } },   // 소은: 책가방, 한 갈래 땋은 머리
+    { id: 'daughter2', h: .53, bag: 'backpack', pack: '#20c997', look: { hair: 'pigtails', top: 'dress', topColor: '#ffa94d' } }, // 가민: 양갈래 땋은 머리
   ];
+  const lookOf = (id, look) => ({ ...BASE, ...FAMILY.find(f => f.id === id).look, ...look });
   const NS = 'http://www.w3.org/2000/svg', INK = '#4a3b2a', SKIN = '#F9CBA7'; // 팔다리·몸통·얼굴 모두 살색
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -30,6 +33,7 @@
   const defs = make('defs', {}, make('svg', { width: 0, height: 0, style: 'position:absolute' }, stage));
   const mixHex = (hex, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('');
   const crayonFill = color => {
+    if (color === '#ffffff') return { fill: color, stroke: '#868e96' }; // 흰색은 빗금 없이 단색
     const id = `crayon-${color.slice(1)}`;
     if (!document.getElementById(id)) {
       const pat = make('pattern', { id, patternUnits: 'userSpaceOnUse', width: 6, height: 6, patternTransform: 'rotate(38)' }, defs);
@@ -39,9 +43,8 @@
     }
     return { fill: `url(#${id})`, stroke: mixHex(color, 0, .3) };
   };
-  const HAIR = '#4a2c17';
   // 땋은 머리: (x1,y1)에서 (x2,y2)까지 엇갈린 매듭 + 끝에 리본과 머리끝
-  function braid(parent, x1, y1, x2, y2, ribbon) {
+  function braid(parent, x1, y1, x2, y2, ribbon, HAIR) {
     const n = 5;
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1), x = x1 + (x2 - x1) * t, y = y1 + (y2 - y1) * t;
@@ -54,60 +57,67 @@
   // 정면을 보는 졸라맨. 좌표계: 가운데 x=0, 키 120 (머리 위 4 ~ 발 106, 위아래로 뛸 여유 포함)
   // 팔 = 위팔(16) + 아래팔(15), 다리 = 허벅지(21) + 정강이(21). 관절마다 g 를 겹쳐서 팔꿈치·무릎이 따로 굽혀짐
   const SHOULDER = 32, HIP = 64;
-  function limb(parent, upperLen, lowerLen, cloth) {
+  function limb(parent, upperLen, lowerLen, cloth, lowerCloth) {
     const upper = make('g', {}, parent);
     make('line', { x1: 0, y1: 0, x2: 0, y2: upperLen, stroke: SKIN }, upper);
     const lower = make('g', { transform: `translate(0 ${upperLen})` }, upper);
     make('line', { x1: 0, y1: 0, x2: 0, y2: lowerLen, stroke: SKIN }, lower);
-    if (cloth) make('rect', { ...cloth, ...crayonFill(cloth.fill), 'stroke-width': 2, rx: 2 }, upper); // 반팔 소매·반바지 가랑이는 위팔·허벅지와 같이 움직임
+    if (cloth) make('rect', { ...cloth, ...crayonFill(cloth.fill), 'stroke-width': 2, rx: 2 }, upper); // 반팔 소매·바지 가랑이는 위팔·허벅지와 같이 움직임
+    if (lowerCloth) make('rect', { ...lowerCloth, ...crayonFill(lowerCloth.fill), 'stroke-width': 2, rx: 2 }, lower); // 긴바지 아랫단은 정강이와 같이
     return { upper, lower, upperLen };
   }
 
-  // 신발: 정강이 끝(y=21)에 붙어 다리와 같이 움직임. 엄마 구두, 아이들 운동화, 아빠 농구화(발목까지 올라오는 하이탑)
-  function shoe(parent, kind) {
+  // 신발: 정강이 끝(y=21)에 붙어 다리와 같이 움직임. sneakers 운동화, hightop 농구화(발목까지), flats 플랫슈즈, heels 구두
+  function shoe(parent, kind, color) {
     const g = make('g', { 'stroke-width': 1.3, stroke: INK }, parent);
-    if (kind === 'heels') {
-      make('path', { d: 'M-5,22 Q0,18.5 5,22 L5.5,24.5 L-5.5,24.5 Z', fill: '#c2255c' }, g);
-      make('rect', { x: -1, y: 24.5, width: 2, height: 2.5, fill: '#862e9c' }, g); // 굽
+    if (kind === 'flats') {
+      make('path', { d: 'M-5.5,24.5 Q-5.5,20.5 -1.5,20.5 L2,20.5 Q5.5,21 5.5,24.5 Z', fill: color }, g); // 굽 없는 납작한 신
+      make('path', { d: 'M-1.5,21.5 Q0,22.8 1.5,21.5', fill: 'none', stroke: '#868e96', 'stroke-width': .9 }, g); // 앞코 리본
+    } else if (kind === 'heels') {
+      make('path', { d: 'M-5,22 Q0,18.5 5,22 L5.5,24.5 L-5.5,24.5 Z', fill: color }, g);
+      make('rect', { x: -1, y: 24.5, width: 2, height: 2.5, fill: mixHex(color, 0, .4) }, g); // 굽
     } else if (kind === 'hightop') {
-      make('path', { d: 'M-4.5,15 L4.5,15 L5.5,22 Q6.5,23 6.5,24.5 L-6.5,24.5 Q-6.5,23 -5.5,22 Z', fill: '#e03131' }, g);
-      make('rect', { x: -6.8, y: 24.5, width: 13.6, height: 2.2, rx: 1, fill: '#fff' }, g); // 밑창
-      make('path', { d: 'M-4,21 Q0,18.5 4,20', fill: 'none', stroke: '#fff', 'stroke-width': 1.4 }, g); // 옆 줄무늬
-      make('line', { x1: -3, y1: 16.5, x2: 3, y2: 16.5, stroke: '#fff', 'stroke-width': 1 }, g); // 발목 테
+      make('path', { d: 'M-4.5,15 L4.5,15 L5.5,22 Q6.5,23 6.5,24.5 L-6.5,24.5 Q-6.5,23 -5.5,22 Z', fill: color }, g);
+      make('rect', { x: -6.8, y: 24.5, width: 13.6, height: 2.2, rx: 1, fill: '#dee2e6' }, g); // 밑창
+      make('path', { d: 'M-4,21 Q0,18.5 4,20', fill: 'none', stroke: '#adb5bd', 'stroke-width': 1.2 }, g); // 옆 줄무늬
+      make('line', { x1: -3, y1: 16.5, x2: 3, y2: 16.5, stroke: '#adb5bd', 'stroke-width': 1 }, g); // 발목 테
     } else {
-      make('path', { d: 'M-5.5,24 Q-6,20 -2,19.5 L3,19.5 Q6,20.5 6,24 Z', fill: '#fff' }, g);
+      make('path', { d: 'M-5.5,24 Q-6,20 -2,19.5 L3,19.5 Q6,20.5 6,24 Z', fill: color }, g);
       make('rect', { x: -6, y: 24, width: 12.5, height: 2, rx: 1, fill: '#74c0fc' }, g); // 밑창
       make('path', { d: 'M-2,21 L2,21 M-1.5,22.5 L2.5,22.5', stroke: '#74c0fc', 'stroke-width': 1 }, g); // 끈
     }
   }
 
-  function figure(fam) {
+  function figure(fam, look, parent = stage) {
+    const L = lookOf(fam.id, look), HAIR = L.hairColor, dress = L.top === 'dress';
     const svg = make('svg', { viewBox: '-30 0 60 120' });
     svg.style.cssText = `position:absolute;left:0;bottom:0;height:${fam.h * 100}%;aspect-ratio:1/2;overflow:visible;visibility:hidden`;
     const body = make('g', { stroke: INK, 'stroke-width': 4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', fill: 'none' }, svg);
-    const dad = fam.outfit === 'dad';
-    const shortsLeg = dad && { x: -5, y: -2, width: 10, height: 12, fill: fam.shorts };
     // 슈퍼맨 망토: 날 때만 보이고 펄럭임 (몸 맨 뒤)
     const cape = make('path', { d: `M-7,${SHOULDER - 4} L7,${SHOULDER - 4} L15,${HIP + 16} Q7,${HIP + 11} 0,${HIP + 17} Q-7,${HIP + 11} -15,${HIP + 16} Z`, ...crayonFill('#fa5252'), 'stroke-width': 2, display: 'none' }, body);
-    const legL = limb(body, 21, 21, shortsLeg), legR = limb(body, 21, 21, shortsLeg);
-    for (const leg of [legL, legR]) shoe(leg.lower, fam.shoes);
+    const pants = !dress && L.bottom === 'pants';
+    const thigh = !dress && L.bottom !== 'skirt' && { x: pants ? -4.5 : -5, y: -2, width: pants ? 9 : 10, height: pants ? 23 : 12, fill: L.bottomColor };
+    const shin = pants && { x: -4, y: -1, width: 8, height: 19, fill: L.bottomColor };
+    const legL = limb(body, 21, 21, thigh, shin), legR = limb(body, 21, 21, thigh, shin);
+    for (const leg of [legL, legR]) shoe(leg.lower, L.shoes, L.shoeColor);
     // 책가방: 몸 뒤에 있어서 양옆만 보이고, 어깨끈은 옷 위로 (평일에만 보임)
     // 긴 머리 뒷부분은 몸 뒤로
-    if (fam.hair === 'long') make('path', { d: 'M-12,10 Q-15,30 -12,44 Q0,47 12,44 Q15,30 12,10 Q0,-1 -12,10 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
+    if (L.hair === 'long') make('path', { d: 'M-12,10 Q-15,30 -12,44 Q0,47 12,44 Q15,30 12,10 Q0,-1 -12,10 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
     const packBack = fam.bag === 'backpack' && make('rect', { x: -12, y: SHOULDER - 3, width: 24, height: 28, rx: 5, ...crayonFill(fam.pack), 'stroke-width': 2, display: 'none' }, body);
     make('line', { x1: 0, y1: 24, x2: 0, y2: HIP, stroke: SKIN }, body); // 몸통
-    if (dad) {
-      make('rect', { x: -9, y: HIP - 8, width: 18, height: 10, ...crayonFill(fam.shorts), 'stroke-width': 2, rx: 2 }, body); // 반바지 허리
-      make('path', { d: `M-8,${SHOULDER - 4} L8,${SHOULDER - 4} L9,${HIP - 6} L-9,${HIP - 6} Z`, ...crayonFill(fam.shirt), 'stroke-width': 2 }, body); // 티셔츠
-    } else {
+    if (dress) {
       // 원피스: 어깨에서 무릎 위까지 퍼지는 모양 (다리는 치맛자락 아래로 나옴)
-      make('path', { d: `M-6,${SHOULDER - 5} L6,${SHOULDER - 5} L8,${SHOULDER + 8} L18,${HIP + 14} Q0,${HIP + 18} -18,${HIP + 14} L-8,${SHOULDER + 8} Z`, ...crayonFill(fam.dress), 'stroke-width': 2.5 }, body);
+      make('path', { d: `M-6,${SHOULDER - 5} L6,${SHOULDER - 5} L8,${SHOULDER + 8} L18,${HIP + 14} Q0,${HIP + 18} -18,${HIP + 14} L-8,${SHOULDER + 8} Z`, ...crayonFill(L.topColor), 'stroke-width': 2.5 }, body);
+    } else {
+      if (L.bottom === 'skirt') make('path', { d: `M-9,${HIP - 8} L9,${HIP - 8} L16,${HIP + 12} Q0,${HIP + 16} -16,${HIP + 12} Z`, ...crayonFill(L.bottomColor), 'stroke-width': 2 }, body); // 치마
+      else make('rect', { x: -9, y: HIP - 8, width: 18, height: 10, ...crayonFill(L.bottomColor), 'stroke-width': 2, rx: 2 }, body); // 바지 허리
+      make('path', { d: `M-8,${SHOULDER - 4} L8,${SHOULDER - 4} L9,${HIP - 6} L-9,${HIP - 6} Z`, ...crayonFill(L.topColor), 'stroke-width': 2 }, body); // 티셔츠
     }
     const packStraps = fam.bag === 'backpack' && make('path', { d: `M-5,${SHOULDER - 4} L-7,${SHOULDER + 14} M5,${SHOULDER - 4} L7,${SHOULDER + 14}`, stroke: fam.pack, 'stroke-width': 3, display: 'none' }, body);
-    // 큰딸: 한 갈래로 땋아 왼쪽 어깨 앞으로 / 막내: 양쪽 귀 옆으로 두 갈래
-    if (fam.hair === 'braid') braid(body, -9, 22, -11, 42, '#ffd43b');
-    if (fam.hair === 'pigtails') { braid(body, -12, 15, -17, 31, '#ff6b6b'); braid(body, 12, 15, 17, 31, '#ff6b6b'); }
-    const sleeve = dad && { x: -4.5, y: -3, width: 9, height: 11, fill: fam.shirt };
+    // 한 갈래: 왼쪽 어깨 앞으로 / 양갈래: 양쪽 귀 옆으로
+    if (L.hair === 'braid') braid(body, -9, 22, -11, 42, '#ffd43b', HAIR);
+    if (L.hair === 'pigtails') { braid(body, -12, 15, -17, 31, '#ff6b6b', HAIR); braid(body, 12, 15, 17, 31, '#ff6b6b', HAIR); }
+    const sleeve = !dress && { x: -4.5, y: -3, width: 9, height: 11, fill: L.topColor };
     const armL = limb(body, 16, 15, sleeve), armR = limb(body, 16, 15, sleeve);
     // 손에 든 가방: 오른손 끝에 매달려 팔을 어떻게 움직여도 아래로 늘어짐 (pose 에서 회전을 되돌림)
     let handBag = null;
@@ -134,16 +144,30 @@
     }
     make('path', { d: 'M-3,16.6 Q0,19.6 3,16.6', 'stroke-width': 1.7 }, smile);
     const face = make('image', { x: -11, y: 3, width: 22, height: 22, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, body);
-    // 아빠: 정수리에 머리카락 한 가닥 (pose 에서 흔들흔들)
-    const tuft = dad && make('path', { d: 'M0,3.5 Q-3,-4 1,-8 Q4.5,-11 2,-14.5', stroke: HAIR, 'stroke-width': 2.2, fill: 'none' }, body);
-    // 앞머리 (여자 셋): 이마를 덮는 머리 윗부분
-    if (fam.hair) make('path', { d: 'M-12,15 Q-13,1 0,1.5 Q13,1 12,15 Q8,7 0,8 Q-8,7 -12,15 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
+    // 안경: 사진 얼굴 위에도 씀
+    if (L.glasses !== 'none') {
+      const g = make('g', { 'stroke-width': 1.2, fill: L.glasses === 'sun' ? '#212529' : 'none' }, body);
+      for (const x of [-4.5, 4.5]) make('circle', { cx: x, cy: 12.5, r: 3.3 }, g);
+      make('path', { d: 'M-1.2,12 Q0,11 1.2,12', fill: 'none' }, g);
+    }
+    // 머리카락 한 가닥 (pose 에서 흔들흔들)
+    const tuft = L.hair === 'tuft' && make('path', { d: 'M0,3.5 Q-3,-4 1,-8 Q4.5,-11 2,-14.5', stroke: HAIR, 'stroke-width': 2.2, fill: 'none' }, body);
+    // 앞머리: 이마를 덮는 머리 윗부분
+    if (!['none', 'tuft'].includes(L.hair)) make('path', { d: 'M-12,15 Q-13,1 0,1.5 Q13,1 12,15 Q8,7 0,8 Q-8,7 -12,15 Z', fill: HAIR, stroke: INK, 'stroke-width': 1.5 }, body);
+    // 모자: 야구모자 / 머리 리본
+    if (L.hat === 'cap') {
+      make('path', { d: 'M-11,9 Q-11,-1 0,-1 Q11,-1 11,9 Z', ...crayonFill('#339af0'), 'stroke-width': 1.5 }, body);
+      make('path', { d: 'M-13,9 Q0,13 13,9 Q0,6.5 -13,9 Z', fill: '#1971c2', 'stroke-width': 1.5 }, body); // 챙
+    } else if (L.hat === 'bow') {
+      make('path', { d: 'M7,2 L1,-2 L1,6 Z M7,2 L13,-2 L13,6 Z', fill: '#ff6b6b', 'stroke-width': 1.3 }, body);
+      make('circle', { cx: 7, cy: 2, r: 1.8, fill: '#c92a2a', 'stroke-width': 1 }, body);
+    }
     // 생일 왕관
     const crown = make('path', { d: 'M-9,4 L-10,-8 L-5,-2 L0,-11 L5,-2 L10,-8 L9,4 Z', fill: '#FFD43B', 'stroke-width': 2, display: 'none' }, body);
     const hit = make('rect', { x: -16, y: 0, width: 32, height: 108, fill: 'transparent' }, svg);
     hit.style.cssText = 'pointer-events:none;cursor:pointer';
-    stage.append(svg);
-    return { svg, hit, tuft, cape, body, armL, armR, legL, legR, h: fam.h, id: fam.id, packBack, packStraps, handBag, face, smile, crown };
+    parent.append(svg);
+    return { svg, hit, lookKey: JSON.stringify(look || {}), tuft, cape, body, armL, armR, legL, legR, h: fam.h, id: fam.id, fam, packBack, packStraps, handBag, face, smile, crown };
   }
 
   // 춤 동작: 위상 p 에서 관절 각도(도)와 몸 들썩임(bob)·기울기(tilt)
@@ -185,7 +209,32 @@
     if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt - (m.roll || 0)})`);
   }
 
-  const dancers = FAMILY.map(figure);
+  // 관리 화면 미리보기: box 안에 그 사람 졸라맨을 그려 제자리에서 손 흔들기. defaults: 기본 모습
+  let previewFig = null;
+  window.dancerPreview = (box, id, look) => {
+    box.replaceChildren();
+    previewFig = figure(FAMILY.find(f => f.id === id), look, box);
+    previewFig.svg.style.cssText = 'height:100%;aspect-ratio:1/2;overflow:visible';
+    const tick = () => { if (!previewFig) return; pose(previewFig, MOVES.wave(performance.now() / 300)); requestAnimationFrame(tick); };
+    if (!window.dancerPreview.running) { window.dancerPreview.running = true; tick(); }
+    else pose(previewFig, MOVES.wave(0));
+  };
+  window.dancerPreview.defaults = id => lookOf(id, {});
+  if (window.DANCERS_PREVIEW_ONLY) return; // 관리 화면: 춤추는 무대는 띄우지 않음
+
+  const dancers = FAMILY.map(f => figure(f));
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // 꾸미기가 바뀌면 그 사람 그림만 새로 그려서 같은 자리에 바꿔 끼움 (움직임 상태는 f 에 그대로)
+  function restyle(f, look) {
+    const n = figure(f.fam, look);
+    n.svg.style.visibility = f.svg.style.visibility;
+    n.svg.style.transform = f.svg.style.transform;
+    n.hit.style.pointerEvents = f.hit.style.pointerEvents;
+    n.hit.onpointerdown = f.hit.onpointerdown;
+    f.svg.replaceWith(n.svg);
+    Object.assign(f, n);
+    if (reduced) pose(f, MOVES.walk(0));
+  }
 
   // 홈 화면이 가족 정보를 불러오면 부름: 얼굴 사진, 생일 왕관·폭죽, 평일 가방
   // shortcut: 날짜는 이 함수가 불릴 때 기준, 페이지를 자정 넘어 켜 두면 새로고침해야 바뀜
@@ -197,6 +246,7 @@
     let anyBirthday = false;
     for (const f of dancers) {
       const p = profiles[f.id] || {};
+      if (JSON.stringify(p.look || {}) !== f.lookKey) restyle(f, p.look);
       if (p.photo) f.face.setAttribute('href', p.photo);
       show(f.face, p.photo); show(f.smile, !p.photo);
       const bday = !!p.birth && p.birth.slice(5) === today.slice(5);
@@ -208,7 +258,7 @@
   };
 
   // 움직임 줄이기 설정이면 멈춘 채로 서 있기만
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  if (reduced) {
     dancers.forEach((f, i) => {
       f.svg.style.visibility = 'visible';
       f.svg.style.transform = `translateX(calc(${15 + i * 20}vw - 50%))`;
@@ -281,7 +331,7 @@
   }
   dancers.forEach(f => {
     f.hit.style.pointerEvents = 'all';
-    f.hit.addEventListener('pointerdown', e => { e.preventDefault(); hop(f); });
+    f.hit.onpointerdown = e => { e.preventDefault(); hop(f); }; // restyle 이 새 그림에 그대로 옮겨 붙임
   });
 
   // ---- 가끔 한 명이 마법을 부림: ❄️ 주문을 외워 눈 내리기 / 💖 다른 가족에게 하트 날리기 / 🦸 하늘로 솟아 슈퍼맨처럼 날아다니기 ----

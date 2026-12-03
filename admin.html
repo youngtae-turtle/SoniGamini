@@ -25,6 +25,11 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
 .photo { width: 110px; height: 110px; margin: 0 auto; border-radius: 50%; border: 2px solid #4a3b2a; background: #FFD43B; overflow: hidden; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 [hidden] { display: none !important; }
+#look .row { display: grid; grid-template-columns: 4.5rem 1fr 2.6rem; gap: .4rem; align-items: center; font-size: 1.2rem; text-align: left; }
+#look .row select { font-size: 1.15rem; padding: .25rem .4rem; }
+#look input[type=color] { width: 2.6rem; height: 2.3rem; padding: 0; border: 2px solid #4a3b2a; border-radius: .6rem; background: #fff; }
+#preview-dancer { height: 180px; display: flex; justify-content: center; background: #FFF6CC; border: 2px dashed #4a3b2a; border-radius: 1rem; padding-top: 18px; }
+.btn-row { display: flex; gap: .5rem; justify-content: center; }
 </style>
 </head>
 <body>
@@ -42,6 +47,16 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
   <button type="submit" id="save">저장</button>
   <p id="form-error" role="status"></p>
 </form>
+<form id="look">
+  <label>내 졸라맨 꾸미기</label>
+  <div id="preview-dancer" aria-label="졸라맨 미리보기" role="img"></div>
+  <div id="look-rows"></div>
+  <div class="btn-row">
+    <button type="submit" id="look-save">저장</button>
+    <button type="button" id="look-reset">처음 모습</button>
+  </div>
+  <p id="look-msg" role="status" style="font-size:1.3rem;min-height:1.5em;margin:0"></p>
+</form>
 <form id="pw" hidden>
   <label for="target">비밀번호 바꾸기</label>
   <select id="target"></select>
@@ -52,6 +67,8 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
 <a class="back" href="./">처음으로</a>
 <script src="config.js"></script>
 <script src="auth.js"></script>
+<script>window.DANCERS_PREVIEW_ONLY = true;</script>
+<script src="dancers.js"></script>
 <script>
 const form = document.getElementById('pw'), target = document.getElementById('target'), newKey = document.getElementById('newKey'),
       status = document.getElementById('status'), btn = form.querySelector('button');
@@ -74,6 +91,64 @@ form.onsubmit = async e => {
   }
 };
 
+// 졸라맨 꾸미기: 고를 때마다 미리보기가 바로 바뀌고, 저장하면 처음 화면 졸라맨에 반영 (서버 LOOK_OPTIONS 와 같은 값)
+const LOOK_ROWS = [
+  ['hair', '머리', { none: '대머리', tuft: '한 가닥', short: '짧은 머리', long: '긴 머리', braid: '한 갈래 땋기', pigtails: '양갈래 땋기' }, 'hairColor'],
+  ['top', '상의', { tshirt: '반팔 티셔츠', dress: '원피스' }, 'topColor'],
+  ['bottom', '하의', { shorts: '반바지', pants: '긴바지', skirt: '치마' }, 'bottomColor'],
+  ['shoes', '신발', { sneakers: '운동화', hightop: '농구화', flats: '플랫슈즈', heels: '구두' }, 'shoeColor'],
+  ['hat', '모자', { none: '없음', cap: '야구모자', bow: '리본' }],
+  ['glasses', '안경', { none: '없음', round: '동그란 안경', sun: '선글라스' }],
+];
+let myLook = {};
+const lookRows = document.getElementById('look-rows');
+lookRows.append(...LOOK_ROWS.map(([key, label, opts, colorKey]) => {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<label for="look-${key}">${label}</label><select id="look-${key}">${Object.entries(opts).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
+  row.append(colorKey ? Object.assign(document.createElement('input'), { type: 'color', id: `look-${colorKey}`, title: `${label} 색`, ariaLabel: `${label} 색` }) : document.createElement('span'));
+  return row;
+}));
+function readLook() {
+  const look = {};
+  for (const [key, , , colorKey] of LOOK_ROWS) {
+    look[key] = document.getElementById(`look-${key}`).value;
+    if (colorKey) look[colorKey] = document.getElementById(`look-${colorKey}`).value;
+  }
+  return look;
+}
+function showLook(look) {
+  const full = { ...dancerPreview.defaults(me()), ...look };
+  for (const [key, , , colorKey] of LOOK_ROWS) {
+    document.getElementById(`look-${key}`).value = full[key];
+    if (colorKey) document.getElementById(`look-${colorKey}`).value = full[colorKey];
+  }
+  drawLook();
+}
+function drawLook() {
+  const look = readLook();
+  document.getElementById('look-bottom').disabled = document.getElementById('look-bottomColor').disabled = look.top === 'dress'; // 원피스면 하의 없음
+  dancerPreview(document.getElementById('preview-dancer'), me(), look);
+}
+document.getElementById('look').oninput = drawLook;
+async function saveLook(look, msg) {
+  const btns = [document.getElementById('look-save'), document.getElementById('look-reset')], out = document.getElementById('look-msg');
+  btns.forEach(b => b.disabled = true);
+  out.textContent = '저장하는 중…';
+  try {
+    profiles = (await api({ action: 'look', look })).profiles;
+    myLook = (profiles[me()] || {}).look || {};
+    showLook(myLook);
+    out.textContent = msg;
+  } catch (err) {
+    out.textContent = `저장 실패 — ${err.message}`;
+  } finally {
+    btns.forEach(b => b.disabled = false);
+  }
+}
+document.getElementById('look').onsubmit = e => { e.preventDefault(); saveLook(readLook(), '저장했어요! 처음 화면에서 춤추는 걸 보세요'); };
+document.getElementById('look-reset').onclick = () => saveLook({}, '처음 모습으로 돌렸어요');
+
 // 내 프로필 수정 (누구나 자기 것만. 서버도 같은 규칙으로 확인함)
 const $ = id => document.getElementById(id);
 let profiles = {}, newPhoto = '';
@@ -90,7 +165,7 @@ function fillProfile() {
   $('birth-input').value = p.birth || '';
   $('intro-input').value = p.intro || '';
 }
-unlocked.then(() => cachedApi('load', out => { profiles = out.profiles; fillProfile(); }))
+unlocked.then(() => cachedApi('load', out => { profiles = out.profiles; fillProfile(); showLook((profiles[me()] || {}).look || {}); }))
   .catch(() => { $('form-error').textContent = '프로필을 불러오지 못했어요.'; });
 
 // 사진을 가운데 기준 정사각형 256px JPEG로 줄여서 보냄 (Apps Script 저장 한도 안쪽)
