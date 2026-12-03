@@ -105,7 +105,7 @@
     // 머리: 프로필 사진이 있으면 얼굴 가면처럼 둥글게 씌움
     const clipId = `face-${fam.id}`;
     make('circle', { cx: 0, cy: 14, r: 11 }, make('clipPath', { id: clipId }, make('defs', {}, svg)));
-    make('circle', { cx: 0, cy: 14, r: 11, fill: '#FFDDC1' }, body); // 살색 얼굴
+    make('circle', { cx: 0, cy: 14, r: 11, fill: '#FFDDC1', stroke: 'none' }, body); // 살색 얼굴
     // 사진이 없을 때 그리는 얼굴: 반짝이는 동그란 눈, 발그레한 볼, 웃는 입 (사진을 올리면 통째로 숨김)
     const smile = make('g', {}, body);
     for (const x of [-4, 4]) {
@@ -115,7 +115,6 @@
     }
     make('path', { d: 'M-3,16.6 Q0,19.6 3,16.6', 'stroke-width': 1.7 }, smile);
     const face = make('image', { x: -11, y: 3, width: 22, height: 22, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, body);
-    make('circle', { cx: 0, cy: 14, r: 11, 'stroke-width': 3 }, body); // 얼굴 테두리
     // 아빠: 정수리에 머리카락 한 가닥 (pose 에서 흔들흔들)
     const tuft = dad && make('path', { d: 'M0,3.5 Q-3,-4 1,-8 Q4.5,-11 2,-14.5', stroke: HAIR, 'stroke-width': 2.2, fill: 'none' }, body);
     // 앞머리 (여자 셋): 이마를 덮는 머리 윗부분
