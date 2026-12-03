@@ -99,9 +99,6 @@
       make('path', { d: `M-8,${S - 4} L8,${S - 4} L12,${HIP + 14} L-12,${HIP + 14} Z`, ...c, 'stroke-width': 2 }, body);
       detail(`M0,${S - 1} L0,${HIP + 14} M-5,${S - 4} L0,${S + 4} L5,${S - 4}`);
       for (const y of [S + 8, S + 18, S + 28]) make('circle', { cx: 2.5, cy: y, r: 1, fill: INK, 'stroke-width': 0 }, body);
-    } else if (top === 'padding') { // 패딩: 통통하게 + 가로 누빔선
-      make('path', { d: `M-10,${S - 5} Q0,${S - 8} 10,${S - 5} L12,${HIP - 3} Q0,${HIP} -12,${HIP - 3} Z`, ...c, 'stroke-width': 2 }, body);
-      detail(`M-10.5,${S + 3} Q0,${S + 5} 10.5,${S + 3} M-11,${S + 12} Q0,${S + 14} 11,${S + 12} M-11.5,${S + 21} Q0,${S + 23} 11.5,${S + 21} M0,${S - 6} L0,${HIP - 1}`);
     } else {
       make('path', { d: tee, ...(top === 'leather' ? { fill: color, stroke: mixHex(color, 0, .4) } : c), 'stroke-width': 2 }, body);
       if (top === 'shirt') { // 셔츠: 깃 + 단추
@@ -121,8 +118,7 @@
   function sleeves(top, color) {
     if (top === 'dress' || top === 'tank') return [null, null];
     if (top === 'tshirt') return [{ x: -4.5, y: -3, width: 9, height: 11, fill: color }, null];
-    const w = top === 'padding' ? 11 : 9;
-    return [{ x: -w / 2, y: -3, width: w, height: 19, fill: color }, { x: -(w - 1) / 2, y: -1, width: w - 1, height: 13, fill: color }];
+    return [{ x: -4.5, y: -3, width: 9, height: 19, fill: color }, { x: -4, y: -1, width: 8, height: 13, fill: color }];
   }
 
   function figure(fam, look, parent = stage) {

@@ -14,7 +14,7 @@ const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤']; // �
 const MAX_SAY = 40;
 // 졸라맨 꾸미기: dancers.js 가 그릴 수 있는 것만 받음
 const LOOK_OPTIONS = { hair: ['none', 'tuft', 'two', 'three', 'short', 'part', 'perm', 'long', 'braid', 'pigtails'],
-  top: ['tshirt', 'longsleeve', 'tank', 'shirt', 'hoodie', 'leather', 'coat', 'padding', 'dress'], bottom: ['shorts', 'pants', 'skirt'],
+  top: ['tshirt', 'longsleeve', 'tank', 'shirt', 'hoodie', 'leather', 'coat', 'dress'], bottom: ['shorts', 'pants', 'skirt'],
   shoes: ['sneakers', 'hightop', 'flats', 'heels'], hat: ['none', 'cap', 'bow'], glasses: ['none', 'round', 'sun'],
   bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'] };
 const LOOK_COLORS = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagColor'];
