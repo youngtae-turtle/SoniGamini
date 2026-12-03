@@ -18,6 +18,15 @@ const LOOK_OPTIONS = { hair: ['none', 'tuft', 'two', 'three', 'short', 'part', '
   shoes: ['sneakers', 'hightop', 'flats', 'heels'], hat: ['none', 'cap', 'bow'], glasses: ['none', 'round', 'sun'],
   bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'], face: ['photo', 'drawn'] };
 const LOOK_COLORS = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagColor'];
+// 대두(SD) 그림체 꾸미기는 따로 저장 (profile.lookSd). 그림체는 관리자가 고름 (스크립트 속성 CHAR_STYLE)
+const LOOK_OPTIONS_SD = { hair: ['short', 'bob', 'long', 'braid', 'buns', 'hime', 'twintail', 'pigtails', 'spiky', 'side', 'wavy'],
+  top: ['tshirt', 'dress', 'frill', 'tank', 'suspenders', 'overalls', 'sailor', 'jacket', 'cape', 'coat'], bottom: ['shorts', 'skirt', 'pants'],
+  eye: ['brown', 'taupe', 'blue', 'orange', 'pink', 'purple', 'green', 'black'], expr: ['smile', 'open', 'wink', 'cat'],
+  hat: ['none', 'ribbon', 'straw', 'headband', 'witch', 'beret'], glasses: ['none', 'round', 'sun'],
+  bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'], item: ['none', 'icecream', 'wand', 'phone', 'magnifier'], face: ['photo', 'drawn'] };
+const LOOK_COLORS_SD = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagColor'];
+const CHAR_STYLES = ['sd', 'flat'];
+const charStyle_ = () => PropertiesService.getScriptProperties().getProperty('CHAR_STYLE') || 'sd';
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
 // (body.who 는 프로필·달력의 대상이라 접속자는 user 로 따로 받음)
@@ -27,10 +36,11 @@ function doPost(e) {
     if (!checkUser_(body.user, body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
     if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
     if (body.action === 'set-password') return json_(setPassword_(body));
-    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_() });
+    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_(), charStyle: charStyle_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
     if (body.action === 'look') return json_({ ok: true, profiles: saveLook_(body) });
+    if (body.action === 'char-style') return json_({ ok: true, charStyle: setCharStyle_(body) });
     if (body.action === 'say') return json_({ ok: true, profiles: saveSay_(body) });
     if (body.action === 'news') return json_({ ok: true, news: news_() });
     if (body.action === 'family-news') return json_({ ok: true, issues: familyNews_() });
@@ -143,17 +153,25 @@ function saveMood_({ user, mood }) {
 }
 
 // 캐릭터 꾸미기는 본인만. look 이 비면 기본 모습으로
-function saveLook_({ user, look }) {
+function saveLook_({ user, look, style }) {
   look = look || {};
+  const sd = style === 'sd', opts = sd ? LOOK_OPTIONS_SD : LOOK_OPTIONS, key = sd ? 'lookSd' : 'look';
   const clean = {};
-  for (const k in LOOK_OPTIONS) if (LOOK_OPTIONS[k].includes(look[k])) clean[k] = look[k];
-  for (const k of LOOK_COLORS) if (/^#[0-9a-f]{6}$/i.test(look[k])) clean[k] = look[k].toLowerCase();
+  for (const k in opts) if (opts[k].includes(look[k])) clean[k] = look[k];
+  for (const k of sd ? LOOK_COLORS_SD : LOOK_COLORS) if (/^#[0-9a-f]{6}$/i.test(look[k])) clean[k] = look[k].toLowerCase();
   return withLock_(() => {
     const all = loadProfiles_();
-    all[user] = { ...(all[user] || {}), look: clean };
+    all[user] = { ...(all[user] || {}), [key]: clean };
     saveProfiles_(all);
     return all;
   });
+}
+
+// 캐릭터 그림체(기존 / 대두)는 가족 누구나 바꿈. 모든 가족 화면에 같이 적용
+function setCharStyle_({ style }) {
+  if (!CHAR_STYLES.includes(style)) throw new Error('없는 그림체예요');
+  PropertiesService.getScriptProperties().setProperty('CHAR_STYLE', style);
+  return style;
 }
 
 // 한마디(말풍선)는 본인만 바꿈. 비면 지우기

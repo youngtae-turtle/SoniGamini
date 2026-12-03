@@ -30,6 +30,8 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
 #look input[type=color] { width: 2.6rem; height: 2.3rem; padding: 0; border: 2px solid #4a3b2a; border-radius: .6rem; background: #fff; }
 #preview-dancer { height: 180px; display: flex; justify-content: center; background: #FFF6CC; border: 2px dashed #4a3b2a; border-radius: 1rem; padding-top: 18px; }
 .btn-row { display: flex; gap: .5rem; justify-content: center; }
+.btn-row button.on { background: #4a3b2a; color: #FFD43B; }
+#style button { white-space: nowrap; padding: .4rem 1rem; }
 </style>
 </head>
 <body>
@@ -46,6 +48,14 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
   <textarea id="intro-input" rows="3" maxlength="200" placeholder="한 줄 소개" aria-label="한 줄 소개"></textarea>
   <button type="submit" id="save">저장</button>
   <p id="form-error" role="status"></p>
+</form>
+<form id="style">
+  <label>캐릭터 그림체 (가족 모두에게 적용)</label>
+  <div class="btn-row">
+    <button type="button" data-style="flat">기존 캐릭터</button>
+    <button type="button" data-style="sd">대두 캐릭터</button>
+  </div>
+  <p id="style-msg" role="status" style="font-size:1.3rem;min-height:1.5em;margin:0"></p>
 </form>
 <form id="look">
   <label>내 캐릭터 꾸미기</label>
@@ -75,6 +85,25 @@ const form = document.getElementById('pw'), target = document.getElementById('ta
 target.innerHTML = MEMBERS.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
 unlocked.then(() => { form.hidden = !isAdmin(); }); // 비밀번호 바꾸기는 아빠·엄마만 (서버도 확인)
 
+// 그림체 바꾸기: 가족 모두의 처음 화면 캐릭터가 바뀜. 꾸민 모습은 그림체마다 따로 남아 있음
+document.querySelectorAll('#style [data-style]').forEach(b => b.onclick = async () => {
+  const msg = document.getElementById('style-msg'), btns = document.querySelectorAll('#style button');
+  btns.forEach(x => x.disabled = true);
+  msg.textContent = '바꾸는 중…';
+  try {
+    charStyle = (await api({ action: 'char-style', style: b.dataset.style })).charStyle;
+    const load = cacheGet('load');
+    if (load) cachePut('load', { ...load, charStyle }); // 처음 화면이 옛 그림체로 먼저 그려지지 않게
+    buildRows();
+    showLook((profiles[me()] || {})[lookKey()] || {});
+    msg.textContent = `${b.textContent}(으)로 바꿨어요!`;
+  } catch (err) {
+    msg.textContent = `실패 — ${err.message}`;
+  } finally {
+    btns.forEach(x => x.disabled = false);
+  }
+});
+
 form.onsubmit = async e => {
   e.preventDefault();
   btn.disabled = true;
@@ -91,46 +120,72 @@ form.onsubmit = async e => {
   }
 };
 
-// 캐릭터 꾸미기: 고를 때마다 미리보기가 바로 바뀌고, 저장하면 처음 화면 캐릭터에 반영 (서버 LOOK_OPTIONS 와 같은 값)
-const LOOK_ROWS = [
-  ['face', '얼굴', { photo: '프로필 사진', drawn: '그린 얼굴' }],
-  ['hair', '머리', { none: '대머리', tuft: '한 가닥', two: '두 가닥', three: '세 가닥', short: '짧은 머리', part: '가르마 머리', perm: '파마 머리', long: '긴 머리', braid: '한 갈래 땋기', pigtails: '양갈래 땋기' }, 'hairColor'],
-  ['top', '상의', { tshirt: '반팔 티셔츠', longsleeve: '긴팔 티셔츠', tank: '나시', shirt: '셔츠', hoodie: '후드티', leather: '가죽자켓', coat: '코트', dress: '원피스' }, 'topColor'],
-  ['bottom', '하의', { shorts: '반바지', pants: '긴바지', skirt: '치마' }, 'bottomColor'],
-  ['shoes', '신발', { sneakers: '운동화', hightop: '농구화', flats: '플랫슈즈', heels: '구두' }, 'shoeColor'],
-  ['hat', '모자', { none: '없음', cap: '야구모자', bow: '리본' }],
-  ['glasses', '안경', { none: '없음', round: '동그란 안경', sun: '선글라스' }],
-  ['bag', '가방', { none: '없음', handbag: '손가방', shoulder: '어깨끈가방', backpack: '책가방', briefcase: '서류가방' }, 'bagColor'],
-];
-let myLook = {};
+// 캐릭터 꾸미기: 고를 때마다 미리보기가 바로 바뀌고, 저장하면 처음 화면 캐릭터에 반영 (서버 LOOK_OPTIONS·LOOK_OPTIONS_SD 와 같은 값)
+// 그림체마다 메뉴와 저장 자리가 따로 (기존 → profile.look, 대두 → profile.lookSd). 고를 것이 없는 줄(null)은 색만
+const LOOK_ROWS_BY_STYLE = {
+  flat: [
+    ['face', '얼굴', { photo: '프로필 사진', drawn: '그린 얼굴' }],
+    ['hair', '머리', { none: '대머리', tuft: '한 가닥', two: '두 가닥', three: '세 가닥', short: '짧은 머리', part: '가르마 머리', perm: '파마 머리', long: '긴 머리', braid: '한 갈래 땋기', pigtails: '양갈래 땋기' }, 'hairColor'],
+    ['top', '상의', { tshirt: '반팔 티셔츠', longsleeve: '긴팔 티셔츠', tank: '나시', shirt: '셔츠', hoodie: '후드티', leather: '가죽자켓', coat: '코트', dress: '원피스' }, 'topColor'],
+    ['bottom', '하의', { shorts: '반바지', pants: '긴바지', skirt: '치마' }, 'bottomColor'],
+    ['shoes', '신발', { sneakers: '운동화', hightop: '농구화', flats: '플랫슈즈', heels: '구두' }, 'shoeColor'],
+    ['hat', '모자', { none: '없음', cap: '야구모자', bow: '리본' }],
+    ['glasses', '안경', { none: '없음', round: '동그란 안경', sun: '선글라스' }],
+    ['bag', '가방', { none: '없음', handbag: '손가방', shoulder: '어깨끈가방', backpack: '책가방', briefcase: '서류가방' }, 'bagColor'],
+  ],
+  sd: [
+    ['face', '얼굴', { photo: '프로필 사진', drawn: '그린 얼굴' }],
+    ['eye', '눈 색', { brown: '갈색', taupe: '회갈색', blue: '파랑', orange: '주황', pink: '분홍', purple: '보라', green: '초록', black: '검정' }],
+    ['expr', '표정', { smile: '방긋', open: '활짝', wink: '윙크', cat: '고양이 입' }],
+    ['hair', '머리', { short: '짧은 머리(삐침)', bob: '단발', long: '긴 머리', braid: '땋은 머리', buns: '만두 머리', hime: '히메컷', twintail: '트윈테일', pigtails: '양갈래', spiky: '뾰족 머리', side: '옆머리', wavy: '웨이브' }, 'hairColor'],
+    ['top', '상의', { tshirt: '반팔 티', dress: '원피스', frill: '프릴 원피스', tank: '나시', suspenders: '멜빵', overalls: '멜빵바지', sailor: '세라복', jacket: '재킷', cape: '망토', coat: '탐정 코트' }, 'topColor'],
+    ['bottom', '하의', { shorts: '반바지', skirt: '주름치마', pants: '긴바지' }, 'bottomColor'],
+    ['shoes', '신발 색', null, 'shoeColor'],
+    ['hat', '모자', { none: '없음', ribbon: '큰 리본', straw: '밀짚모자', headband: '머리띠', witch: '마법사 모자', beret: '베레모' }],
+    ['glasses', '안경', { none: '없음', round: '동그란 안경', sun: '선글라스' }],
+    ['bag', '가방', { none: '없음', handbag: '손가방', shoulder: '어깨끈가방', backpack: '책가방', briefcase: '서류가방' }, 'bagColor'],
+    ['item', '손에', { none: '없음', icecream: '아이스크림', wand: '요술봉', phone: '휴대폰', magnifier: '돋보기' }],
+  ],
+};
+let charStyle = 'sd', LOOK_ROWS = LOOK_ROWS_BY_STYLE.sd, myLook = {};
+const lookKey = () => charStyle === 'sd' ? 'lookSd' : 'look';
 const lookRows = document.getElementById('look-rows');
-lookRows.append(...LOOK_ROWS.map(([key, label, opts, colorKey]) => {
-  const row = document.createElement('div');
-  row.className = 'row';
-  row.innerHTML = `<label for="look-${key}">${label}</label><select id="look-${key}">${Object.entries(opts).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`;
-  row.append(colorKey ? Object.assign(document.createElement('input'), { type: 'color', id: `look-${colorKey}`, title: `${label} 색`, ariaLabel: `${label} 색` }) : document.createElement('span'));
-  return row;
-}));
+function buildRows() {
+  LOOK_ROWS = LOOK_ROWS_BY_STYLE[charStyle];
+  lookRows.replaceChildren(...LOOK_ROWS.map(([key, label, opts, colorKey]) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.innerHTML = opts ? `<label for="look-${key}">${label}</label><select id="look-${key}">${Object.entries(opts).map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select>`
+                         : `<label for="look-${colorKey}">${label}</label><span></span>`;
+    row.append(colorKey ? Object.assign(document.createElement('input'), { type: 'color', id: `look-${colorKey}`, title: `${label} 색`, ariaLabel: `${label} 색` }) : document.createElement('span'));
+    return row;
+  }));
+  document.querySelectorAll('#style [data-style]').forEach(b => b.classList.toggle('on', b.dataset.style === charStyle));
+}
 function readLook() {
   const look = {};
-  for (const [key, , , colorKey] of LOOK_ROWS) {
-    look[key] = document.getElementById(`look-${key}`).value;
+  for (const [key, , opts, colorKey] of LOOK_ROWS) {
+    if (opts) look[key] = document.getElementById(`look-${key}`).value;
     if (colorKey) look[colorKey] = document.getElementById(`look-${colorKey}`).value;
   }
   return look;
 }
 function showLook(look) {
-  const full = { ...dancerPreview.defaults(me()), ...look };
-  for (const [key, , , colorKey] of LOOK_ROWS) {
-    document.getElementById(`look-${key}`).value = full[key];
+  const defaults = dancerPreview.defaults(me(), charStyle), full = { ...defaults, ...look };
+  for (const [key, , opts, colorKey] of LOOK_ROWS) {
+    if (opts) {
+      const sel = document.getElementById(`look-${key}`);
+      sel.value = full[key];
+      if (sel.selectedIndex < 0) sel.value = defaults[key]; // 메뉴에서 없어진 값은 기본으로
+    }
     if (colorKey) document.getElementById(`look-${colorKey}`).value = full[colorKey];
   }
   drawLook();
 }
 function drawLook() {
   const look = readLook();
-  document.getElementById('look-bottom').disabled = document.getElementById('look-bottomColor').disabled = look.top === 'dress'; // 원피스면 하의 없음
-  dancerPreview(document.getElementById('preview-dancer'), me(), look, (profiles[me()] || {}).photo);
+  document.getElementById('look-bottom').disabled = document.getElementById('look-bottomColor').disabled = ['dress', 'frill'].includes(look.top); // 원피스면 하의 없음
+  dancerPreview(document.getElementById('preview-dancer'), me(), look, (profiles[me()] || {}).photo, charStyle);
 }
 document.getElementById('look').oninput = drawLook;
 async function saveLook(look, msg) {
@@ -138,8 +193,8 @@ async function saveLook(look, msg) {
   btns.forEach(b => b.disabled = true);
   out.textContent = '저장하는 중…';
   try {
-    profiles = (await api({ action: 'look', look })).profiles;
-    myLook = (profiles[me()] || {}).look || {};
+    profiles = (await api({ action: 'look', look, style: charStyle })).profiles;
+    myLook = (profiles[me()] || {})[lookKey()] || {};
     showLook(myLook);
     out.textContent = msg;
   } catch (err) {
@@ -167,7 +222,13 @@ function fillProfile() {
   $('birth-input').value = p.birth || '';
   $('intro-input').value = p.intro || '';
 }
-unlocked.then(() => cachedApi('load', out => { profiles = out.profiles; fillProfile(); showLook((profiles[me()] || {}).look || {}); }))
+unlocked.then(() => cachedApi('load', out => {
+  profiles = out.profiles;
+  charStyle = out.charStyle || 'sd';
+  buildRows();
+  fillProfile();
+  showLook((profiles[me()] || {})[lookKey()] || {});
+}))
   .catch(() => { $('form-error').textContent = '프로필을 불러오지 못했어요.'; });
 
 // 사진을 가운데 기준 정사각형 256px JPEG로 줄여서 보냄 (Apps Script 저장 한도 안쪽)

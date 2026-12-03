@@ -1,16 +1,18 @@
 // 홈 화면 아래 30% 영역에서 가족 4명이 춤추며 왔다갔다 함 (장식용, 클릭은 그대로 통과)
-// 그림체: 테두리 없는 플랫 일러스트
+// 그림체 두 가지: 'flat' 테두리 없는 플랫 일러스트 / 'sd' 대두 애니 캐릭터. 관리자가 관리 화면에서 고름 (서버 charStyle)
 (() => {
   // 꾸미기: 관리 화면에서 각자 고른 look(프로필에 저장)이 기본 모습 위에 덮임
   const BASE = { hair: 'short', hairColor: '#4a2c17', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoes: 'sneakers', shoeColor: '#ffffff', face: 'photo', hat: 'none', glasses: 'none', bag: 'none', bagColor: '#8d5524' };
   const FAMILY = [
     // h: 영역 높이 대비 키 (왕관 쓰고 점프할 여유를 남겨 1보다 작게). 기본 가방은 평일에만, 직접 고른 가방은 늘 듦
-    { id: 'dad', h: .8, look: { hair: 'tuft', shoes: 'hightop', bag: 'briefcase' } },                                            // 아빠: 흰 반팔·반바지, 흰 농구화, 서류가방
-    { id: 'mom', h: .76, look: { hair: 'long', top: 'dress', topColor: '#f783ac', shoes: 'flats', shoeColor: '#212529', bag: 'handbag', bagColor: '#e64980' } }, // 엄마: 원피스, 검정 플랫, 손가방
-    { id: 'daughter1', h: .6, look: { hair: 'braid', top: 'dress', topColor: '#9775fa', bag: 'backpack', bagColor: '#ff6b6b' } },   // 소은: 책가방, 한 갈래 땋은 머리
-    { id: 'daughter2', h: .53, look: { hair: 'pigtails', top: 'dress', topColor: '#ffa94d', bag: 'backpack', bagColor: '#20c997' } }, // 가민: 양갈래 땋은 머리
+    { id: 'dad', h: .8, look: { hair: 'tuft', shoes: 'hightop', bag: 'briefcase' }, lookSd: { bag: 'briefcase' } },                                            // 아빠: 흰 반팔·반바지, 흰 농구화, 서류가방
+    { id: 'mom', h: .76, look: { hair: 'long', top: 'dress', topColor: '#f783ac', shoes: 'flats', shoeColor: '#212529', bag: 'handbag', bagColor: '#e64980' }, lookSd: { hair: 'long', top: 'dress', topColor: '#f783ac', shoeColor: '#212529', bag: 'handbag', bagColor: '#e64980' } }, // 엄마: 원피스, 검정 플랫, 손가방
+    { id: 'daughter1', h: .6, look: { hair: 'braid', top: 'dress', topColor: '#9775fa', bag: 'backpack', bagColor: '#ff6b6b' }, lookSd: { hair: 'braid', top: 'dress', topColor: '#9775fa', bag: 'backpack', bagColor: '#ff6b6b' } },   // 소은: 책가방, 한 갈래 땋은 머리
+    { id: 'daughter2', h: .53, look: { hair: 'pigtails', top: 'dress', topColor: '#ffa94d', bag: 'backpack', bagColor: '#20c997' }, lookSd: { hair: 'pigtails', top: 'dress', topColor: '#ffa94d', bag: 'backpack', bagColor: '#20c997', expr: 'open' } }, // 가민: 양갈래 땋은 머리
   ];
-  const lookOf = (id, look) => ({ ...BASE, ...FAMILY.find(f => f.id === id).look, ...look });
+  const BASE_SD = { hair: 'short', hairColor: '#4a2c17', eye: 'brown', expr: 'smile', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoeColor: '#ffffff',
+    face: 'photo', hat: 'none', glasses: 'none', bag: 'none', bagColor: '#8d5524', item: 'none' };
+  const lookOf = (id, look) => { const f = FAMILY.find(x => x.id === id); return STYLE === 'sd' ? { ...BASE_SD, ...f.lookSd, ...look } : { ...BASE, ...f.look, ...look }; };
   const NS = 'http://www.w3.org/2000/svg', INK = '#2b2118', SKIN = '#F4C7A1'; // INK: 눈·입·안경 같은 선만, 나머지는 테두리 없이 면으로
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
@@ -45,7 +47,12 @@
 
   // 정면을 보는 캐릭터. 좌표계: 가운데 x=0, 키 120 (머리 위 4 ~ 발 106, 위아래로 뛸 여유 포함)
   // 팔 = 위팔(16) + 아래팔(15), 다리 = 허벅지(21) + 정강이(21). 관절마다 g 를 겹쳐서 팔꿈치·무릎이 따로 굽혀짐
-  const SHOULDER = 32, HIP = 64;
+  // 그림체마다 뼈대 치수가 다름: 어깨·엉덩이 높이, 어깨·엉덩이 관절 간격(SX·LX), 위팔·아래팔, 머리 가운데 높이, 손잡을 때 팔 펴는 정도
+  const RIGS = { flat: { SHOULDER: 32, HIP: 64, SX: 6, LX: 3, ARM1: 16, ARM2: 15, HEADY: 14, GAP: .7 },
+                 sd: { SHOULDER: 73.3, HIP: 95.5, SX: 9.5, LX: 4.75, ARM1: 8.316, ARM2: 7.722, HEADY: 40.8, GAP: .95 } }; // sd 는 도안 좌표 × .594
+  let STYLE, SHOULDER, HIP, SX, LX, ARM1, ARM2, HEADY, GAP;
+  const setStyle = s => { STYLE = RIGS[s] ? s : 'sd'; ({ SHOULDER, HIP, SX, LX, ARM1, ARM2, HEADY, GAP } = RIGS[STYLE]); };
+  setStyle((() => { try { return JSON.parse(localStorage.getItem('cache:load')).charStyle; } catch { return 'sd'; } })()); // 지난번 받은 그림체로 먼저 그림
   function limb(parent, upperLen, lowerLen, cloth, lowerCloth) {
     const upper = make('g', {}, parent);
     make('line', { x1: 0, y1: 0, x2: 0, y2: upperLen, stroke: SKIN }, upper);
@@ -79,8 +86,8 @@
   }
 
   // 상의 몸통. 원피스·코트는 무릎 위까지 내려옴
-  const S = SHOULDER;
   function torso(body, top, color) {
+    const S = SHOULDER;
     const c = paint(color), tee = `M-8,${S - 4} L8,${S - 4} L9,${HIP - 6} L-9,${HIP - 6} Z`;
     const detail = (d, extra = {}) => make('path', { d, fill: 'none', stroke: mixHex(color, 0, .3), 'stroke-width': 1.2, ...extra }, body);
     if (top === 'dress') return make('path', { d: `M-6,${S - 5} L6,${S - 5} L8,${S + 8} L18,${HIP + 14} Q0,${HIP + 18} -18,${HIP + 14} L-8,${S + 8} Z`, ...c, 'stroke-width': 2.5 }, body);
@@ -114,7 +121,7 @@
     return [{ x: -4.5, y: -3, width: 9, height: 19, fill: color }, { x: -4, y: -1, width: 8, height: 13, fill: color }];
   }
 
-  function figure(fam, look, parent = stage) {
+  function figureFlat(fam, look, parent) {
     const L = lookOf(fam.id, look), HAIR = L.hairColor, dress = L.top === 'dress';
     // 흔들리는 것들: 치마·원피스·코트·긴 머리·땋은 머리가 몸 움직임보다 한 박자 늦게 살랑 (pose 에서 돌림)
     const sways = [], sway = (el, x, y, k) => el && sways.push({ el, x, y, k, ph: rand(0, 6) });
@@ -209,8 +216,206 @@
     const hit = make('rect', { x: -16, y: 0, width: 32, height: 108, fill: 'transparent' }, svg);
     hit.style.cssText = 'pointer-events:none;cursor:pointer';
     parent.append(svg);
-    return { svg, hit, lookKey: JSON.stringify(look || {}), tuft, cape, body, armL, armR, legL, legR, h: fam.h, id: fam.id, fam, sways, bags, handBag, face, smile, crown };
+    return { svg, hit, lookKey: JSON.stringify(look || {}), style: 'flat', tuft, cape, body, armL, armR, legL, legR, h: fam.h, id: fam.id, fam, sways, bags, handBag, face, smile, crown };
   }
+
+  // ===== 대두(SD) 그림체: 머리가 키의 60%, 짧은 팔다리, 진한 갈색 테두리 =====
+  // 도안 좌표(너비 200, 가운데 x=100, 정수리 16 ~ 발 196)로 그려서 DT 로 캐릭터 좌표(키 120)에 맞춤
+  const K = .594, DT = `translate(0 4) scale(${K}) translate(-100 -16)`, SK = `scale(${K})`;
+  const SD_INK = '#3d2b1f', SD_SKIN = '#ffe4cf';
+  const EYES = { brown: '#6b4226', taupe: '#7d6b5d', blue: '#3b7dd8', orange: '#d9480f', pink: '#e64980', purple: '#7048e8', green: '#2f9e44', black: '#343a40' };
+  const CLUMPS = 'L150,100 Q151,80 146,72 Q140,70 136,86 Q132,70 124,66 Q116,68 112,84 Q108,66 100,64 Q92,66 88,84 Q84,68 76,66 Q68,70 64,86 Q60,70 54,72 Q49,80 50,100 Z'; // 뾰족한 앞머리 다발
+  const SO = (fill, w = 3) => ({ fill, stroke: SD_INK, 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+  const sdFat = (p, d, color, w) => { // 테두리 있는 굵은 선
+    make('path', { d, fill: 'none', stroke: SD_INK, 'stroke-width': w + 5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, p);
+    make('path', { d, fill: 'none', stroke: color, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, p);
+  };
+  const sdThin = (p, d, w = 1.8) => make('path', { d, fill: 'none', stroke: SD_INK, 'stroke-width': w, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, p);
+  const flip = d => d.replace(/(-?\d+\.?\d*),/g, (m, x) => (200 - x) + ','); // 도안 좌표에서 좌우 뒤집기
+  // 팔다리 (길이·굵기는 도안 단위). 관절 g 는 캐릭터 좌표, 그 안의 그림만 SK 로 줄임
+  function sdLimb(parent, l1, l2, w, cloth1, cloth2) {
+    const line = (g, len, color, width) => make('line', { x1: 0, y1: 0, x2: 0, y2: len, stroke: color, 'stroke-width': width, 'stroke-linecap': 'round' }, g);
+    const cloth = (g, c) => c && sdFat(g, `M0,${c.from || 0} L0,${c.to}`, c.color, c.w);
+    const upper = make('g', {}, parent);
+    line(make('g', { transform: SK }, upper), l1, SD_INK, w + 5);
+    const lower = make('g', { transform: `translate(0 ${l1 * K})` }, upper), end = make('g', { transform: SK }, lower);
+    line(end, l2, SD_INK, w + 5); line(end, l2, SD_SKIN, w); cloth(end, cloth2);
+    const top = make('g', { transform: SK }, upper); // 위팔 살색을 아래팔 테두리 위에 덮어 팔꿈치에 금이 안 보이게
+    line(top, l1, SD_SKIN, w); cloth(top, cloth1);
+    return { upper, lower, upperLen: l1 * K, end };
+  }
+
+  function figureSd(fam, look, parent) {
+    const L = lookOf(fam.id, look), H = L.hairColor, c = L.topColor, B = L.bottomColor, top = L.top;
+    const sways = [], sway = (el, x, y, k) => el && sways.push({ el, x, y, k, ph: rand(0, 6) });
+    const svg = make('svg', { viewBox: '-30 0 60 120' });
+    svg.style.cssText = `position:absolute;left:0;bottom:0;height:${fam.h * 100}%;aspect-ratio:1/2;overflow:visible;visibility:hidden`;
+    const body = make('g', {}, svg), D = () => make('g', { transform: DT }, body);
+    const long = top === 'dress' || top === 'frill', dark = mixHex(c, 0, .45);
+    // 슈퍼맨 망토: 날 때만 (몸 맨 뒤)
+    const cape = make('g', { display: 'none' }, body);
+    make('path', { d: 'M84,126 L116,126 L136,188 Q118,180 100,190 Q82,180 64,188 Z', ...SO('#fa5252'), transform: DT }, cape);
+    // 뒷머리
+    let g = D();
+    const hp = (d, p = g) => make('path', { d, ...SO(H) }, p), dome = () => make('ellipse', { cx: 100, cy: 72, rx: 57, ry: 55, ...SO(H) }, g);
+    switch (L.hair) {
+      case 'bob': hp('M42,78 C38,14 162,14 158,78 L162,132 Q152,142 140,132 L60,132 Q48,142 38,132 Z'); break;
+      case 'braid': hp('M44,76 C40,14 160,14 156,76 L158,126 Q100,138 42,126 Z'); break;
+      case 'long': sway(hp('M44,76 C40,14 160,14 156,76 L164,176 Q150,184 138,172 L134,140 L66,140 L62,172 Q50,184 36,176 Z'), 100, 60, .4); break;
+      case 'hime': sway(hp('M44,76 C40,14 160,14 156,76 L160,182 L40,182 Z'), 100, 60, .3); break;
+      case 'wavy': sway(hp('M44,76 C40,14 160,14 156,76 C172,108 150,130 168,158 C172,176 152,188 140,174 L134,140 L66,140 L60,174 C48,188 28,176 32,158 C50,130 28,108 44,76 Z'), 100, 60, .4); break;
+      case 'buns': for (const x of [50, 150]) { make('circle', { cx: x, cy: 34, r: 21, ...SO(H) }, g); sdThin(g, `M${x - 8},30 Q${x},22 ${x + 8},32`, 1.6); } dome(); break;
+      case 'twintail': case 'pigtails': {
+        const low = L.hair === 'pigtails';
+        for (const f of [d => d, flip]) {
+          const t = make('g', {}, g), [x] = f(`${low ? 58 : 60},`).split(','), y = low ? 102 : 54;
+          hp(f(low ? 'M56,96 C22,104 18,152 32,174 C40,150 48,128 64,110 Z' : 'M58,48 C6,36 -8,130 22,178 C34,140 42,100 68,70 Z'), t);
+          sway(t, +x, y, 1.3);
+        }
+        dome();
+        for (const f of [d => d, flip]) { const [x] = f(`${low ? 58 : 60},`).split(','); make('circle', { cx: +x, cy: low ? 102 : 54, r: 6.5, ...SO(low ? '#ffd43b' : '#ff6b6b', 2.5) }, g); }
+        break;
+      }
+      default: dome();
+    }
+    const bags = [];
+    if (L.bag === 'backpack') bags.push(make('rect', { x: 76, y: 128, width: 48, height: 38, rx: 10, ...SO(L.bagColor), display: 'none' }, D()));
+    if (top === 'cape') sway(make('path', { d: 'M82,124 L118,124 L136,184 Q100,190 64,184 Z', ...SO(dark) }, D()), 100, 124, .6); // 마법사 망토
+    // 다리·신발 (아주 짧게). 반바지·긴바지는 다리에 붙어 같이 움직임
+    const pants = !long && L.bottom === 'pants', shorts = !long && L.bottom === 'shorts';
+    const thigh = (pants || shorts) && { from: -2, to: pants ? 8.5 : 6, w: 13, color: B }, shin = pants && { from: -1, to: 6, w: 12, color: B };
+    const legL = sdLimb(body, 8.5, 8.5, 10, thigh, shin), legR = sdLimb(body, 8.5, 8.5, 10, thigh, shin);
+    for (const leg of [legL, legR]) make('ellipse', { cx: 0, cy: 12.5, rx: 10.5, ry: 6.5, ...SO(L.shoeColor, 2.6) }, leg.end);
+    // 하의 → 상의
+    g = D();
+    const tee = color => make('path', { d: 'M83,124 Q100,121 117,124 L121,168 L79,168 Z', ...SO(color) }, g);
+    const neck = () => sdThin(g, 'M93,123 Q100,128 107,123', 2);
+    if (L.bottom === 'skirt' && !long) {
+      const s = make('g', {}, g);
+      make('path', { d: 'M79,158 L121,158 L132,182 Q100,188 68,182 Z', ...SO(B) }, s);
+      for (const x of [-14, -5, 5, 14]) sdThin(s, `M${100 + x * .6},160 L${100 + x},184`, 1.4);
+      sway(s, 100, 158, .8);
+    } else if (!long) make('path', { d: 'M78,160 L122,160 L122,172 L78,172 Z', ...SO(B) }, g); // 바지 허리
+    switch (top) {
+      case 'dress': case 'frill': {
+        const s = make('g', {}, g);
+        if (top === 'frill') for (let x = -26; x <= 26; x += 8.6) make('circle', { cx: 100 + x, cy: 183 + 2 * (1 - (x / 30) ** 2), r: 5, ...SO('#fff', 2) }, s);
+        make('path', { d: 'M84,124 Q100,121 116,124 L118,140 L130,180 Q100,187 70,180 L82,140 Z', ...SO(c) }, s);
+        if (top === 'frill') { make('path', { d: 'M90,123 L100,133 L110,123 Q100,120 90,123 Z', ...SO('#fff', 2) }, s); make('circle', { cx: 100, cy: 146, r: 5, ...SO('#ffd43b', 2) }, s); make('circle', { cx: 100, cy: 146, r: 2, fill: '#e64980' }, s); }
+        else sdThin(s, 'M91,122 Q100,130 109,122', 2);
+        sway(s, 100, 124, .45);
+        break;
+      }
+      case 'tank': make('path', { d: 'M86,126 L114,126 L118,162 L82,162 Z', ...SO(c) }, g); for (const x of [-11, 11]) sdThin(g, `M${100 + x},126 L${100 + x * 1.05},120`, 3); break;
+      case 'suspenders': tee(c); neck(); for (const s of [-1, 1]) { sdFat(g, `M${100 + s * 9},125 L${100 + s * 10},162`, B, 3.5); make('circle', { cx: 100 + s * 10, cy: 158, r: 2, fill: '#ffd43b', stroke: SD_INK, 'stroke-width': 1 }, g); } break;
+      case 'overalls': tee(c); neck();
+        make('path', { d: 'M86,138 L114,138 L116,164 L84,164 Z', ...SO(B) }, g);
+        for (const s of [-1, 1]) { sdFat(g, `M${100 + s * 13},125 L${100 + s * 12},140`, B, 3.5); make('circle', { cx: 100 + s * 11, cy: 142, r: 2.2, fill: SD_INK }, g); }
+        make('rect', { x: 92, y: 145, width: 16, height: 10, rx: 2, ...SO(mixHex(B, 255, .2), 2) }, g); break;
+      case 'sailor': tee(c); make('path', { d: 'M86,123 L100,142 L114,123 L119,131 L100,150 L81,131 Z', ...SO(c, 2.4) }, g); sdThin(g, 'M84,127 L100,146 L116,127', 1.6);
+        make('path', { d: 'M93,141 L107,141 L100,152 Z M100,141 L92,158 M100,141 L108,158', ...SO('#fa5252', 2.2) }, g); break;
+      case 'jacket': tee('#fff'); make('path', { d: 'M83,124 L94,123 L93,168 L79,168 Z M117,124 L106,123 L107,168 L121,168 Z', ...SO(c) }, g); break;
+      case 'cape': tee(c); make('path', { d: 'M80,124 Q100,140 120,124 L124,134 Q100,150 76,134 Z', ...SO(dark) }, g); make('circle', { cx: 100, cy: 139, r: 3, ...SO('#ffd43b', 1.6) }, g); break;
+      case 'coat': {
+        const s = make('g', {}, g);
+        make('path', { d: 'M83,124 Q100,121 117,124 L128,180 L72,180 Z', ...SO(c) }, s);
+        make('path', { d: 'M93,123 L107,123 L106,166 L94,166 Z', ...SO('#fff', 2) }, s);
+        make('path', { d: 'M98,126 L102,126 L103,148 L100,152 L97,148 Z', ...SO('#495057', 1.6) }, s);
+        make('path', { d: 'M83,124 L93,123 L90,140 Z M117,124 L107,123 L110,140 Z', ...SO(mixHex(c, 0, .2), 2) }, s);
+        sway(s, 100, 124, .35);
+        break;
+      }
+      default: tee(c); neck();
+    }
+    if (L.bag === 'backpack') { const s = make('g', { display: 'none' }, g); for (const x of [-11, 11]) sdFat(s, `M${100 + x},125 L${100 + x * 1.1},152`, mixHex(L.bagColor, 0, .2), 3.5); bags.push(s); }
+    if (L.bag === 'shoulder') {
+      const s = make('g', { display: 'none' }, g);
+      sdFat(s, 'M85,125 L116,158', mixHex(L.bagColor, 0, .3), 3);
+      make('rect', { x: 108, y: 152, width: 20, height: 15, rx: 3, ...SO(L.bagColor, 2.4) }, s);
+      bags.push(s);
+    }
+
+    // 머리. 프로필 사진을 쓰면 그린 얼굴·앞머리 대신 동그란 사진
+    const head = D(), smile = make('g', {}, head);
+    make('path', { d: 'M50,74 C50,30 150,30 150,74 C150,112 128,128 100,128 C72,128 50,112 50,74 Z', ...SO(SD_SKIN) }, smile);
+    for (const s of [-1, 1]) {
+      const cx = 100 + s * 26, cy = 99;
+      make('ellipse', { cx: 100 + s * 36, cy: 114, rx: 9, ry: 5, fill: '#ff8fa3', opacity: .5 }, smile); // 볼터치
+      for (let i = -1; i <= 1; i++) make('path', { d: `M${100 + s * 36 + i * 4 - 1},116 l2,-4`, stroke: '#e8667f', 'stroke-width': 1.3, 'stroke-linecap': 'round' }, smile);
+      if (L.expr === 'wink' && s > 0) { sdThin(smile, `M${cx - 8},${cy - 5} L${cx + 4},${cy} L${cx - 8},${cy + 5}`, 3.4); continue; }
+      make('ellipse', { cx, cy, rx: 9, ry: 10.5, fill: '#fff' }, smile);
+      make('ellipse', { cx, cy: cy + 1, rx: 7.8, ry: 9.5, fill: EYES[L.eye] || EYES.brown }, smile);
+      make('ellipse', { cx, cy: cy - 3.5, rx: 7.2, ry: 5, fill: '#000', opacity: .35 }, smile); // 눈동자 위쪽 그늘
+      make('ellipse', { cx, cy: cy + .5, rx: 3.6, ry: 4.8, fill: '#1d130c' }, smile);
+      make('ellipse', { cx, cy: cy + 6, rx: 4.5, ry: 2.2, fill: '#fff', opacity: .35 }, smile);
+      make('circle', { cx: cx + 3, cy: cy - 4, r: 3, fill: '#fff' }, smile);
+      make('circle', { cx: cx - 3, cy: cy + 4, r: 1.4, fill: '#fff' }, smile);
+      sdThin(smile, `M${cx - 10},${cy - 6} Q${cx},${cy - 14} ${cx + 10},${cy - 6} l${s * 2.5},-2.5`, 3.6); // 속눈썹
+      sdThin(smile, `M${cx - 4},${cy + 11.5} Q${cx},${cy + 12.5} ${cx + 4},${cy + 11.5}`, 1.2);
+    }
+    const mouth = { open: ['M94,113 Q100,124 106,113 Z', '#e03131'], cat: ['M93,113 Q96.5,118 100,113 Q103.5,118 107,113', 'none'] }[L.expr] || ['M95,113 Q100,118 105,113', 'none'];
+    make('path', { d: mouth[0], ...SO(mouth[1], 2.2) }, smile);
+    hp({ hime: 'M44,106 C38,10 162,10 156,106 L148,106 L148,80 Q100,84 52,80 L52,106 Z',
+         spiky: 'M44,100 L34,58 L18,42 L44,40 L38,14 L66,26 L76,-2 L94,20 L112,-4 L120,22 L146,8 L144,36 L174,36 L160,60 L156,100 ' + CLUMPS }[L.hair] || 'M44,100 C38,10 162,10 156,100 ' + CLUMPS, smile);
+    if (L.hair === 'hime') for (const f of [d => d, flip]) hp(f('M44,100 L42,142 L58,142 L58,96 Z'), smile); // 옆머리
+    if (L.hair === 'side') for (const f of [d => d, flip]) hp(f('M46,90 C40,110 42,130 50,144 C56,130 58,110 58,92 Z'), smile);
+    if (L.hair !== 'spiky') {
+      for (const d of ['M100,26 Q96,46 100,62', 'M76,32 Q68,50 76,64', 'M124,32 Q132,50 124,64']) sdThin(smile, d, 1.4); // 머리결
+      for (const d of ['M62,46 Q70,34 82,30', 'M90,26 Q100,24 110,26', 'M118,30 Q130,34 138,46']) make('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: .45 }, smile); // 윤기
+    }
+    const clipId = `face-${fam.id}`;
+    make('circle', { cx: 100, cy: 82, r: 47 }, make('clipPath', { id: clipId }, make('defs', {}, svg)));
+    const face = make('image', { x: 53, y: 35, width: 94, height: 94, 'clip-path': `url(#${clipId})`, preserveAspectRatio: 'xMidYMid slice', display: 'none' }, head);
+    if (L.glasses !== 'none') {
+      for (const s of [-1, 1]) make('circle', { cx: 100 + s * 26, cy: 99, r: 14, fill: L.glasses === 'sun' ? '#212529' : '#fff', 'fill-opacity': L.glasses === 'sun' ? .9 : .25, stroke: SD_INK, 'stroke-width': 3 }, head);
+      sdThin(head, 'M88,97 Q100,91 112,97', 3);
+    }
+    const hat = {
+      ribbon: () => { make('path', { d: 'M100,22 L70,6 L72,38 Z M100,22 L130,6 L128,38 Z', ...SO('#ff6b6b') }, head); make('circle', { cx: 100, cy: 22, r: 7, ...SO('#e03131') }, head); },
+      straw: () => { make('ellipse', { cx: 100, cy: 30, rx: 64, ry: 11, ...SO('#f3dba8') }, head); make('path', { d: 'M66,30 C66,-6 134,-6 134,30 Z', ...SO('#f3dba8') }, head); make('path', { d: 'M66,22 Q100,30 134,22 L134,30 Q100,36 66,30 Z', ...SO('#f06595', 2.2) }, head); },
+      headband: () => sdFat(head, 'M48,66 Q100,46 152,66', '#fa5252', 9),
+      witch: () => { make('ellipse', { cx: 100, cy: 28, rx: 64, ry: 11, ...SO('#3b5bdb') }, head); make('path', { d: 'M66,26 L106,-34 L134,26 Z', ...SO('#3b5bdb') }, head); make('path', { d: 'M68,18 L132,18 L134,26 L66,26 Z', ...SO('#ffd43b', 2.2) }, head); for (const [x, y] of [[96, 2], [112, -10]]) make('circle', { cx: x, cy: y, r: 2, fill: '#ffd43b' }, head); },
+      beret: () => { make('ellipse', { cx: 100, cy: 24, rx: 58, ry: 19, ...SO('#c9a27c') }, head); hp('M98,6 L100,-2 L104,6', head); },
+    }[L.hat];
+    if (hat) hat();
+    // 땋은 머리: 오른쪽 어깨 앞으로
+    if (L.hair === 'braid') {
+      const b = make('g', {}, D()); // 흔들림(transform)이 DT 를 덮어쓰지 않게 한 겹 안쪽
+      for (let i = 0; i < 6; i++) make('ellipse', { cx: 140 + i * 1.6, cy: 122 + i * 9, rx: 8 - i * .5, ry: 6.5, ...SO(H) }, b);
+      make('circle', { cx: 149, cy: 176, r: 4.5, ...SO('#ff6b6b', 2.4) }, b);
+      sway(b, 140, 116, 1.2);
+    }
+    // 삐침 머리 한 가닥: pose 에서 살랑살랑 (캐릭터 좌표 0,3.5 를 축으로)
+    const tuft = L.hair === 'short' && L.hat === 'none' ? make('g', {}, body) : null;
+    if (tuft) make('path', { d: 'M98,16 C90,-4 116,-10 118,4 C112,-2 102,2 106,16 Z', ...SO(H), transform: DT }, tuft);
+    const crown = make('path', { d: 'M-9,4 L-10,-8 L-5,-2 L0,-11 L5,-2 L10,-8 L9,4 Z', ...SO('#FFD43B', 1.3), display: 'none' }, body);
+
+    // 팔: 머리 앞 (번쩍 들어도 안 가려짐). 반팔은 위팔 일부, 재킷·코트는 손목까지
+    const sl = long || top === 'tank' ? [null, null] : top === 'jacket' || top === 'coat' ? [{ to: 14, w: 13, color: c }, { to: 9, w: 12, color: c }] : [{ to: top === 'cape' ? 8 : 9, w: 13, color: top === 'cape' ? dark : c }, null];
+    const armL = sdLimb(body, 14, 13, 9, ...sl), armR = sdLimb(body, 14, 13, 9, ...sl);
+    // 손에 든 가방(오른손)·물건(왼손): 팔을 어떻게 움직여도 곧게 (pose 에서 회전을 되돌림)
+    const holder = arm => { const h = make('g', { display: 'none' }, arm.lower); return [h, make('g', { transform: SK }, h)]; };
+    let handBag = null;
+    if (L.bag === 'briefcase' || L.bag === 'handbag') {
+      const [h, p] = holder(armR); handBag = h; bags.push(h);
+      if (L.bag === 'briefcase') { sdThin(p, 'M-5,6 v-5 h10 v5', 2.4); make('rect', { x: -12, y: 5, width: 24, height: 16, rx: 3, ...SO(L.bagColor, 2.6) }, p); sdThin(p, 'M-12,11 h24', 1.6); }
+      else { sdThin(p, 'M-5,8 Q0,-4 5,8', 2.2); make('rect', { x: -8, y: 6, width: 16, height: 12, rx: 3, ...SO(L.bagColor, 2.6) }, p); }
+    }
+    let held = null;
+    if (L.item !== 'none') {
+      const [h, p] = holder(armL); held = h; show(h, true);
+      if (L.item === 'icecream') { make('path', { d: 'M-5,-4 L5,-4 L0,10 Z', ...SO('#f4c27a', 2.2) }, p); make('circle', { cx: 0, cy: -9, r: 7, ...SO('#ff922b', 2.2) }, p); }
+      else if (L.item === 'wand') { sdFat(p, 'M0,12 L0,-30', '#ffd43b', 3); make('circle', { cx: 0, cy: -38, r: 8, ...SO('#ffd43b', 2.6) }, p); make('circle', { cx: 0, cy: -38, r: 4, fill: '#f06595' }, p); }
+      else if (L.item === 'phone') { make('rect', { x: -6, y: -16, width: 12, height: 20, rx: 2, ...SO('#495057', 2.4) }, p); make('rect', { x: -3.5, y: -13, width: 7, height: 13, fill: '#74c0fc' }, p); }
+      else if (L.item === 'magnifier') { sdFat(p, 'M0,4 L4,-10', '#8d5524', 3); make('circle', { cx: 6, cy: -18, r: 8, ...SO('#d0ebff', 2.6) }, p); }
+    }
+    for (const arm of [armL, armR]) make('circle', { cx: 0, cy: 13, r: 6.5, ...SO(SD_SKIN, 2.6) }, make('g', { transform: SK }, arm.lower)); // 손 (든 것 위로)
+    const hit = make('rect', { x: -30, y: 0, width: 60, height: 112, fill: 'transparent' }, svg);
+    hit.style.cssText = 'pointer-events:none;cursor:pointer';
+    parent.append(svg);
+    return { svg, hit, lookKey: JSON.stringify(look || {}), style: 'sd', tuft, cape, body, armL, armR, legL, legR, h: fam.h, id: fam.id, fam, sways, bags, handBag, held, face, smile, crown };
+  }
+  const figure = (fam, look, parent = stage) => (STYLE === 'sd' ? figureSd : figureFlat)(fam, look, parent);
 
   // 춤 동작: 위상 p 에서 관절 각도(도)와 몸 들썩임(bob)·기울기(tilt)
   // 어깨 ls/rs·엉덩이 lh/rh: 0 = 아래로 곧게, + = 바깥쪽으로 들어 올림
@@ -257,12 +462,13 @@
       const t = performance.now() / 1000;
       for (const w of f.sways) w.el.setAttribute('transform', `rotate(${w.k * (-.7 * m.tilt + 3 * sin(t * 3.2 + w.ph) + Math.min(abs(m.bob), 20) * .25 * sin(t * 9 + w.ph))} ${w.x} ${w.y})`);
     }
-    setLimb(f.armL, -6, SHOULDER - 1, 1, m.ls, m.le); // 어깨는 옷 가장자리에서
-    setLimb(f.armR, 6, SHOULDER - 1, -1, m.rs, m.re);
-    setLimb(f.legL, -3, HIP, 1, m.lh, -m.lk);
-    setLimb(f.legR, 3, HIP, -1, m.rh, -m.rk);
+    setLimb(f.armL, -SX, SHOULDER - 1, 1, m.ls, m.le); // 어깨는 옷 가장자리에서
+    setLimb(f.armR, SX, SHOULDER - 1, -1, m.rs, m.re);
+    setLimb(f.legL, -LX, HIP, 1, m.lh, -m.lk);
+    setLimb(f.legR, LX, HIP, -1, m.rh, -m.rk);
     // 오른팔은 -(어깨+팔꿈치) 만큼, 몸은 tilt 만큼 돌아가 있으니 그만큼 되돌려야 가방이 곧게 늘어짐
-    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 15) rotate(${m.rs + m.re - m.tilt - (m.roll || 0)})`);
+    if (f.handBag) f.handBag.setAttribute('transform', `translate(0 ${ARM2}) rotate(${m.rs + m.re - m.tilt - (m.roll || 0)})`);
+    if (f.held) f.held.setAttribute('transform', `translate(0 ${ARM2}) rotate(${-(m.ls + m.le) - m.tilt - (m.roll || 0)})`); // 왼손에 든 것은 늘 위로
   }
 
   const show = (el, on) => el && el.setAttribute('display', on ? 'inline' : 'none');
@@ -274,7 +480,8 @@
     if (use) f.face.setAttribute('href', photo);
     show(f.face, use); show(f.smile, !use);
   };
-  window.dancerPreview = (box, id, look, photo) => {
+  window.dancerPreview = (box, id, look, photo, style) => {
+    if (style) setStyle(style);
     box.replaceChildren();
     previewFig = figure(FAMILY.find(f => f.id === id), look, box);
     previewFig.svg.style.cssText = 'height:100%;aspect-ratio:1/2;overflow:visible';
@@ -284,7 +491,7 @@
     if (!window.dancerPreview.running) { window.dancerPreview.running = true; tick(); }
     else pose(previewFig, MOVES.wave(0));
   };
-  window.dancerPreview.defaults = id => lookOf(id, {});
+  window.dancerPreview.defaults = (id, style) => { if (style) setStyle(style); return lookOf(id, {}); };
   if (window.DANCERS_PREVIEW_ONLY) return; // 관리 화면: 춤추는 무대는 띄우지 않음
 
   const dancers = FAMILY.map(f => figure(f));
@@ -303,19 +510,22 @@
 
   // 홈 화면이 가족 정보를 불러오면 부름: 얼굴 사진, 생일 왕관·폭죽, 평일 가방
   // shortcut: 날짜는 이 함수가 불릴 때 기준, 페이지를 자정 넘어 켜 두면 새로고침해야 바뀜
-  window.updateDancers = ({ profiles = {}, holidays = {} }) => {
+  window.updateDancers = ({ profiles = {}, holidays = {}, charStyle }) => {
+    const all = !!charStyle && charStyle !== STYLE; // 관리자가 그림체를 바꿨으면 모두 새로 그림
+    if (all) setStyle(charStyle);
     const t = new Date(), pad = n => String(n).padStart(2, '0');
     const today = `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`;
     const weekday = t.getDay() !== 0 && t.getDay() !== 6 && !holidays[today];
     let anyBirthday = false;
     for (const f of dancers) {
       const p = profiles[f.id] || {};
-      if (JSON.stringify(p.look || {}) !== f.lookKey) restyle(f, p.look);
-      setFace(f, p.photo, p.look);
+      const look = p[STYLE === 'sd' ? 'lookSd' : 'look']; // 그림체마다 꾸민 모습이 따로 저장됨
+      if (all || JSON.stringify(look || {}) !== f.lookKey) restyle(f, look);
+      setFace(f, p.photo, look);
       const bday = !!p.birth && p.birth.slice(5) === today.slice(5);
       anyBirthday ||= bday;
       show(f.crown, bday);
-      const picked = !!(p.look && p.look.bag); // 직접 고른 가방은 주말에도 듦
+      const picked = !!(look && look.bag); // 직접 고른 가방은 주말에도 듦
       f.bags.forEach(b => show(b, weekday || picked));
     }
     if (anyBirthday) fireworks();
@@ -411,7 +621,7 @@
   }
   const HEART = '<svg viewBox="-13 -12 26 24" width="100%" height="100%"><path d="M0,10 C-15,0 -11,-13 0,-4 C11,-13 15,0 0,10 Z" fill="#ff6b8b" stroke="#c2255c" stroke-width="2"/></svg>';
   const STAR = '<svg viewBox="-10 -10 20 20" width="100%" height="100%"><path d="M0,-9 L2.5,-2.5 L9,0 L2.5,2.5 L0,9 L-2.5,2.5 L-9,0 L-2.5,-2.5 Z" fill="#FFE066" stroke="#f59f00" stroke-width="1.2"/></svg>';
-  const headAt = f => ({ x: f.x, y: (120 - 14 + (f.cur ? f.cur.bob : 0)) * scaleOf(f) });
+  const headAt = f => ({ x: f.x, y: (120 - HEADY + (f.cur ? f.cur.bob : 0)) * scaleOf(f) });
 
   function startMagic(t) {
     if (fourDueAt - t < 10) { nextMagicAt = t + 5; return; } // 곧 넷이 손잡을 때라 마법은 잠깐 미룸
@@ -440,7 +650,7 @@
   function magicStep(f, t, dt) {
     const g = f.magic, s = t - g.t0;
     let m, done = false;
-    if (g.type === 'snow') { // 하늘에 두 팔을 휘저으며 주문 → 반짝반짝 → 눈이 펑펑
+    if (g.type === 'snow') { // 하늘에 두 팔을 휘저으며 주문 → 반짝반짝 → 눈·벚꽃·하트·별이 펑펑
       f.dir = f.facing < 0 ? -1 : 1;
       f.vel = ease(f.vel, 0, 6, dt);
       const w1 = sin(s * 14), w2 = sin(s * 9);
@@ -454,7 +664,7 @@
             [{ transform: 'scale(0) rotate(0deg)', opacity: 0 }, { transform: 'scale(1.2) rotate(90deg)', opacity: 1, offset: .4 }, { transform: 'scale(0) rotate(180deg)', opacity: 0 }], 900 + i * 120);
         }
       }
-      if (!g.fired && s > 1.3) { g.fired = true; letItSnow(); }
+      if (!g.fired && s > 1.3) { g.fired = true; letItSnow(pick(['snow', 'petal', 'heart', 'star'])); }
       done = s > 2.2;
     } else if (g.type === 'heart') { // 손으로 하트를 만들었다가 → 상대에게 하트 세 개를 휙휙 → 받은 사람은 폴짝
       const tgt = g.target;
@@ -466,7 +676,7 @@
       g.sent = g.sent || 0;
       if (s > .7 + g.sent * .18 && g.sent < 3) {
         g.sent++;
-        const k = scaleOf(f), from = { x: f.x + f.dir * 16 * k, y: (120 - 34) * k }, to = headAt(tgt);
+        const k = scaleOf(f), from = { x: f.x + f.dir * 16 * k, y: (120 - SHOULDER - 2) * k }, to = headAt(tgt);
         const dx = to.x - from.x, dy = to.y - from.y, arc = .35 * abs(dx) + 40;
         fx(from.x, from.y, 24 * k, HEART, [
           { transform: 'translate(0,0) scale(.3)', opacity: 1 },
@@ -501,10 +711,28 @@
     return { m, done };
   }
 
-  // 눈: 화면 위에서 하얀 눈송이가 살랑살랑 내림 (8초 동안 내리고, 다 떨어지면 사라짐)
-  let snowCanvas = null, snowUntil = 0;
-  function letItSnow() {
+  // 화면 위에서 살랑살랑 내림: snow 눈송이 / petal 벚꽃잎 / heart 하트 / star 별 (8초 동안 내리고, 다 떨어지면 사라짐)
+  let snowCanvas = null, snowUntil = 0, snowKind = 'snow';
+  const FALL = {
+    snow: (ctx, r) => { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#74c0fc'; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); },
+    petal: (ctx, r) => { // 끝이 살짝 갈라진 분홍 꽃잎
+      ctx.fillStyle = '#ffc9de'; ctx.strokeStyle = '#f783ac';
+      ctx.beginPath(); ctx.moveTo(0, r * 1.3); ctx.quadraticCurveTo(-r * 1.4, 0, -r * .5, -r * 1.3); ctx.lineTo(0, -r * .8); ctx.lineTo(r * .5, -r * 1.3); ctx.quadraticCurveTo(r * 1.4, 0, 0, r * 1.3); ctx.fill(); ctx.stroke();
+    },
+    heart: (ctx, r) => {
+      ctx.fillStyle = '#ff6b8b'; ctx.strokeStyle = '#c2255c';
+      ctx.beginPath(); ctx.moveTo(0, r); ctx.bezierCurveTo(-r * 1.6, 0, -r * 1.1, -r * 1.4, 0, -r * .4); ctx.bezierCurveTo(r * 1.1, -r * 1.4, r * 1.6, 0, 0, r); ctx.fill(); ctx.stroke();
+    },
+    star: (ctx, r) => {
+      ctx.fillStyle = '#FFE066'; ctx.strokeStyle = '#f59f00';
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, d = i % 2 ? r * .45 : r * 1.2; ctx.lineTo(Math.cos(a) * d, Math.sin(a) * d); }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    },
+  };
+  function letItSnow(kind = 'snow') {
     snowUntil = performance.now() + 8000;
+    snowKind = kind; // 이미 내리는 중이면 이제부터 이걸로 (떨어지는 것들은 그대로)
     if (snowCanvas) return;
     const cv = snowCanvas = document.createElement('canvas');
     cv.setAttribute('aria-hidden', 'true');
@@ -518,12 +746,14 @@
       if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
-      if (ms < snowUntil) for (let i = 0; i < w / 400 * 60 * dt; i++) flakes.push({ x: rand(0, w), y: -10, r: rand(2, 5.5), vy: rand(40, 95), a: rand(10, 30), ph: rand(0, 6) });
+      if (ms < snowUntil) for (let i = 0; i < w / 400 * 60 * dt; i++) flakes.push({ kind: snowKind, x: rand(0, w), y: -10, r: rand(2, 5.5) * (snowKind === 'snow' ? 1 : 1.3), vy: rand(40, 95), a: rand(10, 30), ph: rand(0, 6), rot: rand(0, 6), vr: rand(-2, 2) });
       flakes = flakes.filter(fl => fl.y < h + 10);
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = '#74c0fc'; ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.2;
       for (const fl of flakes) {
-        fl.y += fl.vy * dt; fl.ph += dt * 1.5;
-        ctx.beginPath(); ctx.arc(fl.x + fl.a * sin(fl.ph), fl.y, fl.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        fl.y += fl.vy * dt; fl.ph += dt * 1.5; fl.rot += fl.vr * dt; // 꽃잎·별은 빙글빙글
+        ctx.save(); ctx.translate(fl.x + fl.a * sin(fl.ph), fl.y); ctx.rotate(fl.rot);
+        FALL[fl.kind](ctx, fl.r);
+        ctx.restore();
       }
       if (ms < snowUntil || flakes.length) requestAnimationFrame(tick);
       else { cv.remove(); snowCanvas = null; }
@@ -532,7 +762,6 @@
 
   // ---- 가끔 2~4명이 나란히 서서 손잡고 춤추기 ----
   // 모이는 동안은 각자 자리(slotX)로 걸어가고, 다 모이면 같은 박자로 발을 구르며 함께 좌우로 흔들림
-  const ARM1 = 16, ARM2 = 15;                                  // 위팔·아래팔 (limb 과 같은 길이)
   const scaleOf = f => stage.clientHeight * f.h / 120;         // 캐릭터 좌표 1 = 몇 px
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   // 손잡고 추는 춤 (다리·들썩임만, 팔은 옆 사람 손을 잡음). i = 줄에서 몇 번째
@@ -558,7 +787,7 @@
     members.forEach(f => { if (f.waiting) enter(f); });
     members.sort((a, b) => a.x - b.x);
     // 이웃끼리 어깨 사이 = 양쪽 어깨폭 + 팔 길이의 70% 씩 (팔을 조금 굽혀 손이 닿는 거리)
-    const gaps = members.slice(1).map((f, i) => { const a = members[i]; return (6 + .7 * (ARM1 + ARM2)) * (scaleOf(a) + scaleOf(f)); });
+    const gaps = members.slice(1).map((f, i) => { const a = members[i]; return (SX + GAP * (ARM1 + ARM2)) * (scaleOf(a) + scaleOf(f)); });
     const total = gaps.reduce((x, y) => x + y, 0), margin = Math.max(...members.map(widthOf));
     const cx = total + 2 * margin < innerWidth ? clamp(rand(.3, .7) * innerWidth, total / 2 + margin, innerWidth - total / 2 - margin) : innerWidth / 2;
     let x = cx - total / 2;
@@ -580,7 +809,7 @@
     return [(phi - alpha) * 180 / Math.PI, (Math.PI - beta) * 180 / Math.PI];
   }
   // 어깨 위치(px): x 는 화면, y 는 무대 바닥에서 위로. side -1 = 왼쪽 어깨, +1 = 오른쪽
-  const shoulderAt = (f, side) => { const k = scaleOf(f); return { x: f.x + side * 6 * k, y: (120 - (SHOULDER - 1) + f.cur.bob) * k }; };
+  const shoulderAt = (f, side) => { const k = scaleOf(f); return { x: f.x + side * SX * k, y: (120 - (SHOULDER - 1) + f.cur.bob) * k }; };
   // 왼쪽 사람 A 의 오른손과 오른쪽 사람 B 의 왼손이 만날 곳: 둘 다 닿는 높이 중 낮은 쪽 (팔이 살짝 늘어지게)
   function meetPoint(A, B) {
     const a = shoulderAt(A, 1), b = shoulderAt(B, -1);
