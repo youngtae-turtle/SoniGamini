@@ -10,9 +10,7 @@ const MAX_PHOTO_CHARS = 300 * 1024; // 브라우저에서 256px JPEG로 줄여 �
 const MAX_INTRO = 200;
 const MAX_NAME = 20;
 const MAX_EVENT_TEXT = 100;
-const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤', '요청']; // '요청'이면 wishKind + wish 를 함께 받음
-const WISH_KINDS = ['먹고', '가고', '갖고', '기타'];
-const MAX_WISH = 60;
+const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤']; // 요청은 한마디(say)로 대체
 const MAX_SAY = 40;
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
@@ -99,7 +97,7 @@ function saveProfile_({ user, who, name, birth, intro, photo }) {
     const all = loadProfiles_();
     const prev = all[who] || {};
     all[who] = {
-      ...prev, // 기분·요청은 그대로 둠
+      ...prev, // 기분·한마디는 그대로 둠
       name: String(name || '').trim().slice(0, MAX_NAME),
       birth: birth || '',
       intro: String(intro || '').slice(0, MAX_INTRO),
@@ -122,16 +120,13 @@ function translate_({ text, from, to }) {
 }
 
 // 기분은 본인만 바꿈. mood 가 비면 기분 지우기
-function saveMood_({ user, mood, wishKind, wish }) {
+function saveMood_({ user, mood }) {
   mood = String(mood || '');
   if (mood && !MOODS.includes(mood)) throw new Error('알 수 없는 기분이에요');
-  const isWish = mood === '요청';
-  wish = isWish ? String(wish || '').trim().slice(0, MAX_WISH) : '';
-  if (isWish && !WISH_KINDS.includes(wishKind)) throw new Error('무엇을 요청할지 골라주세요');
-  if (isWish && !wish) throw new Error('요청 내용을 적어주세요');
   return withLock_(() => {
     const all = loadProfiles_();
-    all[user] = { ...(all[user] || {}), mood, wishKind: isWish ? wishKind : '', wish, moodAt: Date.now() };
+    const { wish, wishKind, ...rest } = all[user] || {}; // 예전 '요청' 내용은 지움
+    all[user] = { ...rest, mood, moodAt: Date.now() };
     saveProfiles_(all);
     return all;
   });
