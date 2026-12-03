@@ -16,7 +16,7 @@ const MAX_SAY = 40;
 const LOOK_OPTIONS = { hair: ['none', 'tuft', 'two', 'three', 'short', 'part', 'perm', 'long', 'braid', 'pigtails'],
   top: ['tshirt', 'longsleeve', 'tank', 'shirt', 'hoodie', 'leather', 'coat', 'dress'], bottom: ['shorts', 'pants', 'skirt'],
   shoes: ['sneakers', 'hightop', 'flats', 'heels'], hat: ['none', 'cap', 'bow'], glasses: ['none', 'round', 'sun'],
-  bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'] };
+  bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'], face: ['photo', 'drawn'] };
 const LOOK_COLORS = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagColor'];
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).

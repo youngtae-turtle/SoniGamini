@@ -1,7 +1,7 @@
 // 홈 화면 아래 30% 영역에서 졸라맨 가족 4명이 춤추며 왔다갔다 함 (장식용, 클릭은 그대로 통과)
 (() => {
   // 꾸미기: 관리 화면에서 각자 고른 look(프로필에 저장)이 기본 모습 위에 덮임
-  const BASE = { hair: 'short', hairColor: '#4a2c17', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoes: 'sneakers', shoeColor: '#ffffff', hat: 'none', glasses: 'none', bag: 'none', bagColor: '#8d5524' };
+  const BASE = { hair: 'short', hairColor: '#4a2c17', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoes: 'sneakers', shoeColor: '#ffffff', face: 'photo', hat: 'none', glasses: 'none', bag: 'none', bagColor: '#8d5524' };
   const FAMILY = [
     // h: 영역 높이 대비 키 (왕관 쓰고 점프할 여유를 남겨 1보다 작게). 기본 가방은 평일에만, 직접 고른 가방은 늘 듦
     { id: 'dad', h: .8, look: { hair: 'tuft', shoes: 'hightop', bag: 'briefcase' } },                                            // 아빠: 흰 반팔·반바지, 흰 농구화, 서류가방
@@ -261,11 +261,18 @@
   const show = (el, on) => el && el.setAttribute('display', on ? 'inline' : 'none');
   // 관리 화면 미리보기: box 안에 그 사람 졸라맨을 그려 제자리에서 손 흔들기. defaults: 기본 모습
   let previewFig = null;
-  window.dancerPreview = (box, id, look) => {
+  // 얼굴: 프로필 사진(face 'photo' 이고 사진이 있을 때) 또는 그린 졸라맨 얼굴
+  const setFace = (f, photo, look) => {
+    const use = !!photo && lookOf(f.id, look).face !== 'drawn';
+    if (use) f.face.setAttribute('href', photo);
+    show(f.face, use); show(f.smile, !use);
+  };
+  window.dancerPreview = (box, id, look, photo) => {
     box.replaceChildren();
     previewFig = figure(FAMILY.find(f => f.id === id), look, box);
     previewFig.svg.style.cssText = 'height:100%;aspect-ratio:1/2;overflow:visible';
     previewFig.bags.forEach(b => show(b, true));
+    setFace(previewFig, photo, look);
     const tick = () => { if (!previewFig) return; pose(previewFig, MOVES.wave(performance.now() / 300)); requestAnimationFrame(tick); };
     if (!window.dancerPreview.running) { window.dancerPreview.running = true; tick(); }
     else pose(previewFig, MOVES.wave(0));
@@ -297,8 +304,7 @@
     for (const f of dancers) {
       const p = profiles[f.id] || {};
       if (JSON.stringify(p.look || {}) !== f.lookKey) restyle(f, p.look);
-      if (p.photo) f.face.setAttribute('href', p.photo);
-      show(f.face, p.photo); show(f.smile, !p.photo);
+      setFace(f, p.photo, p.look);
       const bday = !!p.birth && p.birth.slice(5) === today.slice(5);
       anyBirthday ||= bday;
       show(f.crown, bday);
