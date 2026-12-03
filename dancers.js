@@ -237,6 +237,16 @@
                    lh: 15 + 10 * sin(p), lk: 30 + 15 * sin(p), rh: 15 - 10 * sin(p), rk: 30 - 15 * sin(p), bob: 3 * abs(sin(p * 2)), tilt: 14 * sin(p) }),
     robot: p => { const a = Math.tanh(3 * sin(p)) / Math.tanh(3); return { ls: 90, le: 90 * a, rs: 90, re: -90 * a, // 로봇 춤: 각지지만 끊기지 않게
                    lh: 10, lk: 5 + 5 * a, rh: 10, rk: 5 - 5 * a, bob: 1 + a, tilt: 0 }; },
+    floss: p => ({ ls: 40 + 35 * sin(p), le: 10, rs: 40 - 35 * sin(p), re: 10, // 두 팔을 같은 쪽으로 휙휙, 엉덩이는 반대로
+                   lh: 8 - 4 * sin(p), lk: 10, rh: 8 + 4 * sin(p), rk: 10, bob: 1.5 * abs(sin(p)), tilt: -9 * sin(p) }),
+    chicken: p => { const s = abs(sin(p * 2)); return { ls: 35 + 30 * s, le: -120, rs: 35 + 30 * s, re: -120, // 닭춤: 손은 겨드랑이, 팔꿈치 퍼덕퍼덕
+                   lh: 12, lk: 25 * s, rh: 12, rk: 25 * (1 - s), bob: 2 * s, tilt: 5 * sin(p) }; },
+    kick:  p => ({ ls: 45, le: -110, rs: 45, re: -110, // 캉캉: 허리에 손 얹고 다리 번갈아 차기
+                   lh: 5 + 50 * Math.max(0, sin(p)), lk: 0, rh: 5 + 50 * Math.max(0, -sin(p)), rk: 0, bob: 2 * abs(sin(p)), tilt: 6 * sin(p) }),
+    clap:  p => ({ ls: 135, le: 22 + 22 * sin(p * 2), rs: 135, re: 22 + 22 * sin(p * 2), // 머리 위에서 짝짝
+                   lh: 10, lk: 18 * abs(sin(p)), rh: 10, rk: 18 * abs(sin(p)), bob: 3 * abs(sin(p)), tilt: 0 }),
+    swim:  p => ({ ls: 70 + 65 * sin(p), le: 15, rs: 70 - 65 * sin(p), re: 15, // 자유형: 팔을 번갈아 크게 돌리기
+                   lh: 8 + 6 * sin(p * 2), lk: 12, rh: 8 - 6 * sin(p * 2), rk: 12, bob: 2 * abs(sin(p)), tilt: 5 * sin(p) }),
   };
 
   // 왼쪽 관절은 + 회전(시계방향 = 바깥쪽), 오른쪽은 거울처럼 - 회전
@@ -528,6 +538,14 @@
   const ARM1 = 16, ARM2 = 15;                                  // 위팔·아래팔 (limb 과 같은 길이)
   const scaleOf = f => stage.clientHeight * f.h / 120;         // 졸라맨 좌표 1 = 몇 px
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  // 손잡고 추는 춤 (다리·들썩임만, 팔은 옆 사람 손을 잡음). i = 줄에서 몇 번째
+  const GROUP_MOVES = {
+    stomp:  p => HOLD(p),                                                                              // 발 구르기
+    wave:   (p, i) => { const s = Math.max(0, sin(p * .7 - i * .9)); return { lh: 8, lk: 30 * s, rh: 8, rk: 30 * s, bob: 9 * s, tilt: 0 }; }, // 파도타기: 한 명씩 차례로 폴짝
+    bounce: p => { const s = abs(sin(p * .6)); return { lh: 10 * s, lk: 35 * s, rh: 10 * s, rk: 35 * s, bob: 11 * s, tilt: 0 }; },          // 다 같이 깡충
+    kick:   p => ({ lh: 5 + 45 * Math.max(0, sin(p * .8)), lk: 0, rh: 5 + 45 * Math.max(0, -sin(p * .8)), rk: 0, bob: 2 * abs(sin(p * .8)), tilt: 0 }), // 캉캉 줄
+    raise:  p => HOLD(p),                                                                              // 만세: 잡은 손을 다 같이 번쩍 (meetPoint 에서 손 높이)
+  };
   const HOLD = p => ({ lh: 10 + 8 * sin(p), lk: 30 * Math.max(0, sin(p)), rh: 10 - 8 * sin(p), rk: 30 * Math.max(0, -sin(p)), bob: 3 * abs(sin(p)), tilt: 0 });
   let group = null, nextGroupAt = now() + rand(8, 15);
   // 넷이 다 같이 손잡기는 적어도 30초에 한 번: 손을 잡은 때부터 21초 뒤에 다시 모이기 시작 (넓은 화면에서 모이는 데 몇 초 걸리므로 여유)
@@ -548,7 +566,7 @@
     const cx = total + 2 * margin < innerWidth ? clamp(rand(.3, .7) * innerWidth, total / 2 + margin, innerWidth - total / 2 - margin) : innerWidth / 2;
     let x = cx - total / 2;
     members.forEach((f, i) => { if (i) x += gaps[i - 1]; f.slotX = x; });
-    group = { members, phase: 0, sway: 0, formed: false, giveUpAt: t + 15 };
+    group = { members, phase: 0, sway: 0, up: 0, formed: false, giveUpAt: t + 15, dance: pick(Object.keys(GROUP_MOVES)) };
     members.forEach(f => { f.group = group; });
   }
   function endGroup() {
@@ -573,7 +591,7 @@
     const x = a.x + (b.x - a.x) * la / (la + lb);
     const va = Math.sqrt(Math.max(0, la * la - (x - a.x) ** 2)), vb = Math.sqrt(Math.max(0, lb * lb - (b.x - x) ** 2));
     const lo = Math.max(a.y - va, b.y - vb), hi = Math.min(a.y + va, b.y + vb);
-    return { x, y: lo <= hi ? lo + (hi - lo) * .25 : (a.y + b.y) / 2 };
+    return { x, y: lo <= hi ? lo + (hi - lo) * (.25 + .7 * group.up) : (a.y + b.y) / 2 }; // up: 만세할 때 닿는 데까지 높이
   }
   // 그 점에 손을 뻗는 팔 각도. 맨 끝 사람의 바깥 팔은 신나게 위로 흔듦
   function armTo(f, side, m) {
@@ -596,7 +614,8 @@
     if (!magicBusy && t >= nextMagicAt) startMagic(t);
     if (group) {
       group.phase += 5 * dt;
-      group.sway = 18 * sin(group.phase * .35);
+      group.sway = group.dance === 'kick' ? 0 : 18 * sin(group.phase * .35); // 캉캉은 제자리에서
+      group.up = group.dance === 'raise' && group.formed ? Math.max(0, sin(group.phase * .4)) : 0;
       if (!group.formed && group.members.every(f => !f.waiting && abs(f.slotX - f.x) < 6)) { group.formed = true; group.endAt = t + rand(7, 12); if (group.members.length === 4) fourDueAt = t + 21; }
       if (t > (group.formed ? group.endAt : group.giveUpAt)) endGroup();
     }
@@ -643,7 +662,7 @@
       if ((f.vel > 0 && f.x > innerWidth + w) || (f.vel < 0 && f.x < -w)) { leave(f); continue; }
       // 이동 중엔 다리가 걷는 속도에 맞춰 걸음 (발이 미끄러지지 않게), 팔·몸은 지금 춤 그대로
       f.stride = (f.stride || 0) + Math.abs(f.vel) / (w * .12) * dt;
-      const target = f.group && f.group.formed ? { ...MOVES.walk(0), ...HOLD(f.group.phase) } : MOVES[f.move](f.phase);
+      const target = f.group && f.group.formed ? { ...MOVES.walk(0), ...GROUP_MOVES[f.group.dance](f.group.phase, f.group.members.indexOf(f)) } : MOVES[f.move](f.phase);
       const walking = Math.min(Math.abs(f.vel) / 50, 1) * (1 - f.hold);
       if (walking > 0) { const wl = MOVES.walk(f.stride); for (const k of LEGS) target[k] += (wl[k] - target[k]) * walking; }
       if (f.bumpAt != null) { // 하트를 맞으면 기뻐서 폴짝
