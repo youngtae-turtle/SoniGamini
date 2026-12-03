@@ -13,9 +13,11 @@ const MAX_EVENT_TEXT = 100;
 const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤']; // 요청은 한마디(say)로 대체
 const MAX_SAY = 40;
 // 졸라맨 꾸미기: dancers.js 가 그릴 수 있는 것만 받음
-const LOOK_OPTIONS = { hair: ['none', 'tuft', 'short', 'long', 'braid', 'pigtails'], top: ['tshirt', 'dress'], bottom: ['shorts', 'pants', 'skirt'],
-  shoes: ['sneakers', 'hightop', 'flats', 'heels'], hat: ['none', 'cap', 'bow'], glasses: ['none', 'round', 'sun'] };
-const LOOK_COLORS = ['hairColor', 'topColor', 'bottomColor', 'shoeColor'];
+const LOOK_OPTIONS = { hair: ['none', 'tuft', 'two', 'three', 'short', 'part', 'perm', 'long', 'braid', 'pigtails'],
+  top: ['tshirt', 'longsleeve', 'tank', 'shirt', 'hoodie', 'leather', 'coat', 'padding', 'dress'], bottom: ['shorts', 'pants', 'skirt'],
+  shoes: ['sneakers', 'hightop', 'flats', 'heels'], hat: ['none', 'cap', 'bow'], glasses: ['none', 'round', 'sun'],
+  bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'] };
+const LOOK_COLORS = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagColor'];
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
 // (body.who 는 프로필·달력의 대상이라 접속자는 user 로 따로 받음)
