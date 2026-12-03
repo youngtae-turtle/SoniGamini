@@ -19,13 +19,30 @@ select, input { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
 button, .back { display: inline-block; text-decoration: none; font-family: inherit; font-size: 1.5rem; padding: .4rem 1.5rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; cursor: pointer; }
 button:disabled { opacity: .6; }
 .back { font-size: 1.4rem; padding: .3rem 1.1rem; margin-top: 1.5rem; }
-#status { font-size: 1.3rem; min-height: 1.5em; margin: 0; }
+#status, #form-error { font-size: 1.3rem; min-height: 1.5em; margin: 0; }
+label { font-size: 1.5rem; }
+form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a; border-radius: .75rem; background: #fff; color: inherit; }
+.photo { width: 110px; height: 110px; margin: 0 auto; border-radius: 50%; border: 2px solid #4a3b2a; background: #FFD43B; overflow: hidden; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+[hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
 <p class="subtitle">관리</p>
-<form id="pw">
+<form id="profile">
+  <label>내 프로필 수정</label>
+  <div class="photo" id="preview"></div>
+  <label for="photo-input" style="font-size:1.2rem">프로필 사진</label>
+  <input id="photo-input" type="file" accept="image/*">
+  <input id="name-input" type="text" maxlength="20" required placeholder="이름" aria-label="이름">
+  <label for="birth-input" style="font-size:1.2rem">태어난 날</label>
+  <input id="birth-input" type="date">
+  <textarea id="intro-input" rows="3" maxlength="200" placeholder="한 줄 소개" aria-label="한 줄 소개"></textarea>
+  <button type="submit" id="save">저장</button>
+  <p id="form-error" role="status"></p>
+</form>
+<form id="pw" hidden>
   <label for="target">비밀번호 바꾸기</label>
   <select id="target"></select>
   <input id="newKey" type="password" autocomplete="new-password" minlength="4" required placeholder="새 비밀번호 (4자 이상)" aria-label="새 비밀번호">
@@ -39,7 +56,7 @@ button:disabled { opacity: .6; }
 const form = document.getElementById('pw'), target = document.getElementById('target'), newKey = document.getElementById('newKey'),
       status = document.getElementById('status'), btn = form.querySelector('button');
 target.innerHTML = MEMBERS.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
-unlocked.then(() => { if (!isAdmin()) location.replace('./'); });
+unlocked.then(() => { form.hidden = !isAdmin(); }); // 비밀번호 바꾸기는 아빠·엄마만 (서버도 확인)
 
 form.onsubmit = async e => {
   e.preventDefault();
@@ -54,6 +71,59 @@ form.onsubmit = async e => {
     status.textContent = `실패 — ${err.message}`;
   } finally {
     btn.disabled = false;
+  }
+};
+
+// 내 프로필 수정 (누구나 자기 것만. 서버도 같은 규칙으로 확인함)
+const $ = id => document.getElementById(id);
+let profiles = {}, newPhoto = '';
+function photoBox(box, src, alt) {
+  box.replaceChildren();
+  if (src) { const img = new Image(); img.src = src; img.alt = alt; box.append(img); }
+}
+function fillProfile() {
+  const p = profiles[me()] || {};
+  newPhoto = '';
+  photoBox($('preview'), p.photo, '내 사진');
+  $('photo-input').value = '';
+  $('name-input').value = p.name || memberName(me());
+  $('birth-input').value = p.birth || '';
+  $('intro-input').value = p.intro || '';
+}
+unlocked.then(() => cachedApi('load', out => { profiles = out.profiles; fillProfile(); }))
+  .catch(() => { $('form-error').textContent = '프로필을 불러오지 못했어요.'; });
+
+// 사진을 가운데 기준 정사각형 256px JPEG로 줄여서 보냄 (Apps Script 저장 한도 안쪽)
+async function toSquareJpeg(file, size = 256) {
+  // 큰 원본(수천만 화소)을 그대로 풀지 않게 가로 1024px로 줄여 읽음. 이 옵션을 모르는 브라우저는 원본 그대로
+  const bmp = await createImageBitmap(file, { resizeWidth: 1024, resizeQuality: 'high' }).catch(() => createImageBitmap(file));
+  const s = Math.min(bmp.width, bmp.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  bmp.close(); // 비트맵 메모리를 바로 돌려줌
+  return c.toDataURL('image/jpeg', 0.85);
+}
+$('photo-input').onchange = async () => {
+  const f = $('photo-input').files[0];
+  $('form-error').textContent = '';
+  if (!f) return;
+  try { newPhoto = await toSquareJpeg(f); photoBox($('preview'), newPhoto, '새 사진'); }
+  catch { newPhoto = ''; $('form-error').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라주세요.'; }
+};
+$('profile').onsubmit = async e => {
+  e.preventDefault();
+  $('save').disabled = true;
+  $('form-error').textContent = '저장하는 중…';
+  try {
+    const out = await api({ action: 'profile', who: me(), name: $('name-input').value.trim(), birth: $('birth-input').value, intro: $('intro-input').value.trim(), photo: newPhoto });
+    profiles = out.profiles;
+    fillProfile();
+    $('form-error').textContent = '저장했어요!';
+  } catch (err) {
+    $('form-error').textContent = `저장 실패 — ${err.message}`;
+  } finally {
+    $('save').disabled = false;
   }
 };
 </script>

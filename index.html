@@ -230,7 +230,7 @@ html.night #moon { display: block; position: absolute; top: clamp(4.5rem, 12vw, 
       <path d="M31 40 L52 40 L52 58 L31 58 Z" fill="#74C0FC" stroke="#1971c2" stroke-width="2.5"/>
       <path d="M59 41 L78 41 M59 49 L78 49 M59 57 L76 57 M31 67 L78 67 M31 75 L72 75" stroke="#868e96" stroke-width="3.5"/>
     </g></svg></i><b>뉘우스</b></a>
-  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078" hidden><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
+  <a class="m" id="admin" href="admin.html" style="--crayon:#FFC078"><i><svg viewBox="0 0 100 100" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
 <circle cx="50" cy="52" r="29" fill="none" stroke="#868e96" stroke-width="14" stroke-dasharray="11.4 11.4"/>
       <circle cx="50" cy="52" r="24" fill="#ADB5BD" stroke="#495057" stroke-width="3.5"/>
       <circle cx="50" cy="52" r="9" fill="#FFF8E7" stroke="#495057" stroke-width="3"/>
@@ -254,7 +254,6 @@ document.getElementById('theme').onclick = () => {
 };
 
 unlocked.then(() => {
-  document.getElementById('admin').hidden = !isAdmin();
   document.documentElement.classList.toggle('night', isNight()); // 방금 로그인했으면 이 사람의 테마로
   const p = document.getElementById('me');
   p.textContent = memberName(me()); // 누가 들어와 있는지만 보여줌 (나가기 버튼은 없앰)

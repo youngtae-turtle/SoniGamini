@@ -39,8 +39,6 @@ dialog input:not([type=file]) { width: 100%; box-sizing: border-box; font-family
 .say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .say::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 10px; margin-left: -6px; background: #fff; border: solid #4a3b2a; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .mood { margin-right: .15em; } /* 기분 이모지: 이름 맨 앞 */
-/* 프로필 수정: 사진 오른쪽 위(말풍선과 사진 사이)의 톱니바퀴 */
-.member .edit { position: absolute; top: -6px; right: -26px; width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; font-size: 1rem; line-height: 1; border-radius: 50%; background: #fff; }
 .member .btns { display: flex; gap: .4rem; justify-content: center; }
 .member button { font-size: 1.05rem; padding: .05rem .75rem; }
 .moods { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; }
@@ -58,26 +56,6 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
 <p id="status" role="status">불러오는 중…</p>
 <div class="family"></div>
 <a class="back" href="./">처음으로</a>
-
-<dialog id="editor">
-  <form id="form">
-    <h2 id="editor-title"></h2>
-    <div class="photo" id="preview"></div>
-    <label for="photo-input">프로필 사진</label>
-    <input id="photo-input" type="file" accept="image/*">
-    <label for="name-input">이름</label>
-    <input id="name-input" type="text" maxlength="20" required>
-    <label for="birth-input">태어난 날</label>
-    <input id="birth-input" type="date">
-    <label for="intro-input">한 줄 소개</label>
-    <textarea id="intro-input" rows="3" maxlength="200"></textarea>
-    <p id="form-error" role="alert"></p>
-    <div class="actions">
-      <button type="submit" id="save">저장</button>
-      <button type="button" id="cancel">취소</button>
-    </div>
-  </form>
-</dialog>
 
 <dialog id="mood-dlg">
   <form id="mood-form">
@@ -110,7 +88,7 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
 <script>
 const $ = id => document.getElementById(id);
 const grid = document.querySelector('.family'), status = $('status');
-let profiles = {}, editing = null, newPhoto = '';
+let profiles = {};
 // 서버 MOODS 와 같은 이름
 const MOOD = { 좋아: '😊', 신나: '😆', 그냥: '😐', 슬퍼: '😢', 화나: '😠', 피곤: '😴' };
 let pickedMood = '';
@@ -125,7 +103,7 @@ function render() {
     const p = profiles[id] || {}, name = p.name || label;
     const sec = document.createElement('section');
     sec.className = 'member';
-    sec.innerHTML = '<div class="face"><p class="say" hidden><span></span></p><div class="photo"></div><button type="button" class="edit" title="프로필 수정" aria-label="프로필 수정">⚙️</button></div><h2><span class="mood"></span><span class="name"></span></h2><p class="birth"></p><p class="intro"></p><div class="btns"></div>';
+    sec.innerHTML = '<div class="face"><p class="say" hidden><span></span></p><div class="photo"></div></div><h2><span class="mood"></span><span class="name"></span></h2><p class="birth"></p><p class="intro"></p><div class="btns"></div>';
     photoBox(sec.querySelector('.photo'), p.photo, `${name} 사진`);
     sec.querySelector('.name').textContent = name;
     if (MOOD[p.mood]) {
@@ -143,65 +121,10 @@ function render() {
     }
     sec.querySelector('.birth').textContent = p.birth ? `🎂 ${p.birth.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, '$1년 $2월 $3일')}` : '';
     sec.querySelector('.intro').textContent = p.intro || '소개를 적어주세요';
-    // 내 프로필만 고칠 수 있음 (아빠·엄마도 자기 것만). 서버도 같은 규칙으로 확인함
-    const edit = sec.querySelector('.edit');
-    if (id === me()) edit.onclick = () => openEditor(id, name);
-    else edit.remove();
     return sec;
   }));
 }
 
-function openEditor(id, label) {
-  editing = id; newPhoto = '';
-  $('editor-title').textContent = `${label} 프로필 수정`;
-  photoBox($('preview'), (profiles[id] || {}).photo, `${label} 사진`);
-  $('photo-input').value = '';
-  $('name-input').value = label;
-  $('birth-input').value = (profiles[id] || {}).birth || '';
-  $('intro-input').value = (profiles[id] || {}).intro || '';
-  $('form-error').textContent = '';
-  $('editor').showModal();
-}
-
-// 사진을 가운데 기준 정사각형 256px JPEG로 줄여서 보냄 (Apps Script 저장 한도 안쪽)
-async function toSquareJpeg(file, size = 256) {
-  // 큰 원본(수천만 화소)을 그대로 풀지 않게 가로 1024px로 줄여 읽음. 이 옵션을 모르는 브라우저는 원본 그대로
-  const bmp = await createImageBitmap(file, { resizeWidth: 1024, resizeQuality: 'high' }).catch(() => createImageBitmap(file));
-  const s = Math.min(bmp.width, bmp.height);
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  c.getContext('2d').drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
-  bmp.close(); // 비트맵 메모리를 바로 돌려줌
-  return c.toDataURL('image/jpeg', 0.85);
-}
-
-$('photo-input').onchange = async () => {
-  const f = $('photo-input').files[0];
-  $('form-error').textContent = '';
-  if (!f) return;
-  try { newPhoto = await toSquareJpeg(f); photoBox($('preview'), newPhoto, '새 사진'); }
-  catch { newPhoto = ''; $('form-error').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라주세요.'; }
-};
-
-$('cancel').onclick = () => $('editor').close();
-
-$('form').onsubmit = async e => {
-  e.preventDefault();
-  $('save').disabled = true;
-  $('form-error').textContent = '저장하는 중…';
-  try {
-    const out = await api({ action: 'profile', who: editing, name: $('name-input').value.trim(), birth: $('birth-input').value, intro: $('intro-input').value.trim(), photo: newPhoto });
-    profiles = out.profiles;
-    render();
-    $('editor').close();
-  } catch (err) {
-    $('form-error').textContent = `저장 실패 — ${err.message}`;
-  } finally {
-    $('save').disabled = false;
-  }
-};
-
-// 기분 고르기
 function pickMood(m) {
   pickedMood = m;
   for (const b of $('moods').children) b.ariaPressed = String(b.dataset.mood === m);
@@ -264,7 +187,7 @@ $('say-form').onsubmit = e => { e.preventDefault(); saveSay($('say-input').value
 $('say-clear').onclick = () => saveSay('');
 $('say-cancel').onclick = () => $('say-dlg').close();
 
-unlocked.then(render); // 로그인 후에 그려야 내 카드에만 수정 버튼이 붙음
+unlocked.then(render); // 로그인 후에 그려야 내 카드에만 기분·한마디 버튼이 붙음
 cachedApi('load', out => { profiles = out.profiles; render(); status.textContent = ''; })
   .catch(() => { status.textContent = '프로필을 불러오지 못했어요.'; });
 </script>
