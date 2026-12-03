@@ -48,8 +48,8 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
   <p id="form-error" role="status"></p>
 </form>
 <form id="look">
-  <label>내 졸라맨 꾸미기</label>
-  <div id="preview-dancer" aria-label="졸라맨 미리보기" role="img"></div>
+  <label>내 캐릭터 꾸미기</label>
+  <div id="preview-dancer" aria-label="캐릭터 미리보기" role="img"></div>
   <div id="look-rows"></div>
   <div class="btn-row">
     <button type="submit" id="look-save">저장</button>
@@ -91,9 +91,9 @@ form.onsubmit = async e => {
   }
 };
 
-// 졸라맨 꾸미기: 고를 때마다 미리보기가 바로 바뀌고, 저장하면 처음 화면 졸라맨에 반영 (서버 LOOK_OPTIONS 와 같은 값)
+// 캐릭터 꾸미기: 고를 때마다 미리보기가 바로 바뀌고, 저장하면 처음 화면 캐릭터에 반영 (서버 LOOK_OPTIONS 와 같은 값)
 const LOOK_ROWS = [
-  ['face', '얼굴', { photo: '프로필 사진', drawn: '졸라맨 얼굴' }],
+  ['face', '얼굴', { photo: '프로필 사진', drawn: '그린 얼굴' }],
   ['hair', '머리', { none: '대머리', tuft: '한 가닥', two: '두 가닥', three: '세 가닥', short: '짧은 머리', part: '가르마 머리', perm: '파마 머리', long: '긴 머리', braid: '한 갈래 땋기', pigtails: '양갈래 땋기' }, 'hairColor'],
   ['top', '상의', { tshirt: '반팔 티셔츠', longsleeve: '긴팔 티셔츠', tank: '나시', shirt: '셔츠', hoodie: '후드티', leather: '가죽자켓', coat: '코트', dress: '원피스' }, 'topColor'],
   ['bottom', '하의', { shorts: '반바지', pants: '긴바지', skirt: '치마' }, 'bottomColor'],

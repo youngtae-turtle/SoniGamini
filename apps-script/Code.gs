@@ -12,7 +12,7 @@ const MAX_NAME = 20;
 const MAX_EVENT_TEXT = 100;
 const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤']; // 요청은 한마디(say)로 대체
 const MAX_SAY = 40;
-// 졸라맨 꾸미기: dancers.js 가 그릴 수 있는 것만 받음
+// 캐릭터 꾸미기: dancers.js 가 그릴 수 있는 것만 받음
 const LOOK_OPTIONS = { hair: ['none', 'tuft', 'two', 'three', 'short', 'part', 'perm', 'long', 'braid', 'pigtails'],
   top: ['tshirt', 'longsleeve', 'tank', 'shirt', 'hoodie', 'leather', 'coat', 'dress'], bottom: ['shorts', 'pants', 'skirt'],
   shoes: ['sneakers', 'hightop', 'flats', 'heels'], hat: ['none', 'cap', 'bow'], glasses: ['none', 'round', 'sun'],
@@ -142,7 +142,7 @@ function saveMood_({ user, mood }) {
   });
 }
 
-// 졸라맨 꾸미기는 본인만. look 이 비면 기본 모습으로
+// 캐릭터 꾸미기는 본인만. look 이 비면 기본 모습으로
 function saveLook_({ user, look }) {
   look = look || {};
   const clean = {};

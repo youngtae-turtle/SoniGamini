@@ -32,7 +32,7 @@ document.documentElement.classList.toggle('night', isNight());
 </script>
 <style>
 [hidden] { display: none !important; }
-body { margin: 0; padding-bottom: 30vh; font-family: 'Gaegu', sans-serif; color: #4a3b2a; min-height: 100vh; } /* 아래 30%는 춤추는 졸라맨 자리 */
+body { margin: 0; padding-bottom: 30vh; font-family: 'Gaegu', sans-serif; color: #4a3b2a; min-height: 100vh; } /* 아래 30%는 춤추는 캐릭터 자리 */
 header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem 1rem; padding: 1.8rem 6% 0; }
 h1 { word-break: keep-all; font-size: clamp(2.2rem, 7.5vw, 3.6rem); font-weight: 700; line-height: 1.25; margin: 0; }
 /* 색연필 형광펜 밑줄: 글자 아래쪽 절반에 highlight.svg, 줄이 바뀌면 줄마다 따로 칠함 */
@@ -71,7 +71,7 @@ h1 span { padding: 0 .2em; background: url(highlight.svg) no-repeat left bottom 
 #dday li.bday { background: #FFE3EC; }
 #dday li.today { background: #FFD43B; font-weight: 700; }
 #moon { display: none; }
-/* 아래쪽 대자연 땅: 화면 바닥에 고정, 글·버튼 뒤, 졸라맨은 그 위에서 춤춤 */
+/* 아래쪽 대자연 땅: 화면 바닥에 고정, 글·버튼 뒤, 캐릭터은 그 위에서 춤춤 */
 #land { position: fixed; left: 0; bottom: 0; width: 100%; height: min(34vh, 42vw); /* 좁은 화면에서 양옆이 너무 잘려 타원이 납작해지지 않게 */ z-index: -1; pointer-events: none; }
 #land .night-shade, #land .fly { display: none; }
 html.night #land .night-shade { display: inline; }
@@ -265,7 +265,7 @@ unlocked.then(() => {
 // 다가오는 생일(매년)과 D-Day로 표시한 할 일을 가까운 순서로
 const showDday = () => cachedApi('load', drawDday); // 저장본으로 먼저 그리고, 서버 답이 오면 다시
 function drawDday({ profiles, events, holidays }) {
-  updateDancers({ profiles, holidays }); // 졸라맨 얼굴·생일 왕관·평일 가방
+  updateDancers({ profiles, holidays }); // 캐릭터 얼굴·생일 왕관·평일 가방
   const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   const until = d => Math.round((d - today) / 864e5);
   const items = [];
