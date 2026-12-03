@@ -56,6 +56,17 @@ async function cachedApi(action, show) {
   return out;
 }
 
+// 처음 화면 말고 모든 페이지 왼쪽 위에 뒤로가기. 이 사이트에서 왔으면 그 화면으로, 아니면(바로 열었을 때) 윗단계로
+if (!/(^|\/)(index\.html)?$/.test(location.pathname)) {
+  const back = Object.assign(document.createElement('a'), {
+    href: /(ladder|roulette)\.html$/.test(location.pathname) ? 'games.html' : './',
+    textContent: '←', title: '뒤로가기', ariaLabel: '뒤로가기',
+    onclick: e => { if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); } },
+  });
+  back.style.cssText = 'position:absolute;top:.75rem;left:.75rem;z-index:50;width:2.6rem;height:2.6rem;display:grid;place-items:center;font:700 1.6rem/1 sans-serif;color:#4a3b2a;background:#FFD43B;border:2px solid #4a3b2a;border-radius:50%;text-decoration:none;';
+  document.body.append(back);
+}
+
 if (me() && localStorage.getItem(AUTH.key)) unlock();
 else {
   const gate = document.createElement('div');

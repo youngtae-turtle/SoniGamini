@@ -13,6 +13,7 @@ const MAX_EVENT_TEXT = 100;
 const MOODS = ['좋아', '신나', '그냥', '슬퍼', '화나', '피곤', '요청']; // '요청'이면 wishKind + wish 를 함께 받음
 const WISH_KINDS = ['먹고', '가고', '갖고', '기타'];
 const MAX_WISH = 60;
+const MAX_SAY = 40;
 
 // 모든 요청은 POST + 접속한 사람(user) + 그 사람 비밀번호(key).
 // (body.who 는 프로필·달력의 대상이라 접속자는 user 로 따로 받음)
@@ -25,6 +26,7 @@ function doPost(e) {
     if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
+    if (body.action === 'say') return json_({ ok: true, profiles: saveSay_(body) });
     if (body.action === 'news') return json_({ ok: true, news: news_() });
     if (body.action === 'family-news') return json_({ ok: true, issues: familyNews_() });
     if (body.action === 'translate') return json_({ ok: true, text: translate_(body) });
@@ -130,6 +132,17 @@ function saveMood_({ user, mood, wishKind, wish }) {
   return withLock_(() => {
     const all = loadProfiles_();
     all[user] = { ...(all[user] || {}), mood, wishKind: isWish ? wishKind : '', wish, moodAt: Date.now() };
+    saveProfiles_(all);
+    return all;
+  });
+}
+
+// 한마디(말풍선)는 본인만 바꿈. 비면 지우기
+function saveSay_({ user, say }) {
+  say = String(say || '').trim().slice(0, MAX_SAY);
+  return withLock_(() => {
+    const all = loadProfiles_();
+    all[user] = { ...(all[user] || {}), say, sayAt: Date.now() };
     saveProfiles_(all);
     return all;
   });
