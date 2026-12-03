@@ -436,23 +436,38 @@ function deletePost_({ user, id }) {
 // 여행기록: [{ id, user, title, place, start, end, members: [아이디], story, photos: [fileId], created }]
 // 사진은 일상기록과 같은 비공개 Drive 폴더에, 이 스크립트를 거쳐서만 보여줌
 const MAX_TRIP_STORY = 3000;
-// 날짜별 일정·블로그: days = [{ date, plan, story, stay, stayCost, rent, rentCost, flight, flightCost, train, trainCost, receipts: { stay|rent|flight|train: 파일 id } }]
-const DAY_KINDS = ['stay', 'rent', 'flight', 'train'];
-const MAX_DAYS = 31, MAX_PLAN = 1000;
+// 날짜별 일정·블로그: days = [{ date, plan, story, stay, stayCost, receipts: { stay: 파일 id } }]
+// 이동수단: rides = [{ id, kind: rent|flight|train, date, dep, arr, info, cost, receipt: 파일 id }]
+const DAY_KINDS = ['stay', 'rent', 'flight', 'train'], RIDE_KINDS = ['rent', 'flight', 'train'];
+const MAX_DAYS = 31, MAX_PLAN = 1000, MAX_RIDES = 40;
 const MAX_RECEIPT_CHARS = 8 * 1024 * 1024; // 사진은 브라우저에서 줄여 보내고, PDF 는 약 6MB 까지
 const cost_ = v => Math.max(0, Math.min(1e9, Math.round(Number(v) || 0)));
-const receiptIds_ = trip => (trip.days || []).flatMap(d => Object.values(d.receipts || {}));
+const time_ = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v || '')) ? String(v) : '';
+const isDate_ = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
+const receiptIds_ = trip => (trip.days || []).flatMap(d => Object.values(d.receipts || {})).concat((trip.rides || []).map(r => r.receipt).filter(Boolean));
+// 예전엔 렌트·비행기·기차를 날짜 칸 안에 적었음 → 이동수단 목록으로 바꿔 읽음 (id = 날짜-종류, 화면도 같은 규칙)
+const legacyRides_ = days => (days || []).flatMap(d => RIDE_KINDS.filter(k => d[k]).map(k => ({
+  id: `${d.date}-${k}`, kind: k, date: d.date, dep: d[k + 'Dep'] || '', arr: d[k + 'Arr'] || '', info: d[k + 'Info'] || '', cost: d[k + 'Cost'] || 0, receipt: (d.receipts || {})[k] || '' })));
+const ridesOf_ = trip => trip.rides || legacyRides_(trip.days);
 // 보낸 일정 중 여행 기간 안의 날만 남기고, 영수증은 서버에 있던 것을 그대로 이어 붙임 (영수증은 따로 올림)
 function cleanDays_(days, start, end, oldDays) {
   const old = {};
   (oldDays || []).forEach(d => { old[d.date] = d; });
   const seen = {};
-  return (Array.isArray(days) ? days : []).filter(d => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date) && d.date >= start && d.date <= end && !seen[d.date] && (seen[d.date] = true))
-    .slice(0, MAX_DAYS).map(d => ({
-      date: d.date, plan: String(d.plan || '').slice(0, MAX_PLAN), story: String(d.story || '').slice(0, MAX_TRIP_STORY), stay: String(d.stay || '').trim().slice(0, 40), stayCost: cost_(d.stayCost),
-      rent: !!d.rent, rentCost: d.rent ? cost_(d.rentCost) : 0, flight: !!d.flight, flightCost: d.flight ? cost_(d.flightCost) : 0,
-      train: !!d.train, trainCost: d.train ? cost_(d.trainCost) : 0, receipts: (old[d.date] && old[d.date].receipts) || {},
-    }));
+  return (Array.isArray(days) ? days : []).filter(d => d && isDate_(d.date) && d.date >= start && d.date <= end && !seen[d.date] && (seen[d.date] = true))
+    .slice(0, MAX_DAYS).map(d => {
+      const had = old[d.date] && old[d.date].receipts && old[d.date].receipts.stay;
+      return { date: d.date, plan: String(d.plan || '').slice(0, MAX_PLAN), story: String(d.story || '').slice(0, MAX_TRIP_STORY),
+        stay: String(d.stay || '').trim().slice(0, 40), stayCost: cost_(d.stayCost), receipts: had ? { stay: had } : {} };
+    });
+}
+function cleanRides_(rides, start, end, oldRides) {
+  const old = {};
+  (oldRides || []).forEach(r => { old[r.id] = r; });
+  const seen = {};
+  return (Array.isArray(rides) ? rides : []).filter(r => r && RIDE_KINDS.includes(r.kind) && /^[\w-]{1,40}$/.test(String(r.id)) && !seen[r.id] && (seen[r.id] = true))
+    .slice(0, MAX_RIDES).map(r => ({ id: String(r.id), kind: r.kind, date: isDate_(r.date) && r.date >= start && r.date <= end ? r.date : '',
+      dep: time_(r.dep), arr: time_(r.arr), info: String(r.info || '').trim().slice(0, 100), cost: cost_(r.cost), receipt: (old[r.id] && old[r.id].receipt) || '' }));
 }
 const trash_ = id => { try { DriveApp.getFileById(id).setTrashed(true); } catch (err) {} };
 const MAX_TRIP_PHOTOS = 100; // 날짜별 블로그로 사진이 늘어서 넉넉히
@@ -467,7 +482,7 @@ function findTrip_(trips, id) {
   return trip;
 }
 
-function saveTrip_({ user, id, title, place, start, end, members, story, days }) {
+function saveTrip_({ user, id, title, place, start, end, members, story, days, rides }) {
   title = String(title || '').trim().slice(0, 40);
   if (!title) throw new Error('여행 이름을 적어주세요');
   const date = /^\d{4}-\d{2}-\d{2}$/;
@@ -480,14 +495,14 @@ function saveTrip_({ user, id, title, place, start, end, members, story, days })
     const trips = loadTrips_();
     if (id) { // 고치기는 가족 누구나
       const trip = findTrip_(trips, id);
-      const before = receiptIds_(trip);
-      Object.assign(trip, fields, { days: cleanDays_(days, fields.start, fields.end, trip.days) });
+      const before = receiptIds_(trip), oldRides = ridesOf_(trip);
+      Object.assign(trip, fields, { days: cleanDays_(days, fields.start, fields.end, trip.days), rides: cleanRides_(rides, fields.start, fields.end, oldRides) });
       const kept = receiptIds_(trip);
-      before.filter(f => !kept.includes(f)).forEach(trash_); // 기간에서 빠진 날의 영수증은 휴지통으로
+      before.filter(f => !kept.includes(f)).forEach(trash_); // 빠진 날·지운 이동수단의 영수증은 휴지통으로
       const left = {};
       trip.days.forEach(d => { left[d.date] = true; });
       Object.keys(trip.photoDate || {}).forEach(f => { if (!left[trip.photoDate[f]]) delete trip.photoDate[f]; }); // 빠진 날의 사진은 날짜 없는 사진으로
-    } else trips.push({ id: Utilities.getUuid(), user, ...fields, days: cleanDays_(days, fields.start, fields.end), photos: [], created: Date.now() });
+    } else trips.push({ id: Utilities.getUuid(), user, ...fields, days: cleanDays_(days, fields.start, fields.end), rides: cleanRides_(rides, fields.start, fields.end), photos: [], created: Date.now() });
     return saveTrips_(trips);
   });
 }
@@ -520,19 +535,24 @@ function addTripPhoto_({ user, id, photo, date }) {
 }
 
 // 영수증: 날짜·종류(숙소/렌트/비행기/기차)마다 한 장. 새로 올리면 예전 것은 휴지통으로
-function addTripReceipt_({ user, id, date, kind, file }) {
-  if (!DAY_KINDS.includes(kind)) throw new Error('알 수 없는 영수증이에요');
+// 영수증: 숙소는 날짜마다(date + kind 'stay'), 이동수단은 하나마다(ride) 한 장. 새로 올리면 예전 것은 휴지통으로. 가족 누구나
+function receiptSlot_(trip, { date, kind, ride }) {
+  if (ride) { const r = (trip.rides || []).find(x => x.id === ride); return r && { get: () => r.receipt, set: f => { r.receipt = f; } }; }
+  const day = DAY_KINDS.includes(kind) && (trip.days || []).find(d => d.date === date); // 예전 날짜 칸 이동수단 영수증도 지울 수 있게
+  return day && { get: () => (day.receipts || {})[kind], set: f => { day.receipts = day.receipts || {}; if (f) day.receipts[kind] = f; else delete day.receipts[kind]; } };
+}
+function addTripReceipt_({ user, id, date, kind, ride, file }) {
   const m = typeof file === 'string' && file.length <= MAX_RECEIPT_CHARS && /^data:(image\/jpeg|application\/pdf);base64,/.exec(file);
   if (!m) throw new Error('영수증은 사진이나 PDF(6MB까지)만 올릴 수 있어요');
-  const check = findTrip_(loadTrips_(), id); // 영수증 올리기·지우기도 가족 누구나
-  if (!(check.days || []).some(d => d.date === date)) throw new Error('여행 기간에 없는 날이에요');
-  const blob = Utilities.newBlob(Utilities.base64Decode(file.split(',')[1]), m[1], `receipt-${date}-${kind}-${Date.now()}.${m[1] === 'application/pdf' ? 'pdf' : 'jpg'}`);
+  if (!ride && kind !== 'stay') throw new Error('알 수 없는 영수증이에요');
+  if (!receiptSlot_(findTrip_(loadTrips_(), id), { date, kind, ride })) throw new Error('영수증을 붙일 곳이 없어요');
+  const blob = Utilities.newBlob(Utilities.base64Decode(file.split(',')[1]), m[1], `receipt-${ride || date + '-' + kind}-${Date.now()}.${m[1] === 'application/pdf' ? 'pdf' : 'jpg'}`);
   const fileId = dailyFolder_().createFile(blob).getId();
   return withLock_(() => {
-    const trips = loadTrips_(), day = (findTrip_(trips, id).days || []).find(d => d.date === date);
-    if (!day) { trash_(fileId); throw new Error('여행 기간에 없는 날이에요'); }
-    if (day.receipts[kind]) trash_(day.receipts[kind]);
-    day.receipts[kind] = fileId;
+    const trips = loadTrips_(), slot = receiptSlot_(findTrip_(trips, id), { date, kind, ride });
+    if (!slot) { trash_(fileId); throw new Error('영수증을 붙일 곳이 없어요'); }
+    if (slot.get()) trash_(slot.get());
+    slot.set(fileId);
     return saveTrips_(trips);
   });
 }
@@ -541,13 +561,12 @@ function tripReceipt_({ id, fileId }) {
   const blob = DriveApp.getFileById(fileId).getBlob();
   return `data:${blob.getContentType()};base64,${Utilities.base64Encode(blob.getBytes())}`;
 }
-function deleteTripReceipt_({ user, id, date, kind }) {
+function deleteTripReceipt_({ user, id, date, kind, ride }) {
   return withLock_(() => {
-    const trips = loadTrips_(), trip = findTrip_(trips, id);
-    const day = (trip.days || []).find(d => d.date === date);
-    if (!day || !day.receipts[kind]) throw new Error('없는 영수증이에요');
-    trash_(day.receipts[kind]);
-    delete day.receipts[kind];
+    const trips = loadTrips_(), slot = receiptSlot_(findTrip_(trips, id), { date, kind, ride });
+    if (!slot || !slot.get()) throw new Error('없는 영수증이에요');
+    trash_(slot.get());
+    slot.set('');
     return saveTrips_(trips);
   });
 }

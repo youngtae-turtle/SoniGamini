@@ -54,8 +54,6 @@ dialog input[type=text], dialog input[type=date], dialog textarea { width: 100%;
 dialog form { text-align: left; }
 dialog .dates { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .5rem; }
 dialog input[type=date] { min-width: 0; font-size: 1.15rem; padding: .3rem .4rem; }
-dialog .members { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: 1.3rem; }
-dialog .members label { display: inline-flex; gap: .3rem; align-items: center; margin: 0; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
 #form-msg { min-height: 1.4em; font-size: 1.2rem; margin: .4rem 0 0; text-align: center; }
 /* 여행 이야기 음성 입력 */
@@ -72,6 +70,15 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
 .day .line { display: grid; grid-template-columns: 1fr 7rem; gap: .4rem; align-items: center; margin-top: .35rem; }
 .day input[type=number] { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.2rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .25rem .4rem; text-align: right; }
 .day .ride { display: inline-flex; gap: .3rem; align-items: center; font-size: 1.25rem; margin: 0; }
+.ride-btns { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ride-btns button { font-size: 1.15rem; padding: .15rem .8rem; background: #fff; }
+.ride-card legend { display: flex; align-items: center; gap: .4rem; }
+.ride-card legend button { font-size: .95rem; padding: 0 .5rem; background: #fff; }
+.ride-card select { font-family: inherit; font-size: 1.15rem; border: 2px solid #4a3b2a; border-radius: .6rem; padding: .15rem .3rem; background: #fff; min-width: 0; }
+.day .more { display: grid; grid-template-columns: 1fr 1fr; gap: .3rem .4rem; grid-column: 1 / -1; font-size: 1.05rem; }
+.day .more label { margin: 0; font-size: 1.05rem; }
+.day .more input { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.1rem; border: 2px solid #4a3b2a; border-radius: .6rem; padding: .15rem .35rem; background: #fff; min-width: 0; }
+.day .more .info { grid-column: 1 / -1; }
 .day .rcpt { display: flex; align-items: center; gap: .4rem; font-size: 1.05rem; grid-column: 1 / -1; }
 .day .rcpt input { font-size: .95rem; min-width: 0; max-width: 100%; }
 .day textarea { font-size: 1.2rem !important; }
@@ -136,12 +143,13 @@ dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top
       <div><label for="f-start">떠난 날</label><input type="date" id="f-start" required></div>
       <div><label for="f-end">돌아온 날</label><input type="date" id="f-end"></div>
     </div>
-    <label>누구랑?</label>
-    <div class="members" id="f-members"></div>
+    <label>이동수단 <small>(버튼을 눌러 추가)</small></label>
+    <div class="ride-btns" id="ride-btns"></div>
+    <div id="f-rides"></div>
     <label for="f-story">여행 이야기 <small>(전체 소개 · 날마다 이야기는 아래 날짜 칸에)</small></label>
     <textarea id="f-story" rows="7" maxlength="3000" placeholder="무엇을 했고, 무엇을 먹었고, 어떤 게 제일 재밌었나요?"></textarea>
     <div class="voice" id="voice" hidden><button type="button" id="mic">🎤 말로 쓰기</button><span id="heard" aria-live="polite"></span></div>
-    <label>날짜별 이야기 · 사진 · 숙소 · 교통 <small>(날짜를 고르면 하루씩 칸이 생겨요)</small></label>
+    <label>날짜별 이야기 · 사진 · 숙소 <small>(날짜를 고르면 하루씩 칸이 생겨요)</small></label>
     <div id="f-days"></div>
     <p id="form-msg" role="alert"></p>
     <div class="actions">
@@ -232,6 +240,14 @@ $('viewer').querySelector('button').onclick = () => $('viewer').close();
 
 // ---- 날짜별 일정: 숙소·렌트·비행기·기차 비용과 영수증 ----
 const ITEMS = [['stay', '🏨 숙소'], ['rent', '🚗 렌트'], ['flight', '✈️ 비행기'], ['train', '🚆 기차']];
+const RIDES = ITEMS.slice(1), labelOf = k => ITEMS.find(([x]) => x === k)[1];
+// 예전엔 렌트·비행기·기차를 날짜 칸 안에 적었음 → 이동수단 목록으로 바꿔 읽음 (서버 legacyRides_ 와 같은 규칙)
+const ridesOf = t => t.rides || (t.days || []).flatMap(d => RIDES.filter(([k]) => d[k]).map(([k]) => ({
+  id: `${d.date}-${k}`, kind: k, date: d.date, dep: d[`${k}Dep`] || '', arr: d[`${k}Arr`] || '', info: d[`${k}Info`] || '', cost: d[`${k}Cost`] || 0, receipt: (d.receipts || {})[k] || '', legacy: true })));
+const shortDate = date => { const [, m, d] = date.split('-').map(Number); return `${m}월 ${d}일`; };
+const RIDE_INFO = { rent: '정보 (예: 렌트 회사, 차 종류, 빌린 곳)', flight: '정보 (예: 대한항공 KE1201, 김포 → 제주)', train: '정보 (예: KTX 101, 서울 → 부산, 3호차)' };
+// "8월 1일 · 09:10 → 10:20 · KE1201" (빈 것은 빼고)
+const rideText = r => [r.date && shortDate(r.date), r.dep || r.arr ? `${r.dep || '?'} → ${r.arr || '?'}` : '', r.info].filter(Boolean).join(' · ');
 const won = n => `${Number(n || 0).toLocaleString('ko-KR')}원`;
 const dayLabel = (date, i) => { const d = new Date(`${date}T00:00:00`); return `${i + 1}일차 · ${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})`; };
 function datesBetween(a, b) {
@@ -239,13 +255,12 @@ function datesBetween(a, b) {
   for (const d = new Date(`${a}T00:00:00Z`), e = new Date(`${b}T00:00:00Z`); d <= e && out.length < 31; d.setUTCDate(d.getUTCDate() + 1)) out.push(d.toISOString().slice(0, 10));
   return out;
 }
-const costOf = d => d.stayCost + d.rentCost + d.flightCost + d.trainCost;
 
 // 영수증 내려받기: 파일 이름은 날짜-종류
-async function downloadReceipt(t, d, k, fileId) {
+async function downloadReceipt(t, date, label, fileId) {
   try {
     const { file } = await api({ action: 'trip-receipt', id: t.id, fileId });
-    const a = el('a', { href: URL.createObjectURL(await (await fetch(file)).blob()), download: `${t.title}-${d.date}-${ITEMS.find(([x]) => x === k)[1].split(' ')[1]}-영수증.${file.startsWith('data:application/pdf') ? 'pdf' : 'jpg'}` });
+    const a = el('a', { href: URL.createObjectURL(await (await fetch(file)).blob()), download: `${t.title}-${date ? `${date}-` : ''}${label.split(' ')[1]}-영수증.${file.startsWith('data:application/pdf') ? 'pdf' : 'jpg'}` });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   } catch (err) { alert(`영수증을 못 받았어요 — ${err.message}`); }
@@ -262,29 +277,36 @@ async function openReceipt(t, fileId) {
   } catch (err) { alert(`영수증을 못 열었어요 — ${err.message}`); }
 }
 
+// 영수증 버튼들: 보기 · 받기 · 지우기 (where = 서버에 알려줄 자리: { ride } 또는 { date, kind })
+const receiptBtns = (t, f, date, label, where) => f ? [
+  el('button', { type: 'button', className: 'plain', textContent: '🧾 보기', onclick: () => openReceipt(t, f) }),
+  el('button', { type: 'button', className: 'plain', textContent: '⬇️ 받기', ariaLabel: `${label} 영수증 내려받기`, onclick: () => downloadReceipt(t, date, label, f) }),
+  el('button', { type: 'button', className: 'plain', textContent: '×', ariaLabel: `${label} 영수증 지우기`,
+    onclick: () => confirm('이 영수증을 지울까요?') && send({ action: 'trip-receipt-delete', id: t.id, ...where }) })] : [];
+
 function renderDays(t) {
   const days = (t.days || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  const rides = ridesOf(t).slice().sort((a, b) => `${a.date || '9'}${a.dep}`.localeCompare(`${b.date || '9'}${b.dep}`));
   const box = $('d-days'), photoDate = t.photoDate || {};
-  if (!days.length) return box.replaceChildren();
-  const sum = k => days.reduce((n, d) => n + (d[`${k}Cost`] || 0), 0), all = days.reduce((n, d) => n + costOf(d), 0);
-  const parts = ITEMS.filter(([k]) => sum(k)).map(([k, l]) => `${l} ${won(sum(k))}`).join(' · ');
+  const sums = { stay: days.reduce((n, d) => n + (d.stayCost || 0), 0) };
+  for (const [k] of RIDES) sums[k] = rides.filter(r => r.kind === k).reduce((n, r) => n + (r.cost || 0), 0);
+  const all = Object.values(sums).reduce((a, b) => a + b, 0);
+  const parts = ITEMS.filter(([k]) => sums[k]).map(([k, l]) => `${l} ${won(sums[k])}`).join(' · ');
   box.replaceChildren(...(all ? [el('p', { className: 'total', textContent: `💰 총 비용 ${won(all)}${parts ? `\n${parts}` : ''}`, style: 'white-space:pre-line' })] : []),
+    ...(rides.length ? [el('article', {}, el('h3', { textContent: '🧭 이동수단' }), el('ul', {}, ...rides.map(r => {
+      const more = rideText(r);
+      return el('li', {}, `${labelOf(r.kind)}${more ? ` · ${more}` : ''} · ${won(r.cost)}`,
+        ...receiptBtns(t, r.receipt, r.date, labelOf(r.kind), r.legacy ? { date: r.date, kind: r.kind } : { ride: r.id }));
+    })))] : []),
     ...days.map(d => {
-      const items = ITEMS.filter(([k]) => k === 'stay' ? d.stay || d.stayCost || d.receipts.stay : d[k]).map(([k, l]) => {
-        const li = el('li', { textContent: `${l}${k === 'stay' && d.stay ? ` ${d.stay}` : ''} · ${won(d[`${k}Cost`])}` });
-        const f = d.receipts[k];
-        if (f) li.append(el('button', { type: 'button', className: 'plain', textContent: '🧾 보기', onclick: () => openReceipt(t, f) }),
-          el('button', { type: 'button', className: 'plain', textContent: '⬇️ 받기', ariaLabel: `${l} 영수증 내려받기`, onclick: () => downloadReceipt(t, d, k, f) }));
-        if (f) li.append(el('button', { type: 'button', className: 'plain', textContent: '×', ariaLabel: `${l} 영수증 지우기`,
-          onclick: () => confirm('이 영수증을 지울까요?') && send({ action: 'trip-receipt-delete', id: t.id, date: d.date, kind: k }) }));
-        return li;
-      });
+      const stay = d.stay || d.stayCost || d.receipts.stay ? [el('li', {}, `🏨 숙소${d.stay ? ` ${d.stay}` : ''} · ${won(d.stayCost)}`,
+        ...receiptBtns(t, d.receipts.stay, d.date, '🏨 숙소', { date: d.date, kind: 'stay' }))] : [];
       const pics = t.photos.filter(f => photoDate[f] === d.date);
       return el('article', {}, el('h3', { textContent: `📅 ${dayLabel(d.date, days.indexOf(d))}` }),
         ...(d.plan ? [el('p', { className: 'plan', textContent: d.plan })] : []),
         ...(d.story ? [el('p', { className: 'blog', textContent: d.story })] : []),
         ...(pics.length ? [el('div', { className: 'album' }, ...pics.map(f => photoFig(t, f, t.photos.indexOf(f))))] : []),
-        el('ul', {}, ...items),
+        el('ul', {}, ...stay),
         el('p', { className: 'day-tools' }, el('button', { type: 'button', className: 'plain', textContent: '📷 이날 사진 추가', onclick: () => pickPhotos(d.date) })));
     }));
 }
@@ -294,9 +316,7 @@ let receiptFiles = {}, dayPhotos = {}; // 고른 영수증(`${date}|${kind}` →
 function readDays() {
   return [...$('f-days').children].map(fs => {
     const v = n => fs.querySelector(`[name=${n}]`);
-    const d = { date: fs.dataset.date, plan: v('plan').value, story: v('story').value, stay: v('stay').value.trim(), stayCost: +v('stayCost').value || 0 };
-    for (const [k] of ITEMS.slice(1)) { d[k] = v(k).checked; d[`${k}Cost`] = d[k] ? +v(`${k}Cost`).value || 0 : 0; }
-    return d;
+    return { date: fs.dataset.date, plan: v('plan').value, story: v('story').value, stay: v('stay').value.trim(), stayCost: +v('stayCost').value || 0 };
   });
 }
 function buildDays(days, receipts = {}) {
@@ -306,30 +326,55 @@ function buildDays(days, receipts = {}) {
     const d = byDate[date] || {}, had = receipts[date] || {};
     const fs = el('fieldset', { className: 'day' });
     fs.dataset.date = date;
-    const rcpt = k => `<div class="rcpt" data-kind="${k}">🧾 <input type="file" accept="image/*,application/pdf" aria-label="영수증"><span>${had[k] ? '✅ 올림' : ''}</span></div>`;
+    const rcpt = k => `<div class="rcpt">🧾 <input type="file" accept="image/*,application/pdf" aria-label="영수증"><span>${had[k] ? '✅ 올림' : ''}</span></div>`;
     fs.innerHTML = `<legend></legend>
       <textarea name="plan" rows="2" maxlength="1000" placeholder="이날 일정 (예: 오전 성산일출봉, 점심 고기국수)" aria-label="일정"></textarea>
       <textarea name="story" rows="4" maxlength="3000" placeholder="이날 이야기 (블로그처럼 자유롭게!)" aria-label="이날 이야기"></textarea>
       <div class="pics">📷 <input type="file" accept="image/*" multiple aria-label="이날 사진"><span></span></div>
-      <div class="line"><input type="text" name="stay" maxlength="40" placeholder="🏨 숙소 이름" aria-label="숙소"><input type="number" name="stayCost" min="0" step="1000" inputmode="numeric" placeholder="숙소비(원)" aria-label="숙소 비용">${rcpt('stay')}</div>
-      ${ITEMS.slice(1).map(([k, l]) => `<div class="line"><label class="ride"><input type="checkbox" name="${k}"> ${l}</label><input type="number" name="${k}Cost" min="0" step="1000" inputmode="numeric" placeholder="비용(원)" aria-label="${l} 비용">${rcpt(k)}</div>`).join('')}`;
+      <div class="line"><input type="text" name="stay" maxlength="40" placeholder="🏨 숙소 이름" aria-label="숙소"><input type="number" name="stayCost" min="0" step="1000" inputmode="numeric" placeholder="숙소비(원)" aria-label="숙소 비용">${rcpt('stay')}</div>`;
     fs.querySelector('legend').textContent = dayLabel(date, i);
     const v = n => fs.querySelector(`[name=${n}]`);
     v('plan').value = d.plan || ''; v('story').value = d.story || ''; v('stay').value = d.stay || ''; v('stayCost').value = d.stayCost || '';
-    for (const [k] of ITEMS.slice(1)) {
-      v(k).checked = !!d[k]; v(`${k}Cost`).value = d[`${k}Cost`] || '';
-      const sync = () => { v(`${k}Cost`).hidden = !v(k).checked; fs.querySelector(`.rcpt[data-kind=${k}]`).hidden = !v(k).checked; };
-      v(k).onchange = sync; sync();
-    }
     const pics = fs.querySelector('.pics input');
     pics.onchange = () => { dayPhotos[date] = [...pics.files]; pics.nextSibling.textContent = pics.files.length ? `${pics.files.length}장 골랐어요` : ''; };
-    for (const r of fs.querySelectorAll('.rcpt')) {
-      const key = `${date}|${r.dataset.kind}`, input = r.querySelector('input');
-      input.onchange = () => { if (input.files[0]) receiptFiles[key] = input.files[0]; else delete receiptFiles[key]; };
-    }
+    pickReceipt(fs.querySelector('.rcpt input'), `${date}|stay`);
     return fs;
   }));
 }
+const pickReceipt = (input, key) => { input.onchange = () => { if (input.files[0]) receiptFiles[key] = input.files[0]; else delete receiptFiles[key]; }; };
+
+// 이동수단 카드: 종류 버튼으로 추가, 날짜는 여행 기간 중에서 고름. 카드마다 영수증 한 장
+$('ride-btns').append(...RIDES.map(([k, l]) => el('button', { type: 'button', textContent: `+ ${l}`, onclick: () => addRide({ kind: k }) })));
+function dateOptions(sel, value) {
+  const start = $('f-start').value, end = $('f-end').value || start;
+  sel.replaceChildren(new Option('날짜 고르기', ''), ...(start && end >= start ? datesBetween(start, end) : []).map(d => new Option(shortDate(d), d)));
+  sel.value = value || '';
+  if (sel.selectedIndex < 0) sel.selectedIndex = 0; // 기간 밖 날짜였으면 '날짜 고르기'
+}
+function addRide(r) {
+  const id = r.id || `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, k = r.kind, l = labelOf(k);
+  const fs = el('fieldset', { className: 'day ride-card' });
+  Object.assign(fs.dataset, { id, kind: k });
+  fs.innerHTML = `<legend><span></span><button type="button" aria-label="이 이동수단 지우기">×</button></legend>
+    <div class="line"><select name="date" aria-label="날짜"></select><input type="number" name="cost" min="0" step="1000" inputmode="numeric" placeholder="비용(원)" aria-label="비용">
+      <div class="more"><label>${k === 'rent' ? '빌린' : '출발'} 시간 <input type="time" name="dep"></label><label>${k === 'rent' ? '반납' : '도착'} 시간 <input type="time" name="arr"></label>
+      <input type="text" class="info" name="info" maxlength="100" aria-label="정보"></div>
+      <div class="rcpt">🧾 <input type="file" accept="image/*,application/pdf" aria-label="영수증"><span></span></div></div>`;
+  fs.querySelector('legend span').textContent = l;
+  fs.querySelector('legend button').onclick = () => { delete receiptFiles[`ride|${id}`]; fs.remove(); };
+  const v = n => fs.querySelector(`[name=${n}]`);
+  dateOptions(v('date'), r.date);
+  v('cost').value = r.cost || ''; v('dep').value = r.dep || ''; v('arr').value = r.arr || ''; v('info').value = r.info || '';
+  v('info').placeholder = RIDE_INFO[k];
+  fs.querySelector('.rcpt span').textContent = r.receipt ? '✅ 올림' : '';
+  pickReceipt(fs.querySelector('.rcpt input'), `ride|${id}`);
+  $('f-rides').append(fs);
+}
+const readRides = () => [...$('f-rides').children].map(fs => {
+  const v = n => fs.querySelector(`[name=${n}]`).value.trim();
+  return { id: fs.dataset.id, kind: fs.dataset.kind, date: v('date'), cost: +v('cost') || 0, dep: v('dep'), arr: v('arr'), info: v('info') };
+});
+
 // 영수증 파일 → 서버로 보낼 글자: 사진은 줄인 JPEG, PDF 는 그대로 (6MB 까지)
 async function receiptData(file) {
   if (file.type === 'application/pdf') {
@@ -347,7 +392,6 @@ async function send(body, btn) {
   finally { if (btn) btn.disabled = false; }
 }
 
-$('f-members').append(...MEMBERS.map(([id]) => el('label', {}, el('input', { type: 'checkbox', value: id }), nameOf(id))));
 function openEditor(t) {
   editing = t || null;
   $('form-title').textContent = t ? '여행 고치기' : '새 여행';
@@ -356,9 +400,9 @@ function openEditor(t) {
   $('f-start').value = t ? t.start : '';
   $('f-end').value = t ? t.end : '';
   $('f-story').value = t ? t.story : '';
-  for (const c of $('f-members').querySelectorAll('input')) c.checked = t ? t.members.includes(c.value) : true; // 새 여행은 모두 같이 간 걸로
-  for (const l of $('f-members').querySelectorAll('label')) l.lastChild.textContent = nameOf(l.firstChild.value);
   receiptFiles = {}; dayPhotos = {};
+  $('f-rides').replaceChildren();
+  (t ? ridesOf(t) : []).forEach(addRide);
   buildDays(t ? t.days || [] : [], t ? Object.fromEntries((t.days || []).map(d => [d.date, d.receipts])) : {});
   $('form-msg').textContent = '';
   $('editor').showModal();
@@ -404,7 +448,10 @@ $('mic').onclick = () => {
   rec.start();
 };
 $('editor').addEventListener('close', () => { if (rec) rec.abort(); }); // 창을 닫으면 듣기도 멈춤
-const rebuildDays = () => buildDays(readDays(), editing ? Object.fromEntries((editing.days || []).map(d => [d.date, d.receipts])) : {});
+const rebuildDays = () => {
+  buildDays(readDays(), editing ? Object.fromEntries((editing.days || []).map(d => [d.date, d.receipts])) : {});
+  for (const sel of $('f-rides').querySelectorAll('select')) dateOptions(sel, sel.value); // 기간 밖으로 나간 날짜는 '날짜 고르기'로
+};
 $('f-start').onchange = () => { if (!$('f-end').value || $('f-end').value < $('f-start').value) $('f-end').value = $('f-start').value; rebuildDays(); };
 $('f-end').onchange = rebuildDays;
 $('form').onsubmit = async e => {
@@ -415,17 +462,18 @@ $('form').onsubmit = async e => {
     const before = new Set(trips.map(t => t.id));
     trips = (await api({ action: 'trip-save', id: editing && editing.id, title: $('f-title').value.trim(), place: $('f-place').value.trim(),
       start: $('f-start').value, end: $('f-end').value || $('f-start').value, story: $('f-story').value,
-      members: [...$('f-members').querySelectorAll('input:checked')].map(c => c.value), days: readDays() })).trips;
+      members: editing ? editing.members : [], days: readDays(), rides: readRides() })).trips;
     const made = trips.find(t => !before.has(t.id)); // 새로 만든 여행이면 그 일지로 바로 이동
     // 고른 영수증을 하나씩 올림 (여행 기간에 남아 있는 날만)
-    const id = made ? made.id : editing.id, dates = new Set(readDays().map(d => d.date));
-    const todo = Object.entries(receiptFiles).filter(([key]) => dates.has(key.split('|')[0]));
+    const id = made ? made.id : editing.id, dates = new Set(readDays().map(d => d.date)), rideIds = new Set(readRides().map(r => r.id));
+    const todo = Object.entries(receiptFiles).filter(([key]) => { const [a, b] = key.split('|'); return a === 'ride' ? rideIds.has(b) : dates.has(a); });
     const failed = [];
     for (const [i, [key, file]] of todo.entries()) {
       $('form-msg').textContent = `영수증 올리는 중… ${i + 1} / ${todo.length}`;
-      const [date, kind] = key.split('|');
-      try { trips = (await api({ action: 'trip-receipt-add', id, date, kind, file: await receiptData(file) })).trips; }
-      catch (err) { failed.push(`${date} ${ITEMS.find(([k]) => k === kind)[1]}: ${err.message}`); }
+      const [a, b] = key.split('|'), where = a === 'ride' ? { ride: b } : { date: a, kind: b };
+      const what = a === 'ride' ? labelOf(readRides().find(r => r.id === b).kind) : `${a} 🏨 숙소`;
+      try { trips = (await api({ action: 'trip-receipt-add', id, ...where, file: await receiptData(file) })).trips; }
+      catch (err) { failed.push(`${what} 영수증: ${err.message}`); }
     }
     const pics = Object.entries(dayPhotos).filter(([date]) => dates.has(date)).flatMap(([date, fs]) => fs.map(f => [date, f]));
     for (const [i, [date, f]] of pics.entries()) {
