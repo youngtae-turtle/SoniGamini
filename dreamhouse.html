@@ -293,6 +293,12 @@ function camperInside() { // 캠핑카 안: 침대, 식탁, 작은 부엌, 창, 
   for (const wx of [x1 + 140, x1 + 520, x1 + 860]) { R(wx, top + 70, 190, 120, 30, '#e3f1fb'); for (const sd of [0, 1]) P(`M${wx + sd * 190},${top + 64} L${wx + sd * 190 + (sd ? -54 : 54)},${top + 64} Q${wx + sd * 190 + (sd ? -20 : 20)},${top + 130} ${wx + sd * 190},${top + 170} Z`, '#f6b77c'); }
   R(x1 + 20, F - 120, 300, 120, 6, WOOD); for (const dx of [80, 240]) O(x1 + 20 + dx, F - 60, 6, 6, GOLD); // 침대 아래 서랍
   R(x1 + 26, F - 160, 290, 40, 14, WHITE); R(x1 + 120, F - 168, 196, 50, 18, '#8fc5ef'); R(x1 + 36, F - 186, 70, 30, 12, WHITE);
+  // 2층 침대: 기둥, 위칸, 사다리
+  for (const px of [x1 + 14, x1 + 314]) R(px, F - 380, 14, 380, 5, WOODD);
+  R(x1 + 14, F - 300, 314, 26, 6, WOOD); R(x1 + 26, F - 330, 290, 32, 14, WHITE); R(x1 + 120, F - 338, 196, 44, 18, '#f7a8bd'); R(x1 + 36, F - 356, 70, 30, 12, WHITE);
+  R(x1 + 14, F - 384, 150, 12, 5, WOOD); // 떨어지지 않게 머리 쪽 난간
+  for (const lx of [x1 + 334, x1 + 380]) R(lx, F - 300, 10, 300, 4, WOODD);
+  for (let y = F - 270; y < F; y += 54) R(x1 + 334, y, 56, 9, 4, WOOD);
   R(x1 + 470, F - 150, 180, 16, 6, WOOD); R(x1 + 552, F - 134, 16, 134, 4, WOODD); // 식탁
   for (const bx of [x1 + 400, x1 + 680]) { R(bx, F - 70, 60, 70, 8, '#e26d6d'); R(bx + (bx > x1 + 500 ? 44 : 0), F - 150, 16, 80, 6, '#e26d6d'); } // 의자
   R(x2 - 330, F - 170, 310, 170, 8, WOOD); R(x2 - 336, F - 180, 322, 14, 4, '#d6d3cd'); tail(`M${x2 - 120},${F - 180} L${x2 - 120},${F - 214} L${x2 - 96},${F - 214}`, 3, '#9aa0a6'); // 작은 부엌
@@ -377,9 +383,11 @@ function buildChars(profiles = lastProfiles) {
 // 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
 // 캐릭터 위치가 그 물건의 앉는 높이와 같으면 쓰는 중 (서버엔 위치만 저장되니 다른 가족 화면에도 똑같이 보임)
 const USE = { bed: ['lie', 86], lounger: ['lie', 60], bathtub: ['lie', 64], sofa: ['sit', 56], armchair: ['sit', 54], chair: ['sit', 56], bench: ['sit', 48], toilet: ['sit', 50] };
+// 캠핑카 2층 침대 두 칸: 옮길 수 없는 침대로 쳐서 놓으면 누움 (위칸 매트리스 높이에 맞춘 자리)
+const BUNKS = [{ t: 'bed', x: INT.x1 + 170, y: INT_FLOOR - 92, f: false }, { t: 'bed', x: INT.x1 + 170, y: INT_FLOOR - 262, f: false }];
 const sitY = seat => seat + (FOOT - (charStyle === 'sd' ? 95.5 : 64)) * CS; // 엉덩이가 앉는 자리에 오게
 function useOf(ch) {
-  for (const it of items) {
+  for (const it of [...items, ...BUNKS]) {
     const u = USE[it.t];
     if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie' };
   }
@@ -471,9 +479,9 @@ function drop(o, done) {
 }
 function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으로 들어감
   for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(); }
-  for (const it of [...items].reverse()) {
+  for (const it of [...items, ...BUNKS].reverse()) {
     const u = USE[it.t], b = box(it);
-    if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + 20) continue;
+    if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + (BUNKS.includes(it) ? 100 : 20)) continue;
     const w = ITEMS[it.t].w * .4;
     ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
     ch.y = it.y - u[1]; return saveMe();
