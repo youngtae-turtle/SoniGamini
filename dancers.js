@@ -468,6 +468,7 @@
                    lh: 5 + 50 * Math.max(0, sin(p)), lk: 0, rh: 5 + 50 * Math.max(0, -sin(p)), rk: 0, bob: 2 * abs(sin(p)), tilt: 6 * sin(p) }),
     clap:  p => ({ ls: 135, le: 22 + 22 * sin(p * 2), rs: 135, re: 22 + 22 * sin(p * 2), // 머리 위에서 짝짝
                    lh: 10, lk: 18 * abs(sin(p)), rh: 10, rk: 18 * abs(sin(p)), bob: 3 * abs(sin(p)), tilt: 0 }),
+    sit:   p => ({ ls: 22, le: -35, rs: 22, re: -35, lh: 72, lk: 78, bob: 0, tilt: 0 }), // 꿈집: 무릎을 벌리고 앉아 손은 무릎 쪽에
     swim:  p => ({ ls: 70 + 65 * sin(p), le: 15, rs: 70 - 65 * sin(p), re: 15, // 자유형: 팔을 번갈아 크게 돌리기
                    lh: 8 + 6 * sin(p * 2), lk: 12, rh: 8 - 6 * sin(p * 2), rk: 12, bob: 2 * abs(sin(p)), tilt: 5 * sin(p) }),
   };
@@ -596,7 +597,7 @@
   }
   // 몇 초마다 춤·속도를 바꾸고, 가끔 제자리 춤을 추거나 뒤로 돌아감
   function change(f, entering) {
-    f.move = pick(Object.keys(MOVES));
+    f.move = pick(Object.keys(MOVES).filter(k => k !== 'sit')); // 앉기는 꿈집 전용
     f.speed = !entering && Math.random() < .3 ? 0 : rand(35, 90);
     if (!entering && Math.random() < .25) f.dir *= -1;
     f.tempo = rand(5, 9);

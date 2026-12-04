@@ -52,7 +52,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 // 왼쪽부터: 캠핑카 | 호텔 같은 집 (1층 부엌·거실·화장실, 2층 방1~4, 옥상 테라스) | 차고(오토바이) | 마당(미끄럼틀·그네·자전거)
 // 방은 8명쯤(가로 710~750), 거실은 15명쯤(1350), 마당은 20명쯤(1860) 들어가는 크기
 // 캠핑카 안은 땅 밑 아주 먼 곳(INT, 바닥 INT_FLOOR)에 따로 그려 두고, 들어갈 때만 카메라가 그리로 날아감 (밀거나 줄여서는 안 보임)
-const HG = 1180, H = 1440, GROUND = HG, WL = -1600, W = 6000;
+const HG = 1180, H = 1440, LAWN = HG + 1600, GROUND = HG, WL = -1600, W = 6000;
 const FIT_X1 = -1450, FIT_X2 = 3990; // 처음 화면·⌂: 캠핑카~차고 (마당은 밀어서 보거나 두 번 눌러 들어감)
 const X0 = 224, X1 = 3122; // 집 안쪽 왼쪽·오른쪽 끝 (바깥벽 두께 24)
 const C1 = 840, F2 = 816, C2 = 476, F3 = 452; // 1층 천장, 2층 바닥·천장, 옥상 바닥
@@ -83,7 +83,7 @@ const RIDES = {
   slide: { x: 4330, y: HG - 1, box: [4170, 4570, HG - 280, HG] },
   swing: { x: 5520, y: HG - 2, box: [5390, 5660, HG - 360, HG] },
   bike: { x: 4700, y: HG - 3, box: [4610, 4790, HG - 130, HG] },
-  moto: { x: 3600, y: HG - 4, box: [3460, 3760, HG - 220, HG] },
+  moto: { x: 3600, y: HG - 4, box: [3480, 3720, HG - 170, HG] },
 };
 
 const mix = (hex, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('');
@@ -254,11 +254,11 @@ function garage() { // 차고: 돌 벽, 말아 올린 문, 공구판, 검정 네
   R(x1 - 50, top - 60, x2 - x1 + 100, 52, 6, '#e4d6bf'); L(`M${x1 - 50},${top - 12} L${x2 + 50},${top - 12}`, 4, GOLD);
   R((x1 + x2) / 2 - 90, top - 54, 180, 40, 8, '#2f3a44'); g.font = '700 30px Gaegu, sans-serif'; g.textAlign = 'center'; g.fillStyle = GOLD; g.fillText('차 고', (x1 + x2) / 2, top - 24); g.textAlign = 'start';
   R(x1, HG - 12, x2 - x1, 14, 0, '#bdb6ab'); O(3600, HG - 4, 120, 6, '#cfc8bd');
-  motorcycle(3600, HG);
 }
-function motorcycle(x, y) { // 검정 네이키드: 덮개 없이 엔진이 드러나고 동그란 전조등
-  g.save(); g.translate(x, y);
-  for (const wx of [-115, 115]) { O(wx, -48, 48, 48, '#1f1f22'); O(wx, -48, 32, 32, '#b8bdc2'); for (let a = 0; a < 6; a++) L(`M${wx},-48 L${wx + Math.cos(a) * 30},${-48 + Math.sin(a) * 30}`, 2, '#6b6f75'); O(wx, -48, 8, 8, '#3a3a3e'); }
+const MOTO = .72; // 오토바이 크기
+function motorcycle(x, y, dir = 1, spin = 0) { // 검정 네이키드: 덮개 없이 엔진이 드러나고 동그란 전조등 (dir: 달리는 쪽)
+  g.save(); g.translate(x, y); g.scale(dir * MOTO, MOTO);
+  for (const wx of [-115, 115]) { O(wx, -48, 48, 48, '#1f1f22'); O(wx, -48, 32, 32, '#b8bdc2'); for (let a = 0; a < 6; a++) L(`M${wx},-48 L${wx + Math.cos(a + spin) * 30},${-48 + Math.sin(a + spin) * 30}`, 2, '#6b6f75'); O(wx, -48, 8, 8, '#3a3a3e'); }
   tail('M-115,-48 L-30,-84 L30,-92', 6, '#2b2b2e'); // 뒷바퀴 팔·뼈대
   tail('M115,-48 L80,-160', 6, '#c9ccd0'); // 앞 포크
   tail('M20,-62 Q-60,-36 -150,-70', 7, '#cfd3d7'); // 배기관
@@ -371,8 +371,18 @@ function buildChars(profiles = lastProfiles) {
     chars[id] ||= { id, x: 1450 + i * 130, y: GROUND, wave: 0, seed: i * 777 }; // 처음엔 거실에
     if (sprites[id] && sprites[id].key === key) return;
     const snap = (move, ph) => svgImg(dancerSnapshot(id, look, move, ph, charStyle, photo));
-    sprites[id] = { key, stand: snap('walk', 0), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)) };
+    sprites[id] = { key, sit: snap('sit', 0), stand: snap('walk', 0), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)) };
   });
+}
+// 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
+// 캐릭터 위치가 그 물건의 앉는 높이와 같으면 쓰는 중 (서버엔 위치만 저장되니 다른 가족 화면에도 똑같이 보임)
+const USE = { bed: ['lie', 86], lounger: ['lie', 60], bathtub: ['lie', 64], sofa: ['sit', 56], armchair: ['sit', 54], chair: ['sit', 56], bench: ['sit', 48], toilet: ['sit', 50] };
+const sitY = seat => seat + (FOOT - (charStyle === 'sd' ? 95.5 : 64)) * CS; // 엉덩이가 앉는 자리에 오게
+function useOf(ch) {
+  for (const it of items) {
+    const u = USE[it.t];
+    if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie' };
+  }
 }
 const rideOf = ch => Object.keys(RIDES).find(k => ch.x === RIDES[k].x && ch.y === RIDES[k].y);
 function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (타는 중이면 움직임)
@@ -385,19 +395,28 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
   }
   if (ride === 'swing') { const a = .55 * Math.sin(t * 2.6 + ch.seed); return { x: 5520 + Math.sin(a) * 290, y: HG - 345 + Math.cos(a) * 290, rot: -a, im: 'stand', swing: a }; }
   if (ride === 'bike') { const ph = t * .55 + ch.seed; return { x: 4700 + 380 * Math.sin(ph), y: HG - 58, im: 'stand', bike: Math.cos(ph) >= 0 ? 1 : -1, spin: ph * 9 }; }
-  if (ride === 'moto') return { x: 3530, y: HG - 120 + Math.sin(now / 45) * 1.5, im: 'stand' };
+  if (ride === 'moto') { // 차고에서 나와 마당까지 갔다가 돌아옴
+    const ph = t * .3 + ch.seed, dir = Math.sin(ph) >= 0 ? 1 : -1, mx = 3600 + 1050 * (1 - Math.cos(ph)) / 2;
+    return { x: mx - 58 * dir, y: sitY(HG - 104) + Math.sin(now / 45) * 1.5, im: 'sit', moto: mx, dir, spin: ph * 14 };
+  }
+  const u = drag && drag.obj === ch ? null : useOf(ch);
+  if (u && u.lie) return { x: ch.x, y: ch.y, im: 'stand', rot: u.it.f ? Math.PI / 2 : -Math.PI / 2, lie: u.it.f ? 1 : -1, use: 1 };
+  if (u) return { x: ch.x, y: sitY(ch.y), im: 'sit', use: 1 };
   const im = drag && drag.obj === ch || falling.has(ch) ? 'drag' : ch.wave > now ? 'wave' : 'stand';
   return { x: ch.x, y: ch.y, im };
 }
 function drawChar(ch, now) {
   const sp = sprites[ch.id]; if (!sp) return;
   const p = charPose(ch, now), im = p.im === 'wave' ? sp.wave[Math.floor(now / 110) % 6] : sp[p.im];
-  g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot);
-  if (!rideOf(ch)) { g.fillStyle = '#0002'; g.beginPath(); g.ellipse(0, -2, 30, 7, 0, 0, 7); g.fill(); }
+  g.save(); g.translate(p.x, p.y);
+  if (!rideOf(ch) && !p.use) { g.fillStyle = '#0002'; g.beginPath(); g.ellipse(0, -2, 30, 7, 0, 0, 7); g.fill(); }
+  if (p.rot) g.rotate(p.rot);
   if (im.complete && im.naturalWidth) g.drawImage(im, -40 * CS, -(FOOT + 24) * CS, 80 * CS, 144 * CS);
+  g.restore();
+  const ly = p.lie ? p.y + 70 : p.y + 26;
   g.font = '700 26px Gaegu, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff';
-  g.strokeText(memberName(ch.id), 0, 26); g.fillStyle = ch.id === me() ? '#e8590c' : '#4a3b2a'; g.fillText(memberName(ch.id), 0, 26);
-  g.restore(); g.strokeStyle = INK; g.lineWidth = 4;
+  g.strokeText(memberName(ch.id), p.x + (p.lie || 0) * 60, ly); g.fillStyle = ch.id === me() ? '#e8590c' : '#4a3b2a'; g.fillText(memberName(ch.id), p.x + (p.lie || 0) * 60, ly);
+  g.textAlign = 'start'; g.strokeStyle = INK; g.lineWidth = 4;
 }
 function drawBike(x, dir, spin) {
   g.save(); g.translate(x, HG); g.scale(dir, 1);
@@ -412,8 +431,12 @@ function drawRides(now) { // 그네 줄·자리, 자전거 (타는 사람이 있
   g.save(); g.translate(5520, HG - 345); g.rotate(-a); L('M-40,0 L-40,250 M40,0 L40,250', 3, '#8a7a6a'); R(-52, 246, 104, 14, 5, '#f6b77c'); g.restore();
   const bk = (riders.find(([r]) => r === 'bike') || [])[1];
   drawBike(bk ? bk.x : RIDES.bike.x, bk ? bk.bike : 1, bk ? bk.spin : 0);
+  const mt = (riders.find(([r]) => r === 'moto') || [])[1];
+  motorcycle(mt ? mt.moto : 3600, HG, mt ? mt.dir : 1, mt ? mt.spin : 0);
 }
-const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now); return { x1: p.x - 34 * CS, x2: p.x + 34 * CS, y1: p.y - 104 * CS, y2: p.y }; };
+const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now);
+  if (p.lie) return { x1: p.x + Math.min(0, p.lie * 110 * CS), x2: p.x + Math.max(0, p.lie * 110 * CS), y1: p.y - 40 * CS, y2: p.y + 40 * CS }; // 누우면 머리가 옆으로
+  return { x1: p.x - 34 * CS, x2: p.x + 34 * CS, y1: p.y - 104 * CS, y2: p.y }; };
 
 // ===== 가구 상태 =====
 let items = [], sel = null, dirty = true;
@@ -428,7 +451,7 @@ function drawItem(it, gg = g) {
 // 떨어지기: 놓은 자리 바로 아래 바닥(작은 물건·캐릭터는 탁자·침대 위도)에 닿을 때까지
 const falling = new Map();
 function landY(o, onTops) {
-  if (o.y > GROUND + 14 && o.y < INT.top) return Math.min(o.y, H - 20); // 집 앞 마당 잔디: 놓은 깊이 그대로
+  if (o.y > GROUND + 14 && o.y < INT.top) return Math.round(Math.min(o.y, LAWN - 20)); // 집 아래 잔디 마당: 놓은 깊이 그대로
   let best = Infinity;
   for (const [a, b, y] of FLOORS) if (o.x >= a && o.x <= b && y >= o.y - 14 && y < best) best = y;
   if (onTops) for (const it of items) {
@@ -448,6 +471,13 @@ function drop(o, done) {
 }
 function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으로 들어감
   for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(); }
+  for (const it of [...items].reverse()) {
+    const u = USE[it.t], b = box(it);
+    if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + 20) continue;
+    const w = ITEMS[it.t].w * .4;
+    ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
+    ch.y = it.y - u[1]; return saveMe();
+  }
   if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(); return enter(INT); }
   drop(ch, saveMe);
 }
@@ -494,7 +524,7 @@ function clampCam() { // 보는 곳이 화면 밖으로 다 나가지 않게 (�
   const [x1, x2] = zoomed && zoomed.inside ? [INT.x1 - 200, INT.x2 + 200] : [WL, W];
   s = Math.max(Math.min(innerWidth / (x2 - x1 + 60), viewH() / (H + 60)) * .8, Math.min(3, s));
   ox = Math.max(innerWidth * .5 - x2 * s, Math.min(innerWidth * .5 - x1 * s, ox));
-  const [y1, y2] = zoomed && zoomed.inside ? [INT.top - 200, INT.bot + 200] : [0, H];
+  const [y1, y2] = zoomed && zoomed.inside ? [INT.top - 200, INT.bot + 200] : [0, LAWN];
   oy = Math.max(viewH() * .5 - y2 * s, Math.min(viewH() * .5 - y1 * s, oy));
   dirty = true;
 }
@@ -667,7 +697,7 @@ for (const [t, d] of Object.entries(ITEMS)) {
   b.append(icon, d.name); b.title = d.name + ' 놓기'; b.dataset.cat = d.cat;
   b.onclick = () => {
     const p = toWorld(innerWidth / 2, viewH() * .5);
-    const it = { id: Math.random().toString(36).slice(2, 10).padEnd(8, '0'), t, x: p.x, y: Math.min(p.y, GROUND - 40), f: false, c: Math.floor(Math.random() * COLORS.length), saved: false };
+    const it = { id: Math.random().toString(36).slice(2, 10).padEnd(8, '0'), t, x: p.x, y: p.y > GROUND + 14 ? p.y : Math.min(p.y, GROUND - 40), f: false, c: Math.floor(Math.random() * COLORS.length), saved: false };
     items.push(it); select(it);
     drop(it, () => saveItem(it));
   };
