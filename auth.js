@@ -15,10 +15,10 @@ const post = (body, ms) => {
 };
 // 읽기만 하는 요청: 서버가 가끔 멈칫해도 '불러오는 중…'에 갇히지 않게 20초 제한 + 한 번 더 시도
 // (저장·업로드는 다시 보내면 두 번 저장될 수 있고, 큰 파일은 오래 걸려서 제한을 두지 않음)
-const READS = ['ping', 'load', 'daily-list', 'daily-photo', 'translate', 'trip-list', 'trip-photo', 'trip-receipt', 'news', 'family-news'];
+const READS = ['ping', 'load', 'daily-list', 'daily-photo', 'translate', 'trip-list', 'trip-photo', 'trip-receipt', 'news', 'family-news', 'house'];
 
 // 서버(Apps Script)는 답이 2~3초 걸려서, 마지막으로 받은 목록을 이 기기에 저장해 두고 화면을 먼저 그림
-const CACHED = ['load', 'daily-list', 'trip-list', 'news', 'family-news'];
+const CACHED = ['load', 'daily-list', 'trip-list', 'news', 'family-news', 'house'];
 const cacheGet = action => { try { return JSON.parse(localStorage.getItem(`cache:${action}`)); } catch { return null; } };
 const cachePut = (action, v) => { try { localStorage.setItem(`cache:${action}`, JSON.stringify(v)); } catch {} }; // 저장 공간이 꽉 차면 그냥 안 함
 
@@ -59,7 +59,7 @@ async function cachedApi(action, show) {
 // 처음 화면 말고 모든 페이지 왼쪽 위에 뒤로가기. 이 사이트에서 왔으면 그 화면으로, 아니면(바로 열었을 때) 윗단계로
 if (!/(^|\/)(index\.html)?$/.test(location.pathname)) {
   const back = Object.assign(document.createElement('a'), {
-    href: /(ladder|roulette)\.html$/.test(location.pathname) ? 'games.html' : './',
+    href: /(ladder|roulette|dreamhouse)\.html$/.test(location.pathname) ? 'games.html' : './',
     textContent: '←', title: '뒤로가기', ariaLabel: '뒤로가기',
     onclick: e => { if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); } },
   });

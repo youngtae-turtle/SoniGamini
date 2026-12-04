@@ -56,6 +56,8 @@ function doPost(e) {
     if (body.action === 'trip-photo-delete') return json_({ ok: true, trips: deleteTripPhoto_(body) });
     if (body.action === 'event-add') return json_({ ok: true, events: addEvent_(body) });
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
+    if (body.action === 'house') return json_({ ok: true, house: loadHouse_(), profiles: loadProfiles_() });
+    if (body.action === 'house-edit') return json_({ ok: true, house: editHouse_(body) });
     if (body.action === 'daily-list') return json_({ ok: true, posts: loadPosts_(), profiles: loadProfiles_() });
     if (body.action === 'daily-photo') return json_({ ok: true, photo: dailyPhoto_(body) });
     if (body.action === 'daily-add') return json_({ ok: true, posts: addPost_(body) });
@@ -261,6 +263,31 @@ const loadProfiles_ = () => readJson_(profileFile_, 'json:profiles', '{}');
 const loadEvents_ = () => readJson_(eventFile_, 'json:events', '[]');
 const saveProfiles_ = all => writeJson_(profileFile_, 'json:profiles', all);
 const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
+
+// 꿈집: 가족이 같이 꾸미는 집 하나. { items: [{ id, t 종류, x, y 바닥 가운데, f 뒤집힘, c 색 번호 }], chars: { 아이디: { x, y } } }
+// 종류는 dreamhouse.html 의 ITEMS 와 같아야 함. 좌표는 게임 화면 크기(마당까지 5100 x 1270) 안으로
+const HOUSE_ITEMS = ['bed', 'sofa', 'armchair', 'table', 'chair', 'desk', 'shelf', 'wardrobe', 'tv', 'lamp', 'desklamp', 'plant', 'flower',
+  'fridge', 'stove', 'counter', 'bathtub', 'toilet', 'basin', 'rug', 'frame', 'clock', 'mirror', 'teddy', 'cat', 'dog', 'piano', 'lounger', 'parasol', 'cake', 'laptop', 'slide', 'sandbox', 'bench', 'doghouse'];
+const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 300;
+const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
+const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
+function editHouse_({ user, op, id, t, x, y, f, c }) {
+  const pos = { x: Math.max(0, Math.min(5100, Math.round(+x || 0))), y: Math.max(0, Math.min(1270, Math.round(+y || 0))) };
+  const look = { f: !!f, c: Math.max(0, Math.min(9, Math.round(+c || 0))) };
+  return withLock_(() => {
+    const house = loadHouse_();
+    if (op === 'me') house.chars[user] = pos;
+    else if (!/^[a-z0-9]{4,16}$/.test(String(id))) throw new Error('잘못된 가구예요');
+    else if (op === 'add') {
+      if (!HOUSE_ITEMS.includes(t)) throw new Error('없는 가구예요');
+      if (house.items.length >= HOUSE_MAX) throw new Error('집이 꽉 찼어요. 가구를 좀 치워 주세요');
+      if (!house.items.some(i => i.id === id)) house.items.push({ id, t, ...pos, ...look }); // 다시 보내도 두 번 안 들어감
+    } else if (op === 'move') { const it = house.items.find(i => i.id === id); if (it) Object.assign(it, pos, look); }
+    else if (op === 'remove') house.items = house.items.filter(i => i.id !== id);
+    else throw new Error('모르는 요청이에요');
+    return writeJson_(houseFile_, 'json:house', house);
+  });
+}
 
 // 한국 공휴일: 구글 '대한민국의 휴일' 공개 캘린더에서 '공휴일'만 골라 { 'YYYY-MM-DD': 이름 } 으로. 6시간 캐시
 // (대체공휴일·선거일 같은 임시공휴일도 구글이 넣어 줌)

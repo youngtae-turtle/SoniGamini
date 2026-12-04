@@ -517,7 +517,17 @@
     else pose(previewFig, MOVES.wave(0));
   };
   window.dancerPreview.defaults = (id, style) => { if (style) setStyle(style); return lookOf(id, {}); };
-  if (window.DANCERS_PREVIEW_ONLY) return; // 관리 화면: 춤추는 무대는 띄우지 않음
+  // 꿈집: 캐릭터(대두 sd / 졸라맨 flat)를 한 자세로 그린 SVG 글자 (캔버스에 그림으로 그려 씀). 팔·모자가 안 잘리게 위아래 옆으로 여유를 둠
+  window.dancerSnapshot = (id, look, move, phase, style = 'sd') => {
+    setStyle(style);
+    const f = figure(FAMILY.find(x => x.id === id), look, document.createElement('div'));
+    show(f.smile, true); show(f.face, false); f.bags.forEach(b => show(b, true));
+    pose(f, MOVES[move](phase));
+    Object.entries({ viewBox: '-40 -24 80 144', width: 160, height: 288 }).forEach(([k, v]) => f.svg.setAttribute(k, v));
+    f.svg.removeAttribute('style'); f.hit.remove();
+    return new XMLSerializer().serializeToString(f.svg);
+  };
+  if (window.DANCERS_PREVIEW_ONLY) return; // 관리 화면·꿈집: 춤추는 무대는 띄우지 않음
 
   const dancers = FAMILY.map(f => figure(f));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
