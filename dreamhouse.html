@@ -229,6 +229,33 @@ function chandelier(cx, top, k) { // 샹들리에: 금 사슬, 팔, 촛불, 크�
   g.restore();
 }
 function pendant(cx, top) { L(`M${cx},${top} L${cx},${top + 70}`, 3, GOLD); P(`M${cx - 30},${top + 100} Q${cx},${top + 50} ${cx + 30},${top + 100} Z`, '#2f4a5c'); O(cx, top + 102, 8, 5, '#ffd27a'); }
+// 밤 불빛 자리: [x, y, 번지는 반지름]. 방 조명(고른 종류대로)·옥상 꼬마전구·스탠드
+function glowSpots() {
+  const out = [];
+  for (const r of ROOMS) {
+    const top = r.top + 18, k = r.big ? 1.5 : .8, kind = setOf(r).light;
+    if (kind === 0) { out.push([r.lx, top + 70 * k, 150 * k]); for (const sd of [-1, 1]) for (const d of [40, 75]) out.push([r.lx + sd * d * k, top + 46 * k, 26 * k]); }
+    else if (kind === 1) for (const d of r.big ? [-160, 0, 160] : [-80, 80]) out.push([r.lx + d, top + 104, 95]);
+    else if (kind === 2) out.push([r.lx, top + 26 * k, 130 * k]);
+    else if (kind === 3) for (let t = .06; t < 1; t += .08) out.push([r.x1 + 30 + (r.x2 - r.x1 - 60) * t, top + 14 + 2 * 110 * t * (1 - t), 34]);
+  }
+  for (let x = X0 + 60; x + 480 < X1 + 60; x += 480) for (let t = .1; t < 1; t += .16) out.push([x + 480 * t, 210 + 80 * 2 * t * (1 - t) + 6, 30]);
+  for (const it of items) {
+    if (it.t === 'lamp') out.push([it.x, it.y - 150, 120]);
+    if (it.t === 'desklamp') out.push([it.x + (it.f ? -9 : 9), it.y - 42, 60]);
+  }
+  return out;
+}
+function drawGlow(now) { // 밤: 불빛이 은은하게 번지고 저마다 다른 박자로 반짝반짝
+  if (!night || zoomed && zoomed.inside) return;
+  g.save(); g.globalCompositeOperation = 'lighter';
+  glowSpots().forEach(([x, y, r], i) => {
+    const tw = .55 + .45 * Math.sin(now / 260 + i * 1.7) * Math.sin(now / 710 + i * .9), gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(255,238,175,${tw})`); gr.addColorStop(.3, `rgba(255,214,120,${.5 * tw})`); gr.addColorStop(1, 'rgba(255,200,100,0)');
+    g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
+  });
+  g.restore();
+}
 function drawLight(r) {
   const top = r.top + 18, k = r.big ? 1.5 : .8, kind = setOf(r).light;
   if (kind === 0) chandelier(r.lx, top, k);
@@ -667,7 +694,9 @@ function render(now) {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'multiply'; // 종이 결
   if (night) { g.fillStyle = '#c4c9ec'; g.fillRect(0, 0, innerWidth, innerHeight); } // 밤: 온 세상이 살짝 푸르고 어둡게
   g.fillStyle = g.paper ||= g.createPattern(PAPER, 'repeat'); g.fillRect(0, 0, innerWidth, innerHeight); g.globalCompositeOperation = 'source-over';
+  g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy); drawGlow(now); // 불빛은 어둡게 한 위에 (가려지지 않게)
 }
+let lastTwinkle = 0;
 function frame(now) {
   for (const [o, f] of falling) { f.vy += 1.8; o.y += f.vy; if (o.y >= f.to) { o.y = f.to; falling.delete(o); f.done(); } }
   if (fly) { // 부드럽게 (처음·끝은 천천히)
@@ -675,8 +704,8 @@ function frame(now) {
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || charPose(c, now).zz) || night && shoot;
-  if (dirty || falling.size || moving || drag) { render(now); dirty = false; }
+  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || charPose(c, now).zz) || night && (shoot || now - lastTwinkle > 60); // 밤엔 반짝이게 초당 15번쯤
+  if (dirty || falling.size || moving || drag) { render(now); dirty = false; lastTwinkle = now; }
   requestAnimationFrame(frame);
 }
 
