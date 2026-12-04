@@ -47,7 +47,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button></div>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
-<div id="tools"><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tdel">🗑 치우기</button></div>
+<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tdel">🗑 치우기</button></div>
 <div id="msg" role="status"></div>
 <div id="shop"><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
 <script src="config.js"></script>
@@ -659,7 +659,11 @@ function drawItem(it, gg = g) {
   if (q) bikeShape(q.spin, COLORS[it.c] || COLORS[0]);
   else if (kennelOf(it)) { // 문 모양으로 잘라 얼굴만 빼꼼
     g.clip(new Path2D('M-24,0 L-24,-40 Q0,-66 24,-40 L24,0 Z')); g.scale(.78, .78); PETS[it.t](0, -30);
-  } else ITEMS[it.t].draw(COLORS[it.c] || COLORS[0], it);
+  } else {
+    const r = PETS[it.t] && it.roll ? (it.roll - performance.now()) / 2400 : 0; // 발라당: 뒤집혀 배를 보이고 버둥버둥, 다시 일어남
+    if (r > 0) { const u = 1 - r, a = Math.PI * Math.min(1, u / .2, r / .2) + .12 * Math.sin(u * 40), h = ITEMS[it.t].h / 2; g.translate(0, -h); g.rotate(a); g.translate(0, h); }
+    ITEMS[it.t].draw(COLORS[it.c] || COLORS[0], it);
+  }
   g.restore();
 }
 
@@ -804,17 +808,20 @@ function frame(now) {
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || charPose(c, now).zz) || (night || zoomed && zoomed.inside || items.some(it => it.t === 'campfire')) && (shoot || now - lastTwinkle > 60) || sel && sel.openAt && now - sel.openAt < 450; // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
+  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || charPose(c, now).zz) || (night || zoomed && zoomed.inside || items.some(it => it.t === 'campfire')) && (shoot || now - lastTwinkle > 60) || sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
   if (dirty || falling.size || moving || drag) { render(now); dirty = false; lastTwinkle = now; }
   requestAnimationFrame(frame);
 }
 
 // ===== 고른 가구: 색 바꾸기·뒤집기·치우기 =====
-function select(it) { if (it && it.t === 'wardrobe' && it !== sel) it.openAt = performance.now(); sel = it; showTools(); showCloset(); dirty = true; }
+const rollOver = it => { if (PETS[it.t] && !kennelOf(it)) { it.roll = performance.now() + 2400; dirty = true; } };
+function select(it) { if (it && it.t === 'wardrobe' && it !== sel) it.openAt = performance.now(); if (it && it !== sel) rollOver(it); // 강아지·고양이는 누르면 발라당
+  sel = it; showTools(); showCloset(); dirty = true; }
 function showTools() {
   tools.classList.toggle('on', !!sel);
   if (!sel) return;
   document.getElementById('tcolor').style.display = ITEMS[sel.t].color ? '' : 'none';
+  document.getElementById('tpet').style.display = PETS[sel.t] ? '' : 'none';
 }
 const closet = document.getElementById('closet');
 function showCloset() { // 옷장을 고르면 문이 열리고 옷·모자·신발·가방 메뉴
@@ -839,6 +846,7 @@ function dressUp(k, v, name) {
   else { mine.acc = { ...mine.acc, [k]: v }; send({ op: 'acc', ...mine.acc }); }
   buildChars(); showCloset(); dirty = true; toast(`${name}${k === 'wear' ? '으로 갈아입었어요' : ' 골랐어요'}`);
 }
+document.getElementById('tpet').onclick = () => sel && rollOver(sel);
 document.getElementById('tcolor').onclick = () => { if (!sel) return; sel.c = (sel.c + 1) % COLORS.length; saveItem(sel); dirty = true; };
 document.getElementById('tflip').onclick = () => { if (!sel) return; sel.f = !sel.f; saveItem(sel); dirty = true; };
 document.getElementById('tdel').onclick = () => { if (!sel) return; items = items.filter(i => i !== sel); falling.delete(sel); send({ op: 'remove', id: sel.id }); select(null); };
