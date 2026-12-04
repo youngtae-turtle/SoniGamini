@@ -47,7 +47,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button></div>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
-<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tdel">🗑 치우기</button></div>
+<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button></div>
 <div id="msg" role="status"></div>
 <div id="shop"><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
 <script src="config.js"></script>
@@ -726,7 +726,7 @@ function send(body) {
     out => { pending--; applyHouse(out.house); },
     err => { pending--; toast('저장하지 못했어요: ' + err.message); refresh(); });
 }
-function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.id, t: it.t, x: it.x, y: it.y, f: it.f, c: it.c }); it.saved = true; }
+function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.id, t: it.t, x: it.x, y: it.y, f: it.f, c: it.c, k: it.k }); it.saved = true; }
 const saveMe = () => send({ op: 'me', x: chars[me()].x, y: chars[me()].y });
 function applyHouse(house) {
   if (!house || drag || pending || falling.size) return; // 내가 움직이는 중이면 다음 번에
@@ -835,6 +835,8 @@ function showTools() {
   if (!sel) return;
   document.getElementById('tcolor').style.display = ITEMS[sel.t].color ? '' : 'none';
   document.getElementById('tpet').style.display = PETS[sel.t] ? '' : 'none';
+  document.getElementById('tlock').textContent = sel.k ? '🔓 해제' : '📌 고정';
+  document.getElementById('tdel').style.display = sel.k ? 'none' : ''; // 고정한 것은 실수로 치우지 않게
 }
 const closet = document.getElementById('closet');
 function showCloset() { // 옷장을 고르면 문이 열리고 옷·모자·신발·가방 메뉴
@@ -862,6 +864,7 @@ function dressUp(k, v, name) {
 document.getElementById('tpet').onclick = () => sel && rollOver(sel);
 document.getElementById('tcolor').onclick = () => { if (!sel) return; sel.c = (sel.c + 1) % COLORS.length; saveItem(sel); dirty = true; };
 document.getElementById('tflip').onclick = () => { if (!sel) return; sel.f = !sel.f; saveItem(sel); dirty = true; };
+document.getElementById('tlock').onclick = () => { if (!sel) return; sel.k = !sel.k; saveItem(sel); showTools(); toast(sel.k ? '고정했어요. 이제 안 움직여요' : '고정을 풀었어요'); };
 document.getElementById('tdel').onclick = () => { if (!sel) return; items = items.filter(i => i !== sel); falling.delete(sel); send({ op: 'remove', id: sel.id }); select(null); };
 
 // ===== 방에 들어가 있을 때: 벽지·조명 바꾸기 / 캠핑카 안: 나가기 =====
@@ -908,7 +911,8 @@ cv.addEventListener('pointerdown', e => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) { release(); pan = null; const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s }; return; }
   const p = toWorld(e.clientX, e.clientY), hit = hitTest(p);
-  if (hit && (hit.t || hit.id === me())) { // 가구는 누구나, 캐릭터는 내 것만 옮김
+  if (hit && hit.k) pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, it: hit }; // 고정한 가구: 끌면 화면이 움직이고, 누르면 고르기
+  else if (hit && (hit.t || hit.id === me())) { // 가구는 누구나, 캐릭터는 내 것만 옮김
     falling.delete(hit);
     if (!hit.t) { const q = charPose(hit, performance.now()); hit.x = q.x; hit.y = q.y; } // 타던 것에서 내림
     drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false };
@@ -935,7 +939,7 @@ const up = e => {
   if (pinch) { if (pointers.size < 2) pinch = null; return; }
   if (drag && !drag.moved || pan && !pan.moved) tapped(e);
   if (drag) release();
-  else if (pan && !pan.moved) select(null);
+  else if (pan && !pan.moved) select(pan.it || null);
   pan = null;
 };
 cv.addEventListener('pointerup', up);
