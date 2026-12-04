@@ -518,10 +518,11 @@
   };
   window.dancerPreview.defaults = (id, style) => { if (style) setStyle(style); return lookOf(id, {}); };
   // 꿈집: 캐릭터(대두 sd / 졸라맨 flat)를 한 자세로 그린 SVG 글자 (캔버스에 그림으로 그려 씀). 팔·모자가 안 잘리게 위아래 옆으로 여유를 둠
-  window.dancerSnapshot = (id, look, move, phase, style = 'sd') => {
+  // 얼굴은 프로필 설정대로: 사진이 있고 '프로필 사진'이면 사진, 아니면 그린 얼굴 (사진은 data URL 이라 그림 안에 그대로 들어감)
+  window.dancerSnapshot = (id, look, move, phase, style = 'sd', photo = '') => {
     setStyle(style);
     const f = figure(FAMILY.find(x => x.id === id), look, document.createElement('div'));
-    show(f.smile, true); show(f.face, false); f.bags.forEach(b => show(b, true));
+    setFace(f, photo, look); f.bags.forEach(b => show(b, true));
     pose(f, MOVES[move](phase));
     Object.entries({ viewBox: '-40 -24 80 144', width: 160, height: 288 }).forEach(([k, v]) => f.svg.setAttribute(k, v));
     f.svg.removeAttribute('style'); f.hit.remove();

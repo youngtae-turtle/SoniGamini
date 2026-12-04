@@ -16,10 +16,14 @@ h1 { position: fixed; top: .5rem; left: 0; right: 0; margin: 0; text-align: cent
 button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px solid #4a3b2a; border-radius: 999px; cursor: pointer; }
 #zoom { position: fixed; top: .75rem; right: .75rem; display: flex; flex-direction: column; gap: .4rem; }
 #zoom button { width: 2.6rem; height: 2.6rem; font-size: 1.5rem; line-height: 1; padding: 0; font-weight: 700; }
-#tools { position: fixed; left: 50%; transform: translateX(-50%); display: none; gap: .5rem; }
-#tools.on { display: flex; }
-#tools button { font-size: 1.3rem; padding: .3rem 1rem; white-space: nowrap; }
+#tools, #roomtools { position: fixed; left: 50%; transform: translateX(-50%); display: none; gap: .5rem; }
+#roomtools { top: 3.4rem; }
+#tools.on, #roomtools.on { display: flex; }
+#tools button, #roomtools button { font-size: 1.3rem; padding: .3rem 1rem; white-space: nowrap; }
+#roomtools button { background: #fff8e1; }
 #shop { position: fixed; left: 0; right: 0; bottom: 0; background: #fffc; border-top: 2px solid #4a3b2a; }
+#shop.closed #tabs, #shop.closed #shelf { display: none; }
+#fold { position: absolute; right: .6rem; top: -2.3rem; font-size: 1.15rem; padding: .1rem .9rem; background: #fff; }
 #tabs { display: flex; gap: .3rem; overflow-x: auto; padding: .4rem .5rem 0; touch-action: pan-x; }
 #tabs button { flex: none; font-size: 1.15rem; padding: .1rem .8rem; background: #fff; }
 #tabs button.on { background: #FFD43B; font-weight: 700; }
@@ -28,39 +32,59 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #shelf button[hidden] { display: none; }
 #shelf button { flex: none; width: 5rem; height: 5.4rem; border-radius: 14px; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; font-size: 1.05rem; gap: 0; }
 #shelf canvas { width: 4.4rem; height: 3.6rem; pointer-events: none; }
-#msg { position: fixed; top: 3.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; white-space: nowrap; }
+#msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; white-space: nowrap; }
 </style>
 </head>
 <body>
 <canvas id="world" aria-label="꿈집: 가구를 끌어다 놓아 집을 꾸며요"></canvas>
 <h1>꿈집</h1>
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button></div>
+<div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="tools"><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tdel">🗑 치우기</button></div>
 <div id="msg" role="status"></div>
-<div id="shop"><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
+<div id="shop"><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>window.DANCERS_PREVIEW_ONLY = true;</script>
 <script src="dancers.js"></script>
 <script>
-// ===== 집 모양 (게임 좌표, 캐릭터·가구와 같은 단위) =====
-// 대두 캐릭터 한 명 ≈ 가로 90. 방은 8명쯤(가로 710~750), 거실은 15명쯤(1350), 마당은 20명쯤(1830) 들어가는 크기
-// 1층 부엌·거실·화장실, 2층 방1~4, 옥상 테라스(베란다). 집 오른쪽은 호텔 정원 같은 마당
-const HG = 1180, HW = 5100;
-const W = HW, H = 1270, GROUND = HG, HOUSE_W = 3350; // 처음 화면·⌂ 는 집만, 마당은 밀어서 보거나 두 번 눌러 들어감
+// ===== 장소 (게임 좌표, 캐릭터·가구와 같은 단위. 대두 캐릭터 한 명 ≈ 가로 90) =====
+// 왼쪽부터: 캠핑카 | 호텔 같은 집 (1층 부엌·거실·화장실, 2층 방1~4, 옥상 테라스) | 차고(오토바이) | 마당(미끄럼틀·그네·자전거)
+// 방은 8명쯤(가로 710~750), 거실은 15명쯤(1350), 마당은 20명쯤(1860) 들어가는 크기
+// 캠핑카 안은 땅 밑 아주 먼 곳(INT, 바닥 INT_FLOOR)에 따로 그려 두고, 들어갈 때만 카메라가 그리로 날아감 (밀거나 줄여서는 안 보임)
+const HG = 1180, H = 1270, GROUND = HG, WL = -1600, W = 6000;
+const FIT_X1 = -1450, FIT_X2 = 3990; // 처음 화면·⌂: 캠핑카~차고 (마당은 밀어서 보거나 두 번 눌러 들어감)
 const X0 = 224, X1 = 3122; // 집 안쪽 왼쪽·오른쪽 끝 (바깥벽 두께 24)
 const C1 = 840, F2 = 816, C2 = 476, F3 = 452; // 1층 천장, 2층 바닥·천장, 옥상 바닥
+const INT_FLOOR = 20000, INT = { n: '캠핑카 안', x1: 0, x2: 1200, top: INT_FLOOR - 440, bot: INT_FLOOR + 20, inside: 1 };
 // 고급 호텔 느낌: 상아색 돌, 금장, 짙은 커튼. 테두리는 색연필처럼 연한 갈색
-const INK = '#5b4636', WOOD = '#d8b48a', WOODD = '#a9805a', WHITE = '#fffaf0', FRAME = '#efe4d2', GOLD = '#c9a24b', STONE = '#efe4d2';
+const INK = '#5b4636', WOOD = '#d8b48a', WOODD = '#a9805a', WHITE = '#fffaf0', GOLD = '#c9a24b', STONE = '#efe4d2';
 const COLORS = ['#f7a8bd', '#8fc5ef', '#f7d46b', '#a6dfa0', '#c3b1f0', '#f6b77c', '#86d9c3', '#ef9ac0', '#dcb0ea', '#f28b8b'];
-const ROOMS = [ // [이름, 왼쪽, 오른쪽, 천장, 바닥, 벽지색, 무늬, 이름 자리]
-  ['부엌', X0, 974, C1, HG, '#e3ead9', 'stripe'], ['거실', 998, 2348, C1, HG, '#f1e6cf', 'damask'], ['화장실', 2372, X1, C1, HG, '#eef0ef', 'marble'],
-  ['방1', X0, 930, C2, F2, '#f0dcd7', 'damask'], ['방2', 954, 1660, C2, F2, '#dbe5ee', 'stripe'], ['방3', 1684, 2390, C2, F2, '#e5ddec', 'damask'], ['방4', 2414, X1, C2, F2, '#d9ebe2', 'stripe'],
-  ['베란다', X0, X1, 120, F3, null, null, [X0 + 30, 300]],
-  ['마당', 3220, 5050, 640, H, null, null, [3270, 1000]],
+// 벽지·조명 고르기 (방마다, 서버에 저장). 번호는 apps-script/Code.gs 의 범위와 같아야 함
+const WALLPAPERS = [['#f1e6cf', 'damask', '샴페인 다마스크'], ['#e3ead9', 'stripe', '세이지 줄무늬'], ['#eef0ef', 'marble', '대리석'], ['#f0dcd7', 'damask', '로즈 다마스크'],
+  ['#dbe5ee', 'stripe', '하늘 줄무늬'], ['#e5ddec', 'damask', '라벤더 다마스크'], ['#d9ebe2', 'stripe', '민트 줄무늬'], ['#fff1d6', 'dot', '크림 물방울'], ['#cdd6e6', 'damask', '블루 다마스크'], ['#e8cfa8', 'wood', '원목 판넬']];
+const LIGHTS = ['샹들리에', '펜던트', '둥근 등', '별 조명', '조명 없음'];
+// 방: wp·light 는 처음 벽지·조명, lx 는 조명 자리, wins 는 창 자리
+const ROOMS = [
+  { n: '부엌', x1: X0, x2: 974, top: C1, bot: HG, wp: 1, light: 1, lx: 860, wins: [400, 640] },
+  { n: '거실', x1: 998, x2: 2348, top: C1, bot: HG, wp: 0, light: 0, lx: 1673, wins: [1290, 1430, 1910, 2130], big: 1 },
+  { n: '화장실', x1: 2372, x2: X1, top: C1, bot: HG, wp: 2, light: 2, lx: 2540, wins: [2690] },
+  ...[['방1', X0, 930], ['방2', 954, 1660], ['방3', 1684, 2390], ['방4', 2414, X1]].map(([n, x1, x2], i) => ({ n, x1, x2, top: C2, bot: F2, wp: 3 + i, light: 0, lx: x1 + (x2 - x1) * .68, wins: [x1 + (x2 - x1) * .25 - 60] })),
 ];
+const PLACES = [...ROOMS, // 두 번 눌러 들어가는 곳
+  { n: '베란다', x1: X0, x2: X1, top: 120, bot: F3, at: [X0 + 30, 300] },
+  { n: '차고', x1: 3196, x2: 4004, top: HG - 520, bot: H },
+  { n: '마당', x1: 4040, x2: 5900, top: 560, bot: H, at: [4080, 1000] },
+  { n: '캠핑카', x1: -1450, x2: -250, top: HG - 470, bot: H, camper: 1 }, INT];
 // 물건이 떨어져 닿는 바닥: [왼쪽, 오른쪽, 높이]
-const FLOORS = [[-9999, 9999, HG], [X0, X1, F2], [X0, X1, F3]];
+const FLOORS = [[-99999, 99999, HG], [X0, X1, F2], [X0, X1, F3], [INT.x1, INT.x2, INT_FLOOR]];
+// 탈 것: 캐릭터를 놓으면 x, y 자리에 앉음 (다른 가족 화면에서도 그 자리면 타는 중으로 보임). box: 놓으면 타는 범위
+const RIDES = {
+  slide: { x: 4330, y: HG - 1, box: [4170, 4570, HG - 280, HG] },
+  swing: { x: 5520, y: HG - 2, box: [5390, 5660, HG - 360, HG] },
+  bike: { x: 4700, y: HG - 3, box: [4610, 4790, HG - 130, HG] },
+  moto: { x: 3600, y: HG - 4, box: [3460, 3760, HG - 220, HG] },
+};
 
 const mix = (hex, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('');
 
@@ -90,8 +114,9 @@ const R = (x, y, w, h, r, fill) => { const p = new Path2D(); p.roundRect(x, y, w
 const O = (x, y, rx, ry, fill) => { const p = new Path2D(); p.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); shape(p, fill); };
 const P = (d, fill) => shape(new Path2D(d), fill);
 const L = (d, w = 3, color = INK) => { g.save(); g.lineWidth = w; g.strokeStyle = color; sketch(new Path2D(d)); g.restore(); };
-const crayonFill = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x, y, w, h); g.fillStyle = texOf(g); g.fillRect(x, y, w, h); };
 const tail = (d, w, color) => { L(d, w + 6); L(d, w, color); }; // 테두리 있는 굵은 선
+const crayonFill = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x, y, w, h); g.fillStyle = texOf(g); g.fillRect(x, y, w, h); };
+const star = (x, y, r, fill) => P(`M${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r; return `${x + Math.cos(a) * k},${y + Math.sin(a) * k}`; }).join(' L')} Z`, fill);
 
 // ===== 가구 =====
 // 그림 원점은 바닥 가운데 (위쪽이 -y). kind: floor 바닥에 놓임, small 탁자·침대 위에도 올라감, wall 벽에 그대로 붙음, rug 바닥에 깔림
@@ -144,17 +169,40 @@ const ITEMS = {
 const ORDER = { rug: 0, wall: 1, floor: 2, small: 3 }; // 그리는 순서: 러그 → 벽 → 가구 → 작은 물건
 const kindOf = it => ITEMS[it.t].kind || 'floor';
 
-// ===== 집 배경 =====
+// ===== 벽지·조명 =====
+let roomSet = {}, houseVer = 0; // 방마다 고른 벽지·조명 { 이름: { wp, light } } (서버 저장), 바뀌면 houseVer 올려 집 그림 다시
+const setOf = r => ({ wp: r.wp, light: r.light, ...roomSet[r.n] });
 const patterns = {};
-function pattern(color, kind) { // 벽지: 다마스크(마름모+꽃무늬), 줄무늬(금색 가는 줄), 대리석(옅은 결)
+function pattern(i) { // 벽지: 다마스크(마름모+꽃무늬), 줄무늬(금색 가는 줄), 대리석(옅은 결), 물방울, 원목 판넬
+  const [color, kind] = WALLPAPERS[i] || WALLPAPERS[0];
   const n = kind === 'marble' ? 160 : 60, c = Object.assign(document.createElement('canvas'), { width: n, height: n }), p = c.getContext('2d');
   p.fillStyle = color; p.fillRect(0, 0, n, n); p.strokeStyle = p.fillStyle = mix(color, 0, .07); p.lineWidth = 1.5;
   if (kind === 'damask') {
     p.beginPath(); p.moveTo(30, 0); p.lineTo(60, 30); p.lineTo(30, 60); p.lineTo(0, 30); p.closePath(); p.stroke();
-    for (const [x, y] of [[30, 30], [0, 0], [60, 0], [0, 60], [60, 60]]) { for (let a = 0; a < 4; a++) { p.beginPath(); p.ellipse(x + Math.cos(a * Math.PI / 2) * 5, y + Math.sin(a * Math.PI / 2) * 5, 4, 2.2, a * Math.PI / 2, 0, 7); p.fill(); } }
+    for (const [x, y] of [[30, 30], [0, 0], [60, 0], [0, 60], [60, 60]]) for (let a = 0; a < 4; a++) { p.beginPath(); p.ellipse(x + Math.cos(a * Math.PI / 2) * 5, y + Math.sin(a * Math.PI / 2) * 5, 4, 2.2, a * Math.PI / 2, 0, 7); p.fill(); }
   } else if (kind === 'stripe') { p.fillRect(0, 0, 26, n); p.fillStyle = '#c9a24b44'; p.fillRect(28, 0, 2, n); }
+  else if (kind === 'dot') for (const [x, y] of [[15, 15], [45, 45]]) { p.beginPath(); p.arc(x, y, 5, 0, 7); p.fill(); }
+  else if (kind === 'wood') { p.fillStyle = mix(color, 0, .1); for (let x = 0; x < n; x += 20) p.fillRect(x, 0, 2, n); }
   else { p.strokeStyle = '#8e8a8222'; p.lineWidth = 2; for (const [a, b, c2, d] of [[0, 40, 160, 90], [20, 160, 140, 0], [0, 130, 90, 160]]) { p.beginPath(); p.moveTo(a, b); p.bezierCurveTo(a + 50, b - 30, c2 - 40, d + 30, c2, d); p.stroke(); } }
   return g.createPattern(c, 'repeat');
+}
+function chandelier(cx, top, k) { // 샹들리에: 금 사슬, 팔, 촛불, 크리스털
+  g.save(); g.translate(cx, top); g.scale(k, k);
+  L('M0,0 L0,50', 3, GOLD);
+  for (const sd of [-1, 1]) for (const r of [40, 75]) { L(`M0,70 Q${sd * r * .6},${96} ${sd * r},70`, 4, GOLD); R(sd * r - 4, 52, 8, 18, 2, WHITE); O(sd * r, 46, 3, 6, '#ffd27a'); O(sd * r, 98, 3.5, 6, '#e6f3fb'); }
+  O(0, 70, 14, 22, GOLD); O(0, 106, 6, 10, '#e6f3fb'); R(-4, 34, 8, 18, 2, WHITE); O(0, 28, 3, 6, '#ffd27a');
+  g.restore();
+}
+function pendant(cx, top) { L(`M${cx},${top} L${cx},${top + 70}`, 3, GOLD); P(`M${cx - 30},${top + 100} Q${cx},${top + 50} ${cx + 30},${top + 100} Z`, '#2f4a5c'); O(cx, top + 102, 8, 5, '#ffd27a'); }
+function drawLight(r) {
+  const top = r.top + 18, k = r.big ? 1.5 : .8, kind = setOf(r).light;
+  if (kind === 0) chandelier(r.lx, top, k);
+  else if (kind === 1) for (const d of r.big ? [-160, 0, 160] : [-80, 80]) pendant(r.lx + d, top);
+  else if (kind === 2) { P(`M${r.lx - 60 * k},${top} Q${r.lx},${top + 70 * k} ${r.lx + 60 * k},${top} Z`, '#fff6d8'); L(`M${r.lx - 60 * k},${top} L${r.lx + 60 * k},${top}`, 4, GOLD); }
+  else if (kind === 3) { // 별 조명: 천장에 늘어진 줄에 별
+    L(`M${r.x1 + 30},${top} Q${(r.x1 + r.x2) / 2},${top + 110} ${r.x2 - 30},${top}`, 2, '#8a7a6a');
+    for (let t = .06; t < 1; t += .08) { const x = r.x1 + 30 + (r.x2 - r.x1 - 60) * t, y = top + 2 * 110 * t * (1 - t); star(x, y + 14, 11, t * 100 % 2 < 1 ? '#ffe08a' : '#fff2b8'); }
+  }
 }
 function archWin(x, y, w, h, drape) { // 아치형 큰 창 + 커튼 + 금색 커튼끈
   P(`M${x},${y + h} L${x},${y + w / 2} A${w / 2},${w / 2} 0 0 1 ${x + w},${y + w / 2} L${x + w},${y + h} Z`, '#e3f1fb');
@@ -168,62 +216,128 @@ function archWin(x, y, w, h, drape) { // 아치형 큰 창 + 커튼 + 금색 커
     O(ex + sd * 8, y + h * .62, 7, 7, GOLD);
   }
 }
-function chandelier(cx, top, k) { // 샹들리에: 금 사슬, 팔, 촛불, 크리스털
-  g.save(); g.translate(cx, top); g.scale(k, k);
-  L('M0,0 L0,50', 3, GOLD);
-  for (const sd of [-1, 1]) for (const r of [40, 75]) { L(`M0,70 Q${sd * r * .6},${96} ${sd * r},70`, 4, GOLD); R(sd * r - 4, 52, 8, 18, 2, WHITE); O(sd * r, 46, 3, 6, '#ffd27a'); O(sd * r, 98, 3.5, 6, '#e6f3fb'); }
-  O(0, 70, 14, 22, GOLD); O(0, 106, 6, 10, '#e6f3fb'); R(-4, 34, 8, 18, 2, WHITE); O(0, 28, 3, 6, '#ffd27a');
-  g.restore();
-}
-function pendant(cx, top) { L(`M${cx},${top} L${cx},${top + 70}`, 3, GOLD); P(`M${cx - 30},${top + 100} Q${cx},${top + 50} ${cx + 30},${top + 100} Z`, '#2f4a5c'); O(cx, top + 102, 8, 5, '#ffd27a'); }
+
+// ===== 바깥 =====
 const cloud = (x, y, s) => { g.save(); g.lineWidth = 2.5; g.strokeStyle = '#c9dbe8'; for (const [dx, dy, r] of [[0, 0, 40], [42, -14, 48], [86, 0, 38]]) O(x + dx * s, y + dy * s, r * s, r * s * .8, '#ffffff'); g.restore(); };
 const topiary = (x, k = 1) => { R(x - 30 * k, HG - 46 * k, 60 * k, 46 * k, 8, '#c8a27a'); R(x - 6 * k, HG - 90 * k, 12 * k, 44 * k, 3, WOODD); O(x, HG - 130 * k, 44 * k, 48 * k, '#86c27f'); };
-function garden() { // 호텔 정원: 쇠 울타리와 돌기둥, 생울타리, 분수, 가로등
-  g.save(); g.lineWidth = 3;
-  for (let x = 3200; x <= 5080; x += 22) L(`M${x},${HG} L${x},${HG - 150}`, 4, '#6b6f7a');
-  for (let x = 3200; x <= 5080; x += 22) O(x, HG - 156, 4, 7, GOLD);
-  R(3190, HG - 130, 1900, 8, 3, '#6b6f7a'); R(3190, HG - 50, 1900, 8, 3, '#6b6f7a');
-  for (const x of [3200, 3670, 4140, 4610, 5080]) { R(x - 24, HG - 200, 48, 200, 4, STONE); R(x - 30, HG - 212, 60, 14, 4, '#e4d6bf'); O(x, HG - 226, 16, 16, STONE); }
-  for (let x = 3250; x < 5060; x += 150) R(x, HG - 70, 130, 70, 30, '#7fb877'); // 생울타리
-  const fx = 4140; // 분수
+function garden() { // 호텔 정원: 쇠 울타리와 돌기둥, 생울타리, 분수, 가로등, 미끄럼틀, 그네 틀
+  const x1 = 4020, x2 = 5900;
+  for (let x = x1; x <= x2; x += 22) L(`M${x},${HG} L${x},${HG - 150}`, 4, '#6b6f7a');
+  for (let x = x1; x <= x2; x += 22) O(x, HG - 156, 4, 7, GOLD);
+  R(x1 - 10, HG - 130, x2 - x1 + 20, 8, 3, '#6b6f7a'); R(x1 - 10, HG - 50, x2 - x1 + 20, 8, 3, '#6b6f7a');
+  for (let x = x1; x <= x2 + 1; x += (x2 - x1) / 4) { R(x - 24, HG - 200, 48, 200, 4, STONE); R(x - 30, HG - 212, 60, 14, 4, '#e4d6bf'); O(x, HG - 226, 16, 16, STONE); }
+  for (let x = x1 + 50; x < x2 - 20; x += 150) R(x, HG - 70, 130, 70, 30, '#7fb877'); // 생울타리
+  const fx = 4970; // 분수
   O(fx, HG - 8, 230, 26, '#dfe9ee'); P(`M${fx - 230},${HG - 8} L${fx - 220},${HG - 60} L${fx + 220},${HG - 60} L${fx + 230},${HG - 8} Z`, STONE); O(fx, HG - 60, 220, 22, '#a9d6ee');
   R(fx - 18, HG - 220, 36, 160, 6, STONE); O(fx, HG - 220, 90, 16, STONE); O(fx, HG - 226, 80, 10, '#a9d6ee');
   for (const sd of [-1, 1]) for (const r of [60, 110, 160]) L(`M${fx},${HG - 290} Q${fx + sd * r * .6},${HG - 340} ${fx + sd * r},${HG - 70}`, 3, '#8cc6e6');
   O(fx, HG - 290, 12, 18, '#bfe3f5');
-  for (const x of [3450, 4850]) { R(x - 5, HG - 330, 10, 330, 3, '#4f535d'); R(x - 22, HG - 380, 44, 52, 8, '#fff1c4'); P(`M${x - 28},${HG - 380} L${x},${HG - 404} L${x + 28},${HG - 380} Z`, '#4f535d'); } // 가로등
-  topiary(3280); topiary(5000);
-  for (let x = 3280; x < 5050; x += 120) O(x, HG + 40, 44, 12, '#e6ddcf'); // 자갈길 디딤돌
+  for (const x of [4140, 5800]) { R(x - 5, HG - 330, 10, 330, 3, '#4f535d'); R(x - 22, HG - 380, 44, 52, 8, '#fff1c4'); P(`M${x - 28},${HG - 380} L${x},${HG - 404} L${x + 28},${HG - 380} Z`, '#4f535d'); } // 가로등
+  topiary(4080); topiary(5860);
+  // 미끄럼틀 (타는 캐릭터는 그 위에 따로 그림)
+  L(`M4470,${HG} L4470,${HG - 220} M4530,${HG} L4530,${HG - 220}`, 8, '#e0a458'); for (let y = HG - 30; y > HG - 220; y -= 32) L(`M4470,${y} L4530,${y}`, 5, '#e0a458');
+  R(4440, HG - 222, 100, 16, 5, '#f6b77c');
+  P(`M4446,${HG - 214} L4470,${HG - 196} L4232,${HG - 6} Q4214,${HG + 4} 4196,${HG} L4196,${HG - 16} Z`, '#8fc5ef');
+  // 그네 틀
+  L(`M5410,${HG} L5470,${HG - 345} M5530,${HG} L5470,${HG - 345} M5630,${HG} L5570,${HG - 345} M5510,${HG} L5570,${HG - 345}`, 9, '#c8a27a');
+  R(5440, HG - 356, 160, 18, 6, '#d8b48a');
+  for (let x = 4100; x < x2; x += 120) O(x, HG + 40, 44, 12, '#e6ddcf'); // 자갈길 디딤돌
+}
+function garage() { // 차고: 돌 벽, 말아 올린 문, 공구판, 검정 네이키드 오토바이
+  const x1 = 3220, x2 = 3980, top = HG - 470;
+  crayonFill(x1, top, x2 - x1, HG - top, '#e2ddd5');
+  for (let y = top + 60; y < HG; y += 50) L(`M${x1},${y} L${x2},${y}`, 1.5, '#cfc8bd');
+  R(x1 + 50, top + 110, 230, 150, 6, '#c8a27a'); for (const [x, d] of [[90, 'M0,0 L0,70 M-12,0 L12,0'], [150, 'M0,0 L0,80 M-10,80 L10,80'], [210, 'M0,0 Q14,30 0,70']]) L(`M${x1 + x},${top + 150} ${d.replace(/(-?\d+),(-?\d+)/g, (m, a, b) => `${x1 + x + +a},${top + 150 + +b}`).slice(1)}`, 5, '#6b6f7a');
+  R(x2 - 260, top + 170, 200, 14, 4, WOOD); O(x2 - 200, top + 150, 30, 22, '#2b2b2b'); O(x2 - 120, top + 150, 30, 22, '#e26d6d'); // 선반·헬멧
+  R(x1, top, x2 - x1, 46, 0, '#bfb8ad'); for (let y = top + 10; y < top + 46; y += 10) L(`M${x1},${y} L${x2},${y}`, 1.5, '#a59e93'); // 말아 올린 문
+  R(x1 - 24, top - 10, 24, HG - top + 10, 2, STONE); R(x2, top - 10, 24, HG - top + 10, 2, STONE);
+  R(x1 - 50, top - 60, x2 - x1 + 100, 52, 6, '#e4d6bf'); L(`M${x1 - 50},${top - 12} L${x2 + 50},${top - 12}`, 4, GOLD);
+  R((x1 + x2) / 2 - 90, top - 54, 180, 40, 8, '#2f3a44'); g.font = '700 30px Gaegu, sans-serif'; g.textAlign = 'center'; g.fillStyle = GOLD; g.fillText('차 고', (x1 + x2) / 2, top - 24); g.textAlign = 'start';
+  R(x1, HG - 12, x2 - x1, 14, 0, '#bdb6ab'); O(3600, HG - 4, 120, 6, '#cfc8bd');
+  motorcycle(3600, HG);
+}
+function motorcycle(x, y) { // 검정 네이키드: 덮개 없이 엔진이 드러나고 동그란 전조등
+  g.save(); g.translate(x, y);
+  for (const wx of [-115, 115]) { O(wx, -48, 48, 48, '#1f1f22'); O(wx, -48, 32, 32, '#b8bdc2'); for (let a = 0; a < 6; a++) L(`M${wx},-48 L${wx + Math.cos(a) * 30},${-48 + Math.sin(a) * 30}`, 2, '#6b6f75'); O(wx, -48, 8, 8, '#3a3a3e'); }
+  tail('M-115,-48 L-30,-84 L30,-92', 6, '#2b2b2e'); // 뒷바퀴 팔·뼈대
+  tail('M115,-48 L80,-160', 6, '#c9ccd0'); // 앞 포크
+  tail('M20,-62 Q-60,-36 -150,-70', 7, '#cfd3d7'); // 배기관
+  R(-40, -120, 90, 58, 10, '#5d6167'); for (const ex of [-30, 8]) { R(ex, -142, 30, 28, 4, '#8c9197'); for (let k = 0; k < 3; k++) L(`M${ex},${-134 + k * 8} L${ex + 30},${-134 + k * 8}`, 1.5, '#5d6167'); }
+  P('M-30,-168 Q20,-200 84,-172 L74,-128 L-18,-126 Z', '#151517'); L('M0,-182 Q30,-192 60,-180', 3, '#ffffff88'); // 연료탱크
+  P('M-130,-150 Q-80,-170 -30,-160 L-30,-136 L-125,-132 Z', '#232326'); // 안장
+  tail('M74,-186 L96,-198 L66,-214', 4, '#2b2b2e'); // 핸들
+  O(106, -166, 22, 22, '#c9ccd0'); O(106, -166, 15, 15, '#fff1b8'); // 전조등
   g.restore();
 }
+function camper() { // 캠핑카 바깥 (오른쪽이 앞)
+  const x = -1400, w = 1100, top = HG - 400;
+  R(x + 120, top + 4, 520, 30, 8, '#e4d6bf'); // 지붕 짐칸
+  R(x, top + 34, w, 306, 60, '#fbf6ec');
+  P(`M${x + w - 200},${top + 70} L${x + w - 70},${top + 70} Q${x + w - 24},${top + 92} ${x + w - 24},${top + 190} L${x + w - 200},${top + 190} Z`, '#cfe6f5'); // 앞유리
+  R(x, top + 226, w, 34, 0, '#86d9c3'); R(x, top + 264, w, 14, 0, '#f7a8bd');
+  for (const [wx, ww] of [[x + 70, 220], [x + 330, 160]]) { R(wx, top + 80, ww, 110, 22, '#e3f1fb'); P(`M${wx + 6},${top + 82} L${wx + 50},${top + 82} Q${wx + 24},${top + 140} ${wx + 8},${top + 170} Z`, '#f7a8bd'); }
+  R(x + 540, top + 70, 140, 262, 16, '#f3e9d8'); R(x + 568, top + 92, 84, 66, 16, '#e3f1fb'); O(x + 660, top + 210, 7, 7, GOLD); // 문
+  R(x + 545, HG - 60, 130, 14, 4, '#bfb8ad'); // 발판
+  O(x + w - 14, top + 290, 14, 20, '#ffe9a8'); R(x + w - 46, top + 318, 66, 24, 8, '#b8bdc2');
+  for (const cx of [x + 230, x + w - 250]) { O(cx, HG - 55, 55, 55, '#3a3a3a'); O(cx, HG - 55, 26, 26, '#cfd4da'); }
+  g.font = '700 38px Gaegu, sans-serif'; g.fillStyle = '#5b463688'; g.fillText('캠핑카', x + 90, top - 20);
+}
+function camperInside() { // 캠핑카 안: 침대, 식탁, 작은 부엌, 창, 꼬마전구
+  const { x1, x2, top } = INT, w = x2 - x1, F = INT_FLOOR;
+  crayonFill(x1 - 9000, top - 1500, w + 18000, 4000, '#d9ccb4'); // 둘레는 캠핑카 벽처럼
+  P(`M${x1},${F + 20} L${x1},${top + 80} Q${x1},${top} ${x1 + 80},${top} L${x2 - 80},${top} Q${x2},${top} ${x2},${top + 80} L${x2},${F + 20} Z`, '#f6ecd9');
+  g.save(); g.clip(new Path2D(`M${x1},${F + 20} L${x1},${top + 80} Q${x1},${top} ${x1 + 80},${top} L${x2 - 80},${top} Q${x2},${top} ${x2},${top + 80} L${x2},${F + 20} Z`));
+  g.fillStyle = patterns.wood ||= pattern(9); g.fillRect(x1, F - 140, w, 160);
+  g.restore();
+  L(`M${x1},${F - 140} L${x2},${F - 140}`, 4, GOLD);
+  for (const wx of [x1 + 140, x1 + 520, x1 + 860]) { R(wx, top + 70, 190, 120, 30, '#e3f1fb'); for (const sd of [0, 1]) P(`M${wx + sd * 190},${top + 64} L${wx + sd * 190 + (sd ? -54 : 54)},${top + 64} Q${wx + sd * 190 + (sd ? -20 : 20)},${top + 130} ${wx + sd * 190},${top + 170} Z`, '#f6b77c'); }
+  R(x1 + 20, F - 120, 300, 120, 6, WOOD); for (const dx of [80, 240]) O(x1 + 20 + dx, F - 60, 6, 6, GOLD); // 침대 아래 서랍
+  R(x1 + 26, F - 160, 290, 40, 14, WHITE); R(x1 + 120, F - 168, 196, 50, 18, '#8fc5ef'); R(x1 + 36, F - 186, 70, 30, 12, WHITE);
+  R(x1 + 470, F - 150, 180, 16, 6, WOOD); R(x1 + 552, F - 134, 16, 134, 4, WOODD); // 식탁
+  for (const bx of [x1 + 400, x1 + 680]) { R(bx, F - 70, 60, 70, 8, '#e26d6d'); R(bx + (bx > x1 + 500 ? 44 : 0), F - 150, 16, 80, 6, '#e26d6d'); } // 의자
+  R(x2 - 330, F - 170, 310, 170, 8, WOOD); R(x2 - 336, F - 180, 322, 14, 4, '#d6d3cd'); tail(`M${x2 - 120},${F - 180} L${x2 - 120},${F - 214} L${x2 - 96},${F - 214}`, 3, '#9aa0a6'); // 작은 부엌
+  for (const bx of [x2 - 280, x2 - 220]) O(bx, F - 183, 22, 5, '#3a3a3e');
+  R(x2 - 330, top + 40, 310, 90, 10, WOOD); L(`M${x2 - 175},${top + 40} L${x2 - 175},${top + 130}`, 3);
+  L(`M${x1 + 40},${top + 30} Q${x1 + w / 2},${top + 80} ${x2 - 40},${top + 30}`, 2, '#8a7a6a'); for (let t = .05; t < 1; t += .075) O(x1 + 40 + (w - 80) * t, top + 30 + 2 * 50 * t * (1 - t) + 8, 5, 7, '#ffe08a');
+  g.font = '700 38px Gaegu, sans-serif'; g.fillStyle = '#5b463688'; g.fillText('캠핑카 안', x1 + 40, top + 50);
+}
 const wall = (x, top, bottom) => { R(x - 12, top, 24, bottom - 240 - top, 2, STONE); L(`M${x - 12},${bottom - 240} L${x + 12},${bottom - 240}`, 5, GOLD); }; // 칸막이 벽 (아래는 문으로 뚫림)
+function spiralStairs(cx) { // 둥근 계단: 거실 왼쪽에서 2층(방2)으로
+  const n = 16, rise = (HG - F2) / n;
+  R(cx - 6, F2 - 10, 12, HG - F2 + 10, 3, GOLD); // 가운데 기둥
+  const pts = [];
+  for (let k = n - 1; k >= 0; k--) { // 뒤쪽(위) 계단부터
+    const y = HG - (k + 1) * rise, a = k * .9, dx = Math.sin(a) * 90, w = 60 + Math.abs(Math.cos(a)) * 60;
+    R(cx + dx - w / 2, y, w, 14, 5, WOOD); pts.push([cx + dx + Math.sign(dx || 1) * w / 2, y - 60]);
+  }
+  L('M' + pts.map(p => p.join(',')).join(' L'), 4, GOLD); // 손잡이
+  for (let x = cx - 110; x <= cx + 110; x += 22) R(x - 3, F2 - 60, 6, 60, 2, GOLD); R(cx - 116, F2 - 66, 232, 10, 4, GOLD); // 2층 난간
+}
 function drawHouse() {
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   const sky = g.createLinearGradient(0, 0, 0, HG); sky.addColorStop(0, '#a9d8f5'); sky.addColorStop(1, '#eef7fb');
-  crayonFill(-4000, -4000, HW + 8000, HG + 4000, sky);
-  for (let a = 0; a < 12; a++) L(`M${4700 + Math.cos(a / 1.91) * 80},${200 + Math.sin(a / 1.91) * 80} L${4700 + Math.cos(a / 1.91) * 104},${200 + Math.sin(a / 1.91) * 104}`, 4, '#f7c948'); // 해님
-  g.save(); g.strokeStyle = '#f2b93b'; O(4700, 200, 62, 62, '#fbe28a'); g.restore();
-  for (const [x, y, k] of [[300, 120, 1.2], [1500, 60, 1], [2600, 150, 1.3], [3700, 300, 1], [-500, 200, 1]]) cloud(x, y, k);
-  crayonFill(-4000, HG, HW + 8000, 4000, '#b5e3a8'); crayonFill(-4000, HG, HW + 8000, 14, '#9bd68e');
-  crayonFill(150, HG + 30, 3050, 60, '#e9e1d3'); // 집 앞 돌길
-  garden(); topiary(110, 1.3);
-  // 건물: 상아색 돌 벽, 층 사이 돌판, 금장 띠
+  crayonFill(-9000, -4000, 20000, HG + 4000, sky);
+  for (let a = 0; a < 12; a++) L(`M${5400 + Math.cos(a / 1.91) * 80},${200 + Math.sin(a / 1.91) * 80} L${5400 + Math.cos(a / 1.91) * 104},${200 + Math.sin(a / 1.91) * 104}`, 4, '#f7c948'); // 해님
+  g.save(); g.strokeStyle = '#f2b93b'; O(5400, 200, 62, 62, '#fbe28a'); g.restore();
+  for (const [x, y, k] of [[-900, 220, 1.1], [300, 120, 1.2], [1500, 60, 1], [2600, 150, 1.3], [3700, 300, 1], [4600, 120, 1.1]]) cloud(x, y, k);
+  crayonFill(-9000, HG, 20000, 12000, '#b5e3a8'); crayonFill(-9000, HG, 20000, 14, '#9bd68e');
+  crayonFill(-1500, HG + 30, 5500, 60, '#e9e1d3'); // 집 앞 돌길
+  camper(); garage(); garden(); topiary(110, 1.3);
+  // 건물: 상아색 돌 벽
   R(200, F3, X1 - X0 + 48, HG - F3 + 30, 4, STONE);
-  for (const [name, x1, x2, top, bottom, color, kind] of ROOMS) {
-    if (!color) continue;
-    patterns[name] ||= pattern(color, kind);
-    crayonFill(x1, top, x2 - x1, bottom - top, patterns[name]);
-    crayonFill(x1, bottom - 120, x2 - x1, 120, mix(color, 0, .09)); // 벽 아래 판넬
-    for (let x = x1 + 30; x + 150 < x2; x += 170) R(x, bottom - 104, 140, 80, 4, 'transparent');
-    L(`M${x1},${bottom - 120} L${x2},${bottom - 120}`, 5, GOLD);
-    R(x1, top, x2 - x1, 18, 0, WHITE); L(`M${x1},${top + 18} L${x2},${top + 18}`, 4, GOLD); // 천장 몰딩
-    R(x1, bottom - 14, x2 - x1, 14, 0, WHITE); // 걸레받이
+  for (const r of ROOMS) {
+    const { wp } = setOf(r), [color] = WALLPAPERS[wp] || WALLPAPERS[0];
+    patterns[wp] ||= pattern(wp);
+    crayonFill(r.x1, r.top, r.x2 - r.x1, r.bot - r.top, patterns[wp]);
+    crayonFill(r.x1, r.bot - 120, r.x2 - r.x1, 120, mix(color, 0, .09)); // 벽 아래 판넬
+    for (let x = r.x1 + 30; x + 150 < r.x2; x += 170) R(x, r.bot - 104, 140, 80, 4, 'transparent');
+    L(`M${r.x1},${r.bot - 120} L${r.x2},${r.bot - 120}`, 5, GOLD);
+    R(r.x1, r.top, r.x2 - r.x1, 18, 0, WHITE); L(`M${r.x1},${r.top + 18} L${r.x2},${r.top + 18}`, 4, GOLD); // 천장 몰딩
+    R(r.x1, r.bot - 14, r.x2 - r.x1, 14, 0, WHITE); // 걸레받이
+    const drape = { 부엌: '#6f8a74', 거실: '#9b4a5a', 화장실: null, 방1: '#b5677a', 방2: '#5a6f9e', 방3: '#7d6797', 방4: '#4f8a78' }[r.n];
+    for (const x of r.wins) r.top === C1 ? archWin(x, C1 + (r.big ? 50 : 70), r.big ? 130 : 110, r.big ? 220 : 190, drape) : archWin(x, C2 + 60, 120, 190, drape);
+    drawLight(r);
   }
-  for (const x of [400, 640]) archWin(x, C1 + 70, 110, 190, '#6f8a74'); // 부엌
-  for (const x of [1110, 1340, 1880, 2110]) archWin(x, C1 + 50, 130, 220, '#9b4a5a'); // 거실 (가운데는 샹들리에 자리)
-  archWin(2690, C1 + 60, 110, 180, null); // 화장실 (커튼 없이)
-  ROOMS.slice(3, 7).forEach(([, x1, x2], i) => archWin(x1 + (x2 - x1) * .25 - 60, C2 + 60, 120, 190, ['#b5677a', '#5a6f9e', '#7d6797', '#4f8a78'][i]));
-  chandelier(1673, C1 + 18, 1.5); for (const [, x1, x2] of ROOMS.slice(3, 7)) chandelier(x1 + (x2 - x1) * .68, C2 + 18, .8);
-  pendant(380, C1 + 18); pendant(820, C1 + 18);
   // 층 사이 돌판·기초·옥상 처마
   for (const [y, h] of [[F2, C1 - F2], [HG, 30]]) { R(200, y, X1 - X0 + 48, h, 2, '#e4d6bf'); L(`M200,${y + 4} L${X1 + 24},${y + 4}`, 3, GOLD); }
   R(180, F3, X1 - X0 + 88, C2 - F3, 6, '#e4d6bf'); L(`M180,${C2 - 4} L${X1 + 44},${C2 - 4}`, 4, GOLD);
@@ -231,18 +345,20 @@ function drawHouse() {
   g.font = '700 22px Gaegu, sans-serif'; g.fillStyle = '#a88433'; g.textAlign = 'center'; g.fillText('곰 김 중 무   호 텔', (X0 + X1) / 2, F3 + 18); g.textAlign = 'start';
   R(200, F3, 24, HG - F3, 0, STONE); R(X1, F3, 24, HG - F3, 0, STONE); // 바깥벽
   for (const x of [974, 2348]) wall(x + 12, C1, HG); for (const x of [930, 1660, 2390]) wall(x + 12, C2 + 18, F2);
+  spiralStairs(1140);
   // 옥상 테라스: 꼬마전구 줄
   for (let x = X0 + 60; x < X1; x += 480) R(x - 4, 200, 8, F3 - 200, 3, '#4f535d');
   for (let x = X0 + 60; x + 480 < X1 + 60; x += 480) { L(`M${x},${210} Q${x + 240},${290} ${x + 480},${210}`, 2, '#6b6f7a'); for (let t = .1; t < 1; t += .16) O(x + 480 * t, 210 + 80 * 2 * t * (1 - t) + 6, 5, 7, '#ffe08a'); }
   g.font = '700 38px Gaegu, sans-serif'; g.fillStyle = '#5b463688';
-  for (const [name, x1, , top, , , , at] of ROOMS) g.fillText(name, ...(at || [x1 + 26, top + 60]));
+  for (const r of PLACES) if (!r.camper && !r.inside && r.n !== '차고') g.fillText(r.n, ...(r.at || [r.x1 + 26, r.top + 60]));
+  camperInside();
 }
 function drawRailing() { // 옥상 난간: 물건 앞쪽에
   for (let x = X0 + 14; x < X1; x += 36) P(`M${x - 5},${F3} Q${x - 10},${F3 - 30} ${x - 4},${F3 - 56} L${x + 4},${F3 - 56} Q${x + 10},${F3 - 30} ${x + 5},${F3} Z`, STONE);
   R(X0 - 10, F3 - 70, X1 - X0 + 20, 16, 6, STONE); L(`M${X0 - 10},${F3 - 70} L${X1 + 10},${F3 - 70}`, 4, GOLD);
 }
 
-// ===== 캐릭터: 각자 꾸민 대두 캐릭터를 자세별 그림으로 =====
+// ===== 캐릭터: 각자 꾸민 캐릭터(대두·졸라맨)를 자세별 그림으로. 얼굴은 프로필 설정대로 사진 또는 그린 얼굴 =====
 const CS = 1.4, FOOT = 110; // 캐릭터 1단위 = 1.4px, 발바닥 높이 110단위
 const sprites = {}, chars = {};
 let charStyle = localStorage.getItem('house:style') === 'flat' ? 'flat' : 'sd', lastProfiles = {};
@@ -250,28 +366,59 @@ const svgImg = svg => { const im = new Image(); im.onload = () => { dirty = true
 function buildChars(profiles = lastProfiles) {
   lastProfiles = profiles;
   MEMBERS.forEach(([id], i) => {
-    const look = (profiles[id] || {})[charStyle === 'sd' ? 'lookSd' : 'look'] || {}, key = charStyle + JSON.stringify(look);
-    chars[id] ||= { id, x: 1450 + i * 130, y: GROUND, wave: 0 }; // 처음엔 거실에
+    const p = profiles[id] || {}, look = p[charStyle === 'sd' ? 'lookSd' : 'look'] || {}, photo = p.photo || '';
+    const key = charStyle + JSON.stringify(look) + photo.length + photo.slice(-24);
+    chars[id] ||= { id, x: 1450 + i * 130, y: GROUND, wave: 0, seed: i * 777 }; // 처음엔 거실에
     if (sprites[id] && sprites[id].key === key) return;
-    const snap = (move, p) => svgImg(dancerSnapshot(id, look, move, p, charStyle));
+    const snap = (move, ph) => svgImg(dancerSnapshot(id, look, move, ph, charStyle, photo));
     sprites[id] = { key, stand: snap('walk', 0), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)) };
   });
 }
+const rideOf = ch => Object.keys(RIDES).find(k => ch.x === RIDES[k].x && ch.y === RIDES[k].y);
+function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (타는 중이면 움직임)
+  const ride = drag && drag.obj === ch ? null : rideOf(ch), t = now / 1000;
+  if (ride === 'slide') {
+    const ph = ((now + ch.seed) % 2600) / 2600;
+    if (ph < .25) return { x: 4490, y: HG - 222, im: 'stand' };
+    if (ph < .65) { const u = (ph - .25) / .4; return { x: 4456 - 250 * u, y: HG - 206 + 196 * u, im: 'drag', rot: -.5 }; }
+    return { x: 4160, y: HG, im: 'wave' };
+  }
+  if (ride === 'swing') { const a = .55 * Math.sin(t * 2.6 + ch.seed); return { x: 5520 + Math.sin(a) * 290, y: HG - 345 + Math.cos(a) * 290, rot: -a, im: 'stand', swing: a }; }
+  if (ride === 'bike') { const ph = t * .55 + ch.seed; return { x: 4700 + 380 * Math.sin(ph), y: HG - 58, im: 'stand', bike: Math.cos(ph) >= 0 ? 1 : -1, spin: ph * 9 }; }
+  if (ride === 'moto') return { x: 3530, y: HG - 120 + Math.sin(now / 45) * 1.5, im: 'stand' };
+  const im = drag && drag.obj === ch || falling.has(ch) ? 'drag' : ch.wave > now ? 'wave' : 'stand';
+  return { x: ch.x, y: ch.y, im };
+}
 function drawChar(ch, now) {
   const sp = sprites[ch.id]; if (!sp) return;
-  const im = drag && drag.obj === ch || falling.has(ch) ? sp.drag : ch.wave > now ? sp.wave[Math.floor(now / 110) % 6] : sp.stand;
-  g.fillStyle = '#0002'; g.beginPath(); g.ellipse(ch.x, ch.y - 2, 30, 7, 0, 0, 7); g.fill();
-  if (im.complete && im.naturalWidth) g.drawImage(im, ch.x - 40 * CS, ch.y - (FOOT + 24) * CS, 80 * CS, 144 * CS);
+  const p = charPose(ch, now), im = p.im === 'wave' ? sp.wave[Math.floor(now / 110) % 6] : sp[p.im];
+  g.save(); g.translate(p.x, p.y); if (p.rot) g.rotate(p.rot);
+  if (!rideOf(ch)) { g.fillStyle = '#0002'; g.beginPath(); g.ellipse(0, -2, 30, 7, 0, 0, 7); g.fill(); }
+  if (im.complete && im.naturalWidth) g.drawImage(im, -40 * CS, -(FOOT + 24) * CS, 80 * CS, 144 * CS);
   g.font = '700 26px Gaegu, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff';
-  g.strokeText(memberName(ch.id), ch.x, ch.y + 26); g.fillStyle = ch.id === me() ? '#e8590c' : '#4a3b2a'; g.fillText(memberName(ch.id), ch.x, ch.y + 26);
-  g.textAlign = 'start'; g.strokeStyle = INK; g.lineWidth = 4;
+  g.strokeText(memberName(ch.id), 0, 26); g.fillStyle = ch.id === me() ? '#e8590c' : '#4a3b2a'; g.fillText(memberName(ch.id), 0, 26);
+  g.restore(); g.strokeStyle = INK; g.lineWidth = 4;
 }
-const charBox = ch => ({ x1: ch.x - 34 * CS, x2: ch.x + 34 * CS, y1: ch.y - 104 * CS, y2: ch.y });
+function drawBike(x, dir, spin) {
+  g.save(); g.translate(x, HG); g.scale(dir, 1);
+  for (const wx of [-62, 62]) { O(wx, -38, 38, 38, '#3a3a3e'); O(wx, -38, 30, 30, '#f1f3f5'); for (let a = 0; a < 3; a++) L(`M${wx + Math.cos(spin + a) * 28},${-38 + Math.sin(spin + a) * 28} L${wx - Math.cos(spin + a) * 28},${-38 - Math.sin(spin + a) * 28}`, 2, '#9aa0a6'); }
+  tail('M-62,-38 L-8,-38 L30,-86 L-26,-86 Z M30,-86 L62,-38 M-26,-86 L-34,-100 M30,-86 L40,-112 L56,-116', 4, '#e26d6d');
+  R(-50, -106, 34, 10, 5, '#3a3a3e');
+  g.restore();
+}
+function drawRides(now) { // 그네 줄·자리, 자전거 (타는 사람이 있으면 같이 움직임)
+  const riders = Object.values(chars).map(ch => [rideOf(ch), charPose(ch, now)]);
+  const sw = (riders.find(([r]) => r === 'swing') || [])[1], a = sw ? sw.swing : 0;
+  g.save(); g.translate(5520, HG - 345); g.rotate(-a); L('M-40,0 L-40,250 M40,0 L40,250', 3, '#8a7a6a'); R(-52, 246, 104, 14, 5, '#f6b77c'); g.restore();
+  const bk = (riders.find(([r]) => r === 'bike') || [])[1];
+  drawBike(bk ? bk.x : RIDES.bike.x, bk ? bk.bike : 1, bk ? bk.spin : 0);
+}
+const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now); return { x1: p.x - 34 * CS, x2: p.x + 34 * CS, y1: p.y - 104 * CS, y2: p.y }; };
 
 // ===== 가구 상태 =====
 let items = [], sel = null, dirty = true;
 const box = it => { const d = ITEMS[it.t]; return { x1: it.x - d.w / 2, x2: it.x + d.w / 2, y1: it.y - d.h, y2: it.y }; };
-const sorted = () => items.slice().sort((a, b) => ORDER[kindOf(a)] - ORDER[kindOf(b)]);
+const sorted = () => items.filter(it => ITEMS[it.t]).sort((a, b) => ORDER[kindOf(a)] - ORDER[kindOf(b)]);
 function drawItem(it, gg = g) {
   g = gg; g.save(); g.translate(it.x, it.y); if (it.f) g.scale(-1, 1);
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
@@ -284,18 +431,24 @@ function landY(o, onTops) {
   let best = Infinity;
   for (const [a, b, y] of FLOORS) if (o.x >= a && o.x <= b && y >= o.y - 14 && y < best) best = y;
   if (onTops) for (const it of items) {
-    const d = ITEMS[it.t], y = it.y - (d.top || 0);
-    if (d.top && it !== o && Math.abs(o.x - it.x) < d.w * .42 && y >= o.y - 14 && y < best) best = y;
+    const d = ITEMS[it.t], y = it.y - (d && d.top || 0);
+    if (d && d.top && it !== o && Math.abs(o.x - it.x) < d.w * .42 && y >= o.y - 14 && y < best) best = y;
   }
   return best === Infinity ? GROUND : best;
 }
+const inRect = (p, r) => p.x >= r.x1 && p.x <= r.x2 && p.y >= r.top && p.y <= r.bot;
 function drop(o, done) {
-  const isChar = !!o.id && !o.t, kind = isChar ? 'char' : kindOf(o);
-  o.x = Math.max(20, Math.min(W - 20, o.x));
-  if (kind === 'wall') { o.y = Math.max(60, Math.min(GROUND - 10, o.y)); return done(); }
+  const isChar = !o.t, kind = isChar ? 'char' : kindOf(o);
+  o.x = Math.max(WL + 20, Math.min(W - 20, o.x));
+  if (kind === 'wall') { o.y = Math.max(60, Math.min(landY(o, false) - 10, o.y)); return done(); }
   const to = landY(o, isChar || kind === 'small');
   if (o.y >= to) { o.y = to; return done(); }
   falling.set(o, { to, vy: 0, done });
+}
+function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으로 들어감
+  for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(); }
+  if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(); return enter(INT); }
+  drop(ch, saveMe);
 }
 
 // ===== 서버와 맞추기: 바꾼 것 하나씩 차례로 보내고, 그동안은 남의 변경을 덮어쓰지 않음 =====
@@ -315,6 +468,8 @@ function applyHouse(house) {
   items = (house.items || []).map(it => ({ ...it }));
   if (sel) { sel = items.find(it => it.id === sel.id) || null; showTools(); }
   for (const [id, p] of Object.entries(house.chars || {})) if (chars[id]) Object.assign(chars[id], p);
+  const rooms = house.rooms || {};
+  if (JSON.stringify(rooms) !== JSON.stringify(roomSet)) { roomSet = rooms; houseVer++; }
   dirty = true;
 }
 function refresh() {
@@ -322,30 +477,41 @@ function refresh() {
   api({ action: 'house' }).then(out => { buildChars(out.profiles); applyHouse(out.house); }).catch(() => {});
 }
 
-// ===== 화면 (카메라: 집 그림 → 화면 = 배율 s, 옮김 ox·oy) =====
-const cv = document.getElementById('world'), ctx = cv.getContext('2d'), shop = document.getElementById('shop'), tools = document.getElementById('tools');
-let s = 1, ox = 0, oy = 0;
+// ===== 화면 (카메라: 게임 좌표 → 화면 = 배율 s, 옮김 ox·oy) =====
+const cv = document.getElementById('world'), ctx = cv.getContext('2d'), shop = document.getElementById('shop'), tools = document.getElementById('tools'), roomtools = document.getElementById('roomtools');
+let s = 1, ox = 0, oy = 0, zoomed = null, fly = null;
 const viewH = () => innerHeight - shop.offsetHeight;
 const toWorld = (cx, cy) => ({ x: (cx - ox) / s, y: (cy - oy) / s });
-const fitS = () => Math.min(innerWidth / (HOUSE_W + 60), viewH() / (H + 60));
-let fly = null; // 카메라가 움직이는 중: { from, to, t0 }
-function flyTo(ts, tox, toy, ms = 550) { fly = { from: [s, ox, oy], to: [ts, tox, toy], t0: performance.now(), ms }; }
-function fit(animate) { zoomed = null; const k = fitS(), to = [k, (innerWidth - HOUSE_W * k) / 2, (viewH() - H * k) / 2]; if (animate === true) flyTo(...to); else { fly = null; [s, ox, oy] = to; } dirty = true; }
-function clampCam() { // 집이 화면 밖으로 다 나가지 않게
-  const fitS = Math.min(innerWidth / (W + 60), viewH() / (H + 60));
-  s = Math.max(fitS * .8, Math.min(3, s));
-  ox = Math.max(innerWidth * .5 - W * s, Math.min(innerWidth * .5, ox));
-  oy = Math.max(viewH() * .5 - H * s, Math.min(viewH() * .5, oy));
+const fitS = () => Math.min(innerWidth / (FIT_X2 - FIT_X1 + 60), viewH() / (H + 60));
+function flyTo(ts, tox, toy, ms = 550) { fly = { from: [s, ox, oy], to: [ts, tox, toy], t0: performance.now(), ms }; dirty = true; }
+function fit(animate) {
+  zoomed = null; showRoomTools();
+  const k = fitS(), to = [k, (innerWidth - (FIT_X2 + FIT_X1) * k) / 2, (viewH() - H * k) / 2];
+  if (animate === true) flyTo(...to); else { fly = null; [s, ox, oy] = to; } dirty = true;
+}
+function clampCam() { // 보는 곳이 화면 밖으로 다 나가지 않게 (캠핑카 안에서는 그 안만)
+  const [x1, x2] = zoomed && zoomed.inside ? [INT.x1 - 200, INT.x2 + 200] : [WL, W];
+  s = Math.max(Math.min(innerWidth / (x2 - x1 + 60), viewH() / (H + 60)) * .8, Math.min(3, s));
+  ox = Math.max(innerWidth * .5 - x2 * s, Math.min(innerWidth * .5 - x1 * s, ox));
+  const [y1, y2] = zoomed && zoomed.inside ? [INT.top - 200, INT.bot + 200] : [0, H];
+  oy = Math.max(viewH() * .5 - y2 * s, Math.min(viewH() * .5 - y1 * s, oy));
   dirty = true;
 }
-let zoomed = null; // 지금 크게 보는 방
+function enter(r) { // 그 장소가 화면 가득 차게 날아 들어감
+  zoomed = r; showRoomTools();
+  const pad = 30, ts = Math.min(innerWidth / (r.x2 - r.x1 + pad), (viewH() - 100) / (r.bot - r.top + pad));
+  flyTo(ts, innerWidth / 2 - (r.x1 + r.x2) / 2 * ts, 90 + (viewH() - 90) / 2 - (r.top + r.bot) / 2 * ts);
+}
+function leaveCamper() { // 캠핑카에서 나가기: 내 캐릭터가 안에 있으면 문 앞으로
+  const mine = chars[me()];
+  if (mine && mine.y > INT.top) { mine.x = -760; mine.y = GROUND; saveMe(); }
+  enter(PLACES.find(p => p.camper));
+}
 function zoomRoom(p) {
-  const r = ROOMS.find(([, x1, x2, top, bottom]) => p.x >= x1 && p.x <= x2 && p.y >= top && p.y <= bottom);
-  if (!r || r === zoomed) return fit(true); // 같은 방(또는 집 밖)을 또 두 번 누르면 집 전체로
-  zoomed = r;
-  const [, x1, x2, top, bottom] = r, pad = 30;
-  const ts = Math.min(innerWidth / (x2 - x1 + pad), (viewH() - 60) / (bottom - top + pad));
-  flyTo(ts, innerWidth / 2 - (x1 + x2) / 2 * ts, 50 + (viewH() - 50) / 2 - (top + bottom) / 2 * ts); // 그 방으로 날아 들어가듯
+  const r = PLACES.find(r => inRect(p, r));
+  if (r && r.inside) return leaveCamper();
+  if (!r || r === zoomed) return fit(true); // 같은 곳(또는 아무 데도 아닌 곳)을 또 두 번 누르면 전체로
+  enter(r.camper ? INT : r);
 }
 let lastTap = null;
 function tapped(e) { // 두 번 누름 알아채기
@@ -354,20 +520,22 @@ function tapped(e) { // 두 번 누름 알아채기
   if (two) zoomRoom(toWorld(e.clientX, e.clientY));
 }
 function zoomAt(cx, cy, k) { fly = null; const p = toWorld(cx, cy); s *= k; ox = cx - p.x * s; oy = cy - p.y * s; clampCam(); }
-function resize() { const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; tools.style.bottom = shop.offsetHeight + 10 + 'px'; fit(); }
+function resize() { const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; placeTools(); if (zoomed) enter(zoomed); else fit(); }
+const placeTools = () => { tools.style.bottom = shop.offsetHeight + 10 + 'px'; };
 
 const houseLayer = document.createElement('canvas'), hctx = houseLayer.getContext('2d');
 let houseKey = '';
 function render(now) {
-  const dpr = devicePixelRatio || 1, key = [s, ox, oy, cv.width, cv.height].join();
-  if (key !== houseKey) {
+  const dpr = devicePixelRatio || 1, key = [s, ox, oy, cv.width, cv.height, houseVer].join();
+  if (key !== houseKey) { // 집 그림은 카메라·벽지·조명이 그대로면 다시 그리지 않음 (끄는 동안 가볍게)
     houseKey = key; houseLayer.width = cv.width; houseLayer.height = cv.height;
     g = hctx; g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy); drawHouse();
   }
   g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(houseLayer, 0, 0);
   g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
   for (const it of sorted()) drawItem(it, ctx);
-  g = ctx;
+  g = ctx; g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
+  drawRides(now);
   Object.values(chars).sort((a, b) => a.y - b.y).forEach(ch => drawChar(ch, now));
   drawRailing();
   if (sel) { const b = box(sel); g.save(); g.setLineDash([12, 8]); g.lineWidth = 4; g.strokeStyle = '#e8590c'; g.strokeRect(b.x1 - 8, b.y1 - 8, b.x2 - b.x1 + 16, b.y2 - b.y1 + 16); g.restore(); }
@@ -381,8 +549,8 @@ function frame(now) {
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const waving = Object.values(chars).some(c => c.wave > now);
-  if (dirty || falling.size || waving || drag) { render(now); dirty = false; }
+  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c));
+  if (dirty || falling.size || moving || drag) { render(now); dirty = false; }
   requestAnimationFrame(frame);
 }
 
@@ -392,6 +560,23 @@ function showTools() { tools.classList.toggle('on', !!sel); if (sel) document.ge
 document.getElementById('tcolor').onclick = () => { if (!sel) return; sel.c = (sel.c + 1) % COLORS.length; saveItem(sel); dirty = true; };
 document.getElementById('tflip').onclick = () => { if (!sel) return; sel.f = !sel.f; saveItem(sel); dirty = true; };
 document.getElementById('tdel').onclick = () => { if (!sel) return; items = items.filter(i => i !== sel); falling.delete(sel); send({ op: 'remove', id: sel.id }); select(null); };
+
+// ===== 방에 들어가 있을 때: 벽지·조명 바꾸기 / 캠핑카 안: 나가기 =====
+function showRoomTools() {
+  const room = zoomed && ROOMS.includes(zoomed);
+  roomtools.classList.toggle('on', !!(room || zoomed && zoomed.inside));
+  document.getElementById('twall').hidden = document.getElementById('tlight').hidden = !room;
+  document.getElementById('texit').hidden = !(zoomed && zoomed.inside);
+}
+function changeRoom(key, list) {
+  const r = zoomed, cur = setOf(r), next = { wp: cur.wp, light: cur.light, [key]: (cur[key] + 1) % list.length };
+  roomSet = { ...roomSet, [r.n]: next }; houseVer++; dirty = true;
+  toast(`${r.n} ${key === 'wp' ? '벽지' : '조명'}: ${key === 'wp' ? list[next.wp][2] : list[next.light]}`);
+  send({ op: 'room', room: r.n, ...next });
+}
+document.getElementById('twall').onclick = () => changeRoom('wp', WALLPAPERS);
+document.getElementById('tlight').onclick = () => changeRoom('light', LIGHTS);
+document.getElementById('texit').onclick = leaveCamper;
 
 // ===== 끌기·밀기·두 손가락 확대 =====
 const pointers = new Map();
@@ -408,7 +593,7 @@ function release() {
   const { obj, moved } = drag; drag = null;
   if (!obj.t) { // 캐릭터
     if (!moved) obj.wave = performance.now() + 1800;
-    else drop(obj, saveMe);
+    else dropChar(obj);
   } else if (!moved) select(obj);
   else { select(obj); drop(obj, () => saveItem(obj)); }
   dirty = true;
@@ -420,6 +605,7 @@ cv.addEventListener('pointerdown', e => {
   const p = toWorld(e.clientX, e.clientY), hit = hitTest(p);
   if (hit && (hit.t || hit.id === me())) { // 가구는 누구나, 캐릭터는 내 것만 옮김
     falling.delete(hit);
+    if (!hit.t) { const q = charPose(hit, performance.now()); hit.x = q.x; hit.y = q.y; } // 타던 것에서 내림
     drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false };
   } else if (hit) { hit.wave = performance.now() + 1800; }
   else pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
@@ -454,8 +640,8 @@ document.getElementById('zin').onclick = () => zoomAt(innerWidth / 2, viewH() / 
 document.getElementById('zout').onclick = () => zoomAt(innerWidth / 2, viewH() / 2, 1 / 1.3);
 document.getElementById('zfit').onclick = () => fit(true);
 
-// ===== 가구 가게: 누르면 지금 보이는 곳 가운데 위에서 떨어짐 =====
-const CATS = ['가구', '전자제품', '주방·욕실', '장식', '동물', '베란다·마당'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf');
+// ===== 가구 가게: 종류별 메뉴, 숨겼다 올렸다. 누르면 지금 보이는 곳 가운데에서 떨어짐 =====
+const CATS = ['가구', '전자제품', '주방·욕실', '장식', '동물', '베란다·마당'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf'), fold = document.getElementById('fold');
 function showCat(cat) {
   for (const b of tabs.children) b.classList.toggle('on', b.textContent === cat);
   for (const b of shelf.children) b.hidden = b.dataset.cat !== cat;
@@ -467,6 +653,11 @@ const styleLabel = () => { styleBtn.textContent = charStyle === 'sd' ? '🙂 대
 styleBtn.className = 'style'; styleLabel();
 styleBtn.onclick = () => { charStyle = charStyle === 'sd' ? 'flat' : 'sd'; localStorage.setItem('house:style', charStyle); styleLabel(); buildChars(); dirty = true; };
 tabs.append(styleBtn);
+function setFold(closed) {
+  shop.classList.toggle('closed', closed); fold.textContent = closed ? '▲ 가구' : '▼ 숨기기'; fold.setAttribute('aria-expanded', String(!closed));
+  localStorage.setItem('house:shop', closed ? 'closed' : ''); placeTools();
+}
+fold.onclick = () => setFold(!shop.classList.contains('closed'));
 for (const [t, d] of Object.entries(ITEMS)) {
   const b = document.createElement('button'), icon = Object.assign(document.createElement('canvas'), { width: 132, height: 108 });
   const k = Math.min(118 / d.w, 92 / d.h, 1.1);
@@ -482,6 +673,7 @@ for (const [t, d] of Object.entries(ITEMS)) {
   shelf.append(b);
 }
 showCat(CATS[0]);
+setFold(localStorage.getItem('house:shop') === 'closed');
 
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', refresh);

@@ -264,19 +264,26 @@ const loadEvents_ = () => readJson_(eventFile_, 'json:events', '[]');
 const saveProfiles_ = all => writeJson_(profileFile_, 'json:profiles', all);
 const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 
-// 꿈집: 가족이 같이 꾸미는 집 하나. { items: [{ id, t 종류, x, y 바닥 가운데, f 뒤집힘, c 색 번호 }], chars: { 아이디: { x, y } } }
-// 종류는 dreamhouse.html 의 ITEMS 와 같아야 함. 좌표는 게임 화면 크기(마당까지 5100 x 1270) 안으로
+// 꿈집: 가족이 같이 꾸미는 집 하나. { items: [{ id, t 종류, x, y 바닥 가운데, f 뒤집힘, c 색 번호 }], chars: { 아이디: { x, y } }, rooms: { 방 이름: { wp 벽지, light 조명 } } }
+// 종류·방 이름·벽지/조명 개수는 dreamhouse.html 의 ITEMS·ROOMS·WALLPAPERS·LIGHTS 와 같아야 함.
+// 좌표: x 는 캠핑카~마당(-1600~6000), y 는 땅 밑 멀리 그려 둔 캠핑카 안(바닥 20000)까지
 const HOUSE_ITEMS = ['bed', 'sofa', 'armchair', 'table', 'chair', 'desk', 'shelf', 'wardrobe', 'tv', 'lamp', 'desklamp', 'plant', 'flower',
   'fridge', 'stove', 'counter', 'bathtub', 'toilet', 'basin', 'rug', 'frame', 'clock', 'mirror', 'teddy', 'cat', 'dog', 'piano', 'lounger', 'parasol', 'cake', 'laptop', 'slide', 'sandbox', 'bench', 'doghouse'];
+const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '방4'], HOUSE_WALLPAPERS = 10, HOUSE_LIGHTS = 5;
 const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 300;
 const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
 const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
-function editHouse_({ user, op, id, t, x, y, f, c }) {
-  const pos = { x: Math.max(0, Math.min(5100, Math.round(+x || 0))), y: Math.max(0, Math.min(1270, Math.round(+y || 0))) };
+function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light }) {
+  const pos = { x: Math.max(-1600, Math.min(6000, Math.round(+x || 0))), y: Math.max(0, Math.min(20100, Math.round(+y || 0))) };
+  const pick = (v, n) => Math.max(0, Math.min(n - 1, Math.round(+v || 0)));
   const look = { f: !!f, c: Math.max(0, Math.min(9, Math.round(+c || 0))) };
   return withLock_(() => {
     const house = loadHouse_();
     if (op === 'me') house.chars[user] = pos;
+    else if (op === 'room') {
+      if (!HOUSE_ROOMS.includes(room)) throw new Error('없는 방이에요');
+      house.rooms = { ...house.rooms, [room]: { wp: pick(wp, HOUSE_WALLPAPERS), light: pick(light, HOUSE_LIGHTS) } };
+    }
     else if (!/^[a-z0-9]{4,16}$/.test(String(id))) throw new Error('잘못된 가구예요');
     else if (op === 'add') {
       if (!HOUSE_ITEMS.includes(t)) throw new Error('없는 가구예요');
