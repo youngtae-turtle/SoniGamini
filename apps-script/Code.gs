@@ -273,14 +273,15 @@ const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '�
 const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 300;
 const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
 const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
-function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light }) {
-  const pos = { x: Math.max(-1600, Math.min(6000, Math.round(+x || 0))), y: Math.max(0, Math.min(20100, Math.round(+y || 0))) };
+function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light, wear }) {
+  const pos = { x: Math.max(-1600, Math.min(7000, Math.round(+x || 0))), y: Math.max(0, Math.min(20100, Math.round(+y || 0))) };
   const pick = (v, n) => Math.max(0, Math.min(n - 1, Math.round(+v || 0)));
   const look = { f: !!f, c: Math.max(0, Math.min(9, Math.round(+c || 0))) };
   return withLock_(() => {
     // 고칠 때는 캐시 말고 파일에서: 동시에 읽던 요청이 옛 내용을 캐시에 넣어 두면, 치운 가구가 다음 저장 때 되살아남
     const house = JSON.parse(houseFile_().getBlob().getDataAsString() || HOUSE_EMPTY);
-    if (op === 'me') house.chars[user] = pos;
+    if (op === 'me') house.chars[user] = { ...house.chars[user], ...pos }; // 입은 옷(wear)은 그대로
+    else if (op === 'wear') house.chars[user] = { ...house.chars[user], wear: wear === 'pj' ? 'pj' : '' }; // 옷장: 잠옷 / 외출복
     else if (op === 'room') {
       if (!HOUSE_ROOMS.includes(room)) throw new Error('없는 방이에요');
       house.rooms = { ...house.rooms, [room]: { wp: pick(wp, HOUSE_WALLPAPERS), light: pick(light, HOUSE_LIGHTS) } };
