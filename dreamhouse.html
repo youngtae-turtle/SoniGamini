@@ -203,7 +203,9 @@ const ITEMS = {
     P(`M-30,-14 Q-36,${-60 * f} 0,${-104 * f} Q36,${-62 * f2} 30,-14 Z`, '#ff922b'); P(`M-16,-14 Q-16,${-44 * f2} 0,${-72 * f2} Q16,${-44 * f} 16,-14 Z`, '#ffd43b');
     for (const [x, y] of [[-48, -8], [-26, -3], [0, -1], [26, -3], [48, -8]]) O(x, y, 13, 9, '#9aa0a6');
   } },
-  hammock: { name: '해먹', cat: '캠핑', w: 290, h: 150, color: 1, draw: c => { for (const x of [-132, 132]) R(x - 9, -150, 18, 150, 6, WOODD); L('M-124,-124 L-98,-90 M124,-124 L98,-90', 2, '#8a7a6a'); P('M-100,-92 Q0,-14 100,-92 Q0,-50 -100,-92 Z', c); for (let x = -60; x <= 60; x += 30) L(`M${x},${-66 + Math.abs(x) * .3} L${x},${-56 + Math.abs(x) * .3}`, 2, mix(c, 0, .25)); } },
+  hammock: { name: '해먹', cat: '캠핑', w: 290, h: 150, color: 1, draw: (c, it) => { for (const x of [-132, 132]) R(x - 9, -150, 18, 150, 6, WOODD);
+    const a = it && it.id ? hammockSway(it) : 0; g.translate(0, -124); g.rotate(a); g.translate(0, 124); // 누운 사람과 같이 흔들
+    L('M-124,-124 L-98,-90 M124,-124 L98,-90', 2, '#8a7a6a'); P('M-100,-92 Q0,-14 100,-92 Q0,-50 -100,-92 Z', c); for (let x = -60; x <= 60; x += 30) L(`M${x},${-66 + Math.abs(x) * .3} L${x},${-56 + Math.abs(x) * .3}`, 2, mix(c, 0, .25)); } },
   campchair: { name: '캠핑 의자', cat: '캠핑', w: 84, h: 92, color: 1, draw: c => { tail('M-30,0 L26,-52 M30,0 L-26,-52', 3, '#868e96'); P('M-32,-92 L32,-92 L34,-50 L-34,-50 Z', mix(c, 0, .12)); P('M-34,-50 L34,-50 L28,-36 L-28,-36 Z', c); } },
   lantern: { name: '랜턴', cat: '캠핑', w: 44, h: 76, kind: 'small', draw: () => { tail('M-12,-64 Q0,-80 12,-64', 3, '#495057'); R(-17, -64, 34, 10, 3, '#495057'); R(-14, -54, 28, 42, 6, '#fff3bf'); O(0, -33, 6, 10, '#ffd43b'); R(-19, -12, 38, 12, 3, '#495057'); } },
   cooler: { name: '아이스박스', cat: '캠핑', w: 116, h: 72, top: 72, color: 1, draw: c => { R(-54, -60, 108, 60, 8, c); R(-58, -72, 116, 16, 6, WHITE); R(-16, -42, 32, 8, 3, WHITE); } },
@@ -578,6 +580,7 @@ function useOf(ch) {
     if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie', ride: u[0] === 'ride' };
   }
 }
+const hammockSway = it => { const c = Object.values(chars).find(c => !(drag && drag.obj === c) && (useOf(c) || {}).it === it); return c ? charPose(c, performance.now()).swing || 0 : 0; };
 const rideRange = it => it.y > INT.top ? [INT.x1 + 140, INT.x2 - 140] : it.y > F2 + 40 ? [WL + 250, W - 250] : [X0 + 120, X1 - 120];
 const rideOf = ch => Object.keys(RIDES).find(k => ch.x === RIDES[k].x && ch.y === RIDES[k].y);
 function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (타는 중이면 움직임)
@@ -603,6 +606,16 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
   if (u && u.ride) { // 놓은 자전거 타기: 그 층 끝에서 끝까지 (1층·마당이면 화면 전체)
     const [a, b] = rideRange(u.it), A = (b - a) / 2, ph = t * 300 / A + ch.seed, x = (a + b) / 2 + A * Math.sin(ph);
     return { x, y: ch.y, im: 'stand', dir: Math.cos(ph) >= 0 ? 1 : -1, spin: t * 9, use: 1 };
+  }
+  if (u && u.it.t === 'hammock') { // 해먹: 흔들흔들 → 떨어짐 → 바닥에서 버둥 → 다시 올라가 눕기 (7초마다)
+    const it = u.it, base = it.f ? Math.PI / 2 : -Math.PI / 2, lie = it.f ? 1 : -1, ph = ((now + ch.seed * 5) % 7000) / 1000, px = it.x, py = it.y - 124;
+    const ground = it.y - 26 * CS / 1.4;
+    if (ph < 4.6) { const a = .16 * Math.sin(ph * 2.6) * Math.min(1, ph); const dx = ch.x - px, dy = ch.y - py; // 매단 곳을 중심으로
+      return { x: px + dx * Math.cos(a) - dy * Math.sin(a), y: py + dx * Math.sin(a) + dy * Math.cos(a), im: 'stand', rot: base + a, lie, use: 1, swing: a, anim: 1 }; }
+    if (ph < 5.2) { const k = (ph - 4.6) / .6; return { x: ch.x + 30 * k, y: ch.y + (ground - ch.y) * k * k, im: 'drag', rot: base + (it.f ? .5 : -.5) * k, lie, use: 1, anim: 1 }; } // 툭 떨어짐
+    if (ph < 6.1) return { x: ch.x + 30, y: ground + Math.abs(Math.sin(ph * 14)) * -4, im: 'drag', rot: base + (it.f ? .5 : -.5), lie, use: 1, anim: 1 }; // 바닥에서 버둥버둥
+    const k = (ph - 6.1) / .9; // 다시 폴짝 올라가 누움
+    return { x: ch.x + 30 * (1 - k), y: ground + (ch.y - ground) * k - 90 * Math.sin(Math.PI * k), im: 'drag', rot: (base + (it.f ? .5 : -.5)) * (1 - k) + base * k, lie, use: 1, anim: 1 };
   }
   if (u && u.lie) return { x: ch.x, y: ch.y, im: u.it.t === 'bed' ? 'sleep' : 'stand', zz: u.it.t === 'bed', rot: u.it.f ? Math.PI / 2 : -Math.PI / 2, lie: u.it.f ? 1 : -1, use: 1 };
   if (u) return { x: ch.x, y: sitY(ch.y), im: 'sit', use: 1 };
@@ -695,7 +708,7 @@ function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으�
   for (const it of [...items, ...BUNKS].reverse()) {
     const u = USE[it.t], b = box(it);
     if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + (BUNKS.includes(it) ? 100 : 20)) continue;
-    const w = ITEMS[it.t].w * .4;
+    const w = it.t === 'hammock' ? 75 : ITEMS[it.t].w * .4; // 해먹은 몸이 그물 가운데 오게
     ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : u[0] === 'ride' ? it.x : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
     ch.y = it.y - u[1]; return saveMe();
   }
@@ -808,7 +821,7 @@ function frame(now) {
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || charPose(c, now).zz) || (night || zoomed && zoomed.inside || items.some(it => it.t === 'campfire')) && (shoot || now - lastTwinkle > 60) || sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
+  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || (night || zoomed && zoomed.inside || items.some(it => it.t === 'campfire')) && (shoot || now - lastTwinkle > 60) || sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
   if (dirty || falling.size || moving || drag) { render(now); dirty = false; lastTwinkle = now; }
   requestAnimationFrame(frame);
 }
