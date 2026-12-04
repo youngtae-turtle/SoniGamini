@@ -268,12 +268,13 @@ const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 // 종류·방 이름·벽지/조명 개수는 dreamhouse.html 의 ITEMS·ROOMS·WALLPAPERS·LIGHTS 와 같아야 함.
 // 좌표: x 는 캠핑카~마당(-1600~6000), y 는 땅 밑 멀리 그려 둔 캠핑카 안(바닥 20000)까지
 const HOUSE_ITEMS = ['bed', 'sofa', 'armchair', 'table', 'chair', 'desk', 'shelf', 'wardrobe', 'tv', 'lamp', 'desklamp', 'plant', 'flower',
-  'fridge', 'stove', 'counter', 'bathtub', 'toilet', 'basin', 'rug', 'frame', 'clock', 'mirror', 'teddy', 'cat', 'dog', 'piano', 'lounger', 'parasol', 'cake', 'laptop', 'slide', 'sandbox', 'bench', 'doghouse'];
-const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '방4'], HOUSE_WALLPAPERS = 10, HOUSE_LIGHTS = 5;
+  'fridge', 'stove', 'counter', 'bathtub', 'toilet', 'basin', 'rug', 'frame', 'clock', 'mirror', 'teddy', 'cat', 'dog', 'piano', 'lounger', 'parasol', 'cake', 'laptop', 'slide', 'sandbox', 'bench', 'doghouse',
+  'tent', 'campfire', 'hammock', 'campchair', 'lantern', 'cooler', 'firewood', 'grill', 'bike'];
+const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '방4', '캠핑카 안'], HOUSE_WALLPAPERS = 10, HOUSE_LIGHTS = 5, HOUSE_CURTAINS = 5;
 const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 300;
 const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
 const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
-function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light, wear }) {
+function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light, curtain, wear, hat, shoe, bag }) {
   const pos = { x: Math.max(-1600, Math.min(7000, Math.round(+x || 0))), y: Math.max(0, Math.min(20100, Math.round(+y || 0))) };
   const pick = (v, n) => Math.max(0, Math.min(n - 1, Math.round(+v || 0)));
   const look = { f: !!f, c: Math.max(0, Math.min(9, Math.round(+c || 0))) };
@@ -281,10 +282,14 @@ function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light, wear }) {
     // 고칠 때는 캐시 말고 파일에서: 동시에 읽던 요청이 옛 내용을 캐시에 넣어 두면, 치운 가구가 다음 저장 때 되살아남
     const house = JSON.parse(houseFile_().getBlob().getDataAsString() || HOUSE_EMPTY);
     if (op === 'me') house.chars[user] = { ...house.chars[user], ...pos }; // 입은 옷(wear)은 그대로
+    else if (op === 'acc') { // 옷장 소품: 모자·가방은 종류 이름, 신발은 색 ('' = 프로필 그대로)
+      const ok = v => /^(#[0-9a-f]{6}|[a-z]{0,12})$/.test(String(v || '')) ? String(v || '') : '';
+      house.chars[user] = { ...house.chars[user], acc: { hat: ok(hat), shoe: ok(shoe), bag: ok(bag) } };
+    }
     else if (op === 'wear') house.chars[user] = { ...house.chars[user], wear: wear === 'pj' ? 'pj' : '' }; // 옷장: 잠옷 / 외출복
     else if (op === 'room') {
       if (!HOUSE_ROOMS.includes(room)) throw new Error('없는 방이에요');
-      house.rooms = { ...house.rooms, [room]: { wp: pick(wp, HOUSE_WALLPAPERS), light: pick(light, HOUSE_LIGHTS) } };
+      house.rooms = { ...house.rooms, [room]: { wp: pick(wp, HOUSE_WALLPAPERS), light: pick(light, HOUSE_LIGHTS), curtain: pick(curtain, HOUSE_CURTAINS) } };
     }
     else if (!/^[a-z0-9]{4,16}$/.test(String(id))) throw new Error('잘못된 가구예요');
     else if (op === 'add') {
