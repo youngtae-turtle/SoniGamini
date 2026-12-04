@@ -38,12 +38,14 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #closet .row span { flex: none; width: 2.4rem; font-weight: 700; }
 #closet .row button { flex: none; font-size: 1.05rem; padding: .05rem .7rem; background: #fff8e1; }
 #closet .row button.on { background: #FFD43B; font-weight: 700; }
+#home { position: fixed; top: 3.75rem; left: .75rem; z-index: 50; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.3rem; text-decoration: none; background: #fff; border: 2px solid #4a3b2a; border-radius: 50%; } /* ← (게임 목록) 바로 아래 */
 #msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; white-space: nowrap; }
 </style>
 </head>
 <body>
 <canvas id="world" aria-label="꿈집: 가구를 끌어다 놓아 집을 꾸며요"></canvas>
 <h1>꿈집</h1>
+<a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button></div>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
