@@ -59,8 +59,9 @@
     const lower = make('g', { transform: `translate(0 ${upperLen})` }, upper);
     make('line', { x1: 0, y1: 0, x2: 0, y2: lowerLen, stroke: SKIN }, lower);
     // 소매·바짓가랑이: 팔다리보다 굵은 둥근 선 (위팔·허벅지, 긴 옷은 아래까지 같이 움직임)
-    const sleeve = (c, g) => c && make('line', { x1: 0, y1: Math.max(0, c.y + c.width / 2 - 1), x2: 0, y2: c.y + c.height - c.width / 2, stroke: c.fill, 'stroke-width': c.width * .85 }, g);
-    sleeve(cloth, upper); sleeve(lowerCloth, lower);
+    // 위아래 옷이 이어지면 둘 다 관절 한가운데서 끝나게 해서 굽혀도 둥근 끝이 겹쳐 매끄럽게 이어짐
+    const sleeve = (c, g, toJoint, fromJoint) => c && make('line', { x1: 0, y1: fromJoint ? 0 : Math.max(0, c.y + c.width / 2 - 1), x2: 0, y2: toJoint ? upperLen : c.y + c.height - c.width / 2, stroke: c.fill, 'stroke-width': c.width * .85 }, g);
+    sleeve(cloth, upper, !!lowerCloth, false); sleeve(lowerCloth, lower, false, true);
     return { upper, lower, upperLen };
   }
 
@@ -276,6 +277,7 @@
         for (const f of [d => d, flip]) { const [x] = f(`${low ? 58 : 60},`).split(','); make('circle', { cx: +x, cy: low ? 102 : 54, r: 6.5, ...SO(low ? '#ffd43b' : '#ff6b6b', 2.5) }, g); }
         break;
       }
+      case 'buzz': break; // 군인 머리: 뒷머리 없이 두피에 딱 붙음 (앞머리 쪽에서 그림)
       default: dome();
     }
     const bags = [];
@@ -377,10 +379,12 @@
     make('path', { d: mouth[0], ...SO(mouth[1], 2.2) }, smile);
     if (L.expr === 'sleep') for (const [x, y, k] of [[150, 60, 1], [160, 48, .75]]) sdThin(smile, `M${x},${y} l${8 * k},0 l${-8 * k},${8 * k} l${8 * k},0`, 2); // Zz
     hp({ hime: 'M44,106 C38,10 162,10 156,106 L148,106 L148,80 Q100,84 52,80 L52,106 Z',
+         buzz: 'M47,80 C45,24 155,24 153,80 L147,80 Q146,66 138,64 Q100,58 62,64 Q54,66 53,80 Z',
          spiky: 'M44,100 L34,58 L18,42 L44,40 L38,14 L66,26 L76,-2 L94,20 L112,-4 L120,22 L146,8 L144,36 L174,36 L160,60 L156,100 ' + CLUMPS }[L.hair] || 'M44,100 C38,10 162,10 156,100 ' + CLUMPS, smile);
     if (L.hair === 'hime') for (const f of [d => d, flip]) hp(f('M44,100 L42,142 L58,142 L58,96 Z'), smile); // 옆머리
     if (L.hair === 'side') for (const f of [d => d, flip]) hp(f('M46,90 C40,110 42,130 50,144 C56,130 58,110 58,92 Z'), smile);
-    if (L.hair !== 'spiky') {
+    if (L.hair === 'buzz') for (const [x, y] of [[72, 50], [86, 44], [100, 42], [114, 44], [128, 50], [79, 56], [93, 51], [107, 51], [121, 56]]) make('circle', { cx: x, cy: y, r: 1.3, fill: mixHex(H, 0, .35) }, smile); // 짧게 깎은 결
+    else if (L.hair !== 'spiky') {
       for (const d of ['M100,26 Q96,46 100,62', 'M76,32 Q68,50 76,64', 'M124,32 Q132,50 124,64']) sdThin(smile, d, 1.4); // 머리결
       for (const d of ['M62,46 Q70,34 82,30', 'M90,26 Q100,24 110,26', 'M118,30 Q130,34 138,46']) make('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 5, 'stroke-linecap': 'round', opacity: .45 }, smile); // 윤기
     }
