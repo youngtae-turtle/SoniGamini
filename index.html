@@ -100,11 +100,6 @@ html.night #center svg { filter: drop-shadow(0 0 14px rgba(255, 224, 102, .35));
 #theme .to-day, html.night #theme .to-night { display: none; }
 html.night #theme .to-day { display: inline; }
 html.night #theme { background: #3b2a6a; border-color: #ffe066; box-shadow: 2px 3px 0 rgba(0,0,0,.55); }
-/* 로그아웃: 오른쪽 위, 낮·밤 버튼 옆에 작게 */
-#logout { position: absolute; top: 1rem; right: 3.8rem; z-index: 6; padding: .1rem .6rem; font: inherit; font-size: .95rem; color: #4a3b2a; cursor: pointer;
-  background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; box-shadow: 1px 2px 0 #4a3b2a; }
-#logout:active { transform: translate(1px, 1px); box-shadow: none; }
-html.night #logout { background: #3b2a6a; color: #fff; border-color: #ffe066; }
 html.night #moon { display: block; position: absolute; top: clamp(4.5rem, 12vw, 6rem); right: 2%; width: clamp(130px, 30vw, 230px); pointer-events: none; }
 </style>
 </head>
@@ -125,7 +120,6 @@ html.night #moon { display: block; position: absolute; top: clamp(4.5rem, 12vw, 
   <path class="night-shade" d="M-20 175 L130 70 L250 150 L380 45 L520 160 L650 85 L790 165 L910 55 L1050 150 L1220 75 L1220 300 L-20 300 Z" fill="#1b1f3b" opacity=".38"/><!-- 밤: 달빛 아래처럼 살짝 어둡게 -->
   <circle class="fly" cx="120" cy="190" r="4" fill="#FFF3BF"/><circle class="fly" cx="340" cy="150" r="4" fill="#FFF3BF"/><circle class="fly" cx="560" cy="220" r="4" fill="#FFF3BF"/><circle class="fly" cx="740" cy="180" r="4" fill="#FFF3BF"/><circle class="fly" cx="980" cy="205" r="4" fill="#FFF3BF"/><circle class="fly" cx="1100" cy="120" r="4" fill="#FFF3BF"/><circle class="fly" cx="230" cy="250" r="4" fill="#FFF3BF"/><circle class="fly" cx="820" cy="260" r="4" fill="#FFF3BF"/>
 </svg>
-<button type="button" id="logout" onclick="if (confirm('로그아웃 할까요?')) logout()">로그아웃</button>
 <button type="button" id="theme" aria-label="낮·밤 화면 바꾸기"><span class="to-night">🌙</span><span class="to-day">☀️</span></button>
 <header><h1><span>곰김중무 가족 연구소</span></h1><p id="me"></p></header>
 <svg id="moon" viewBox="0 0 200 120" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
