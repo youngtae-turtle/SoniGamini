@@ -495,7 +495,7 @@ let queue = Promise.resolve(), pending = 0;
 const msg = document.getElementById('msg');
 const toast = text => { msg.textContent = text; msg.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { msg.style.display = 'none'; }, 2500); };
 function send(body) {
-  pending++;
+  pending++; edits++;
   queue = queue.then(() => api({ action: 'house-edit', ...body })).then(
     out => { pending--; applyHouse(out.house); },
     err => { pending--; toast('저장하지 못했어요: ' + err.message); refresh(); });
@@ -511,9 +511,11 @@ function applyHouse(house) {
   if (JSON.stringify(rooms) !== JSON.stringify(roomSet)) { roomSet = rooms; houseVer++; }
   dirty = true;
 }
+let edits = 0; // 내가 보낸 변경 수: 그 전에 출발한 새로고침 답은 옛 모습이라 버림 (치운 가구가 다시 나타나지 않게)
 function refresh() {
   if (document.hidden || drag || pending || falling.size) return;
-  api({ action: 'house' }).then(out => { buildChars(out.profiles); applyHouse(out.house); }).catch(() => {});
+  const at = edits;
+  api({ action: 'house' }).then(out => { buildChars(out.profiles); if (at === edits) applyHouse(out.house); }).catch(() => {});
 }
 
 // ===== 화면 (카메라: 게임 좌표 → 화면 = 배율 s, 옮김 ox·oy) =====
@@ -623,9 +625,8 @@ let drag = null, pan = null, pinch = null;
 function hitTest(p) {
   const mine = chars[me()], inBox = b => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
   if (mine && inBox(charBox(mine))) return mine;
-  const other = Object.values(chars).find(c => c !== mine && inBox(charBox(c)));
-  if (other) return other;
-  return sorted().reverse().find(it => inBox(box(it))) || null;
+  // 가족 캐릭터가 가구 앞에 있어도 가구를 고를 수 있게, 가구 먼저
+  return sorted().reverse().find(it => inBox(box(it))) || Object.values(chars).find(c => c !== mine && inBox(charBox(c))) || null;
 }
 function release() {
   if (!drag) return;

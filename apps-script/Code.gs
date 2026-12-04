@@ -278,7 +278,8 @@ function editHouse_({ user, op, id, t, x, y, f, c, room, wp, light }) {
   const pick = (v, n) => Math.max(0, Math.min(n - 1, Math.round(+v || 0)));
   const look = { f: !!f, c: Math.max(0, Math.min(9, Math.round(+c || 0))) };
   return withLock_(() => {
-    const house = loadHouse_();
+    // 고칠 때는 캐시 말고 파일에서: 동시에 읽던 요청이 옛 내용을 캐시에 넣어 두면, 치운 가구가 다음 저장 때 되살아남
+    const house = JSON.parse(houseFile_().getBlob().getDataAsString() || HOUSE_EMPTY);
     if (op === 'me') house.chars[user] = pos;
     else if (op === 'room') {
       if (!HOUSE_ROOMS.includes(room)) throw new Error('없는 방이에요');
