@@ -10,7 +10,7 @@
     { id: 'daughter1', h: .6, look: { hair: 'braid', top: 'dress', topColor: '#9775fa', bag: 'backpack', bagColor: '#ff6b6b' }, lookSd: { hair: 'braid', top: 'dress', topColor: '#9775fa', bag: 'backpack', bagColor: '#ff6b6b' } },   // 소은: 책가방, 한 갈래 땋은 머리
     { id: 'daughter2', h: .53, look: { hair: 'pigtails', top: 'dress', topColor: '#ffa94d', bag: 'backpack', bagColor: '#20c997' }, lookSd: { hair: 'pigtails', top: 'dress', topColor: '#ffa94d', bag: 'backpack', bagColor: '#20c997', expr: 'open' } }, // 가민: 양갈래 땋은 머리
   ];
-  const BASE_SD = { hair: 'short', hairColor: '#4a2c17', eye: 'brown', expr: 'smile', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoeColor: '#ffffff',
+  const BASE_SD = { hair: 'short', hairColor: '#4a2c17', eye: 'brown', eyeShape: 'round', expr: 'smile', top: 'tshirt', topColor: '#ffffff', bottom: 'shorts', bottomColor: '#495057', shoeColor: '#ffffff',
     face: 'photo', hat: 'none', glasses: 'none', bag: 'none', bagColor: '#8d5524', item: 'none' };
   const lookOf = (id, look) => { const f = FAMILY.find(x => x.id === id); return STYLE === 'sd' ? { ...BASE_SD, ...f.lookSd, ...look } : { ...BASE, ...f.look, ...look }; };
   const NS = 'http://www.w3.org/2000/svg', INK = '#2b2118', SKIN = '#F4C7A1'; // INK: 눈·입·안경 같은 선만, 나머지는 테두리 없이 면으로
@@ -343,18 +343,39 @@
       make('ellipse', { cx: 100 + s * 36, cy: 114, rx: 9, ry: 5, fill: '#ff8fa3', opacity: .5 }, smile); // 볼터치
       for (let i = -1; i <= 1; i++) make('path', { d: `M${100 + s * 36 + i * 4 - 1},116 l2,-4`, stroke: '#e8667f', 'stroke-width': 1.3, 'stroke-linecap': 'round' }, smile);
       if (L.expr === 'wink' && s > 0) { sdThin(smile, `M${cx - 8},${cy - 5} L${cx + 4},${cy} L${cx - 8},${cy + 5}`, 3.4); continue; }
-      make('ellipse', { cx, cy, rx: 9, ry: 10.5, fill: '#fff' }, smile);
-      make('ellipse', { cx, cy: cy + 1, rx: 7.8, ry: 9.5, fill: EYES[L.eye] || EYES.brown }, smile);
-      make('ellipse', { cx, cy: cy - 3.5, rx: 7.2, ry: 5, fill: '#000', opacity: .35 }, smile); // 눈동자 위쪽 그늘
-      make('ellipse', { cx, cy: cy + .5, rx: 3.6, ry: 4.8, fill: '#1d130c' }, smile);
-      make('ellipse', { cx, cy: cy + 6, rx: 4.5, ry: 2.2, fill: '#fff', opacity: .35 }, smile);
-      make('circle', { cx: cx + 3, cy: cy - 4, r: 3, fill: '#fff' }, smile);
-      make('circle', { cx: cx - 3, cy: cy + 4, r: 1.4, fill: '#fff' }, smile);
-      sdThin(smile, `M${cx - 10},${cy - 6} Q${cx},${cy - 14} ${cx + 10},${cy - 6} l${s * 2.5},-2.5`, 3.6); // 속눈썹
-      sdThin(smile, `M${cx - 4},${cy + 11.5} Q${cx},${cy + 12.5} ${cx + 4},${cy + 11.5}`, 1.2);
+      if (L.expr === 'happy') { sdThin(smile, `M${cx - 9},${cy + 3} Q${cx},${cy - 10} ${cx + 9},${cy + 3}`, 3.4); continue; } // 눈웃음 ^^
+      if (L.expr === 'sleep') { sdThin(smile, `M${cx - 9},${cy + 1} Q${cx},${cy + 7} ${cx + 9},${cy + 1}`, 3.4); continue; } // 감은 눈
+      if (L.expr === 'heart') { make('path', { d: `M${cx},${cy + 10} C${cx - 16},${cy} ${cx - 10},${cy - 13} ${cx},${cy - 5} C${cx + 10},${cy - 13} ${cx + 16},${cy} ${cx},${cy + 10} Z`, ...SO('#ff4d6d', 2.2) }, smile); continue; }
+      const shape = L.eyeShape;
+      if (shape === 'dot') { make('ellipse', { cx, cy: cy + 2, rx: 5, ry: 6.5, fill: '#1d130c' }, smile); make('circle', { cx: cx + 1.8, cy: cy - .5, r: 1.8, fill: '#fff' }, smile); continue; }
+      if (shape === 'line') { sdThin(smile, `M${cx - 9},${cy + 2} Q${cx},${cy - 1} ${cx + 9},${cy + 2}`, 3.4); continue; } // 실눈
+      // 크기·기울기는 눈 전체를 묶어 변형 (처진 눈은 바깥 끝이 아래로)
+      const [k, tilt] = { big: [1.25, 0], small: [.75, 0], droopy: [1, 12], up: [1, -12] }[shape] || [1, 0];
+      const e = make('g', { transform: `translate(${cx} ${cy}) rotate(${s * tilt}) scale(${k}) translate(${-cx} ${-cy})` }, smile);
+      make('ellipse', { cx, cy, rx: 9, ry: 10.5, fill: '#fff' }, e);
+      make('ellipse', { cx, cy: cy + 1, rx: 7.8, ry: 9.5, fill: EYES[L.eye] || EYES.brown }, e);
+      make('ellipse', { cx, cy: cy - 3.5, rx: 7.2, ry: 5, fill: '#000', opacity: .35 }, e); // 눈동자 위쪽 그늘
+      make('ellipse', { cx, cy: cy + .5, rx: shape === 'cat' ? 1.5 : 3.6, ry: shape === 'cat' ? 7.5 : 4.8, fill: '#1d130c' }, e); // 고양이 눈은 세로 동공
+      make('ellipse', { cx, cy: cy + 6, rx: 4.5, ry: 2.2, fill: '#fff', opacity: .35 }, e);
+      if (shape === 'sparkle') make('path', { d: `M${cx + 3},${cy - 9} Q${cx + 3.6},${cy - 4.6} ${cx + 8},${cy - 4} Q${cx + 3.6},${cy - 3.4} ${cx + 3},${cy + 1} Q${cx + 2.4},${cy - 3.4} ${cx - 2},${cy - 4} Q${cx + 2.4},${cy - 4.6} ${cx + 3},${cy - 9} Z`, fill: '#fff' }, e); // 별 반짝이
+      else make('circle', { cx: cx + 3, cy: cy - 4, r: 3, fill: '#fff' }, e);
+      make('circle', { cx: cx - 3, cy: cy + 4, r: 1.4, fill: '#fff' }, e);
+      sdThin(e, `M${cx - 10},${cy - 6} Q${cx},${cy - 14} ${cx + 10},${cy - 6} l${s * 2.5},-2.5`, 3.6); // 속눈썹
+      sdThin(e, `M${cx - 4},${cy + 11.5} Q${cx},${cy + 12.5} ${cx + 4},${cy + 11.5}`, 1.2);
+      if (shape === 'half') { // 반쯤 감은 눈: 위 눈꺼풀이 눈 윗부분을 덮음
+        make('path', { d: `M${cx - 13},${cy - 16} L${cx + 13},${cy - 16} L${cx + 13},${cy - 1} Q${cx},${cy + 1} ${cx - 13},${cy - 1} Z`, fill: SD_SKIN }, e);
+        sdThin(e, `M${cx - 10},${cy - 1} Q${cx},${cy + 1} ${cx + 10},${cy - 1} l${s * 2.5},-1.5`, 3.6);
+      }
     }
-    const mouth = { open: ['M94,113 Q100,124 106,113 Z', '#e03131'], cat: ['M93,113 Q96.5,118 100,113 Q103.5,118 107,113', 'none'] }[L.expr] || ['M95,113 Q100,118 105,113', 'none'];
+    if (L.expr === 'sad') { // 눈물 한 방울
+      make('path', { d: 'M136,108 Q132,116 136,119 Q140,116 136,108 Z', fill: '#74c0fc', stroke: '#339af0', 'stroke-width': 1 }, smile);
+    }
+    const mouth = { open: ['M94,113 Q100,124 106,113 Z', '#e03131'], happy: ['M94,113 Q100,124 106,113 Z', '#e03131'], heart: ['M94,113 Q100,124 106,113 Z', '#e03131'],
+      cat: ['M93,113 Q96.5,118 100,113 Q103.5,118 107,113', 'none'], wow: ['M100,111 C95,111 95,121 100,121 C105,121 105,111 100,111 Z', '#c92a2a'],
+      sad: ['M95,117 Q100,112 105,117', 'none'], sleep: ['M97,115 L103,115', 'none'], tongue: ['M94,113 Q100,117 106,113', 'none'] }[L.expr] || ['M95,113 Q100,118 105,113', 'none'];
+    if (L.expr === 'tongue') make('path', { d: 'M97,114 L97,119 Q100,123 103,119 L103,114 Z', ...SO('#ff8787', 1.8) }, smile); // 메롱
     make('path', { d: mouth[0], ...SO(mouth[1], 2.2) }, smile);
+    if (L.expr === 'sleep') for (const [x, y, k] of [[150, 60, 1], [160, 48, .75]]) sdThin(smile, `M${x},${y} l${8 * k},0 l${-8 * k},${8 * k} l${8 * k},0`, 2); // Zz
     hp({ hime: 'M44,106 C38,10 162,10 156,106 L148,106 L148,80 Q100,84 52,80 L52,106 Z',
          spiky: 'M44,100 L34,58 L18,42 L44,40 L38,14 L66,26 L76,-2 L94,20 L112,-4 L120,22 L146,8 L144,36 L174,36 L160,60 L156,100 ' + CLUMPS }[L.hair] || 'M44,100 C38,10 162,10 156,100 ' + CLUMPS, smile);
     if (L.hair === 'hime') for (const f of [d => d, flip]) hp(f('M44,100 L42,142 L58,142 L58,96 Z'), smile); // 옆머리

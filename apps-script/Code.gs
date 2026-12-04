@@ -21,7 +21,7 @@ const LOOK_COLORS = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagCo
 // 대두(SD) 그림체 꾸미기는 따로 저장 (profile.lookSd). 그림체는 관리자가 고름 (스크립트 속성 CHAR_STYLE)
 const LOOK_OPTIONS_SD = { hair: ['short', 'bob', 'long', 'braid', 'buns', 'hime', 'twintail', 'pigtails', 'spiky', 'side', 'wavy'],
   top: ['tshirt', 'dress', 'frill', 'tank', 'suspenders', 'overalls', 'sailor', 'jacket', 'cape', 'coat'], bottom: ['shorts', 'skirt', 'pants'],
-  eye: ['brown', 'taupe', 'blue', 'orange', 'pink', 'purple', 'green', 'black'], expr: ['smile', 'open', 'wink', 'cat'],
+  eye: ['brown', 'taupe', 'blue', 'orange', 'pink', 'purple', 'green', 'black'], eyeShape: ['round', 'big', 'small', 'dot', 'line', 'cat', 'sparkle', 'droopy', 'up', 'half'], expr: ['smile', 'open', 'wink', 'cat', 'happy', 'heart', 'wow', 'sad', 'sleep', 'tongue'],
   hat: ['none', 'ribbon', 'straw', 'headband', 'witch', 'beret'], glasses: ['none', 'round', 'sun'],
   bag: ['none', 'handbag', 'shoulder', 'backpack', 'briefcase'], item: ['none', 'icecream', 'wand', 'phone', 'magnifier'], face: ['photo', 'drawn'] };
 const LOOK_COLORS_SD = ['hairColor', 'topColor', 'bottomColor', 'shoeColor', 'bagColor'];
