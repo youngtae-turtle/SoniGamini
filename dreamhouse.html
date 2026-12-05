@@ -630,6 +630,9 @@ function drawRailing() { // 옥상 난간: 물건 앞쪽에
 // ===== 캐릭터: 각자 꾸민 캐릭터(대두·졸라맨)를 자세별 그림으로. 얼굴은 프로필 설정대로 사진 또는 그린 얼굴 =====
 const CS = 1.4, FOOT = 110; // 캐릭터 1단위 = 1.4px, 발바닥 높이 110단위
 const sprites = {}, chars = {};
+// 조종하는 캐릭터: 처음엔 내 캐릭터, 다른 가족 캐릭터를 누르면 그 캐릭터 (두 번 눌러 걷기·화면 따라가기·방 버튼이 이 캐릭터 기준)
+let ctrl = me();
+const pc = () => chars[ctrl] || chars[me()];
 let charStyle = localStorage.getItem('house:style') === 'flat' ? 'flat' : 'sd', lastProfiles = {};
 const svgImg = svg => { const im = new Image(); im.onload = () => { dirty = true; }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); return im; };
 // 잠옷: 옷장에서 고르면 서버에 저장 (외출복 = 프로필에서 꾸민 옷)
@@ -747,7 +750,7 @@ function drawChar(ch, now) {
   }
   const ly = p.lie ? p.y + 70 : p.y + 26;
   g.font = '700 26px Gaegu, sans-serif'; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff';
-  g.strokeText(memberName(ch.id), p.x + (p.lie || 0) * 60, ly); g.fillStyle = ch.id === me() ? '#e8590c' : '#4a3b2a'; g.fillText(memberName(ch.id), p.x + (p.lie || 0) * 60, ly);
+  g.strokeText(memberName(ch.id), p.x + (p.lie || 0) * 60, ly); g.fillStyle = ch === pc() ? '#e8590c' : '#4a3b2a'; g.fillText(memberName(ch.id), p.x + (p.lie || 0) * 60, ly);
   g.textAlign = 'start'; g.strokeStyle = INK; g.lineWidth = 4;
 }
 function drawBike(x, dir, spin) { g.save(); g.translate(x, HG); g.scale(dir, 1); bikeShape(spin, '#e26d6d'); g.restore(); }
@@ -864,16 +867,16 @@ function drop(o, done) {
 function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으로 들어감
   const toy = items.find(it => isToy(it) && !it.k && !holderOf(it) && hits(box(it), charBox(ch))); // 장난감을 만지면 춤추고 안음
   if (toy) pickUp(ch, toy);
-  for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(); }
+  for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(ch); }
   for (const it of [...items, ...BUNKS].reverse()) {
     const u = USE[it.t], b = box(it);
     if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + (BUNKS.includes(it) ? 100 : 20)) continue;
     const w = it.t === 'hammock' ? 75 : ITEMS[it.t].w * .4; // 해먹은 몸이 그물 가운데 오게
     ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : u[0] === 'ride' || u[0] === 'play' ? it.x : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
-    ch.y = it.y - u[1]; return saveMe();
+    ch.y = it.y - u[1]; return saveMe(ch);
   }
-  if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(); return enter(INT); }
-  drop(ch, saveMe);
+  if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(ch); return enter(INT); }
+  drop(ch, () => saveMe(ch));
 }
 
 // ===== 서버와 맞추기: 바꾼 것 하나씩 차례로 보내고, 그동안은 남의 변경을 덮어쓰지 않음 =====
@@ -887,7 +890,7 @@ function send(body) {
     err => { pending--; toast('저장하지 못했어요: ' + err.message); refresh(); });
 }
 function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.id, t: it.t, x: it.x, y: it.y, f: it.f, c: it.c, k: it.k }); it.saved = true; }
-const saveMe = () => { send({ op: 'me', x: chars[me()].x, y: chars[me()].y, hold: chars[me()].hold || '' }); showRoomTools(); };
+const saveMe = (ch = chars[me()]) => { send({ op: 'me', who: ch.id, x: ch.x, y: ch.y, hold: ch.hold || '' }); showRoomTools(); }; // 가족 누구의 캐릭터든
 function applyHouse(house) {
   if (!house || drag || pending || falling.size) return; // 내가 움직이는 중이면 다음 번에
   items = (house.items || []).map(it => ({ ...it }));
@@ -931,8 +934,8 @@ function enter(r) { // 그 장소가 화면 가득 차게 날아 들어감
   flyTo(ts, innerWidth / 2 - (r.x1 + r.x2) / 2 * ts, 90 + (viewH() - 90) / 2 - (r.top + r.bot) / 2 * ts);
 }
 function leaveCamper() { // 캠핑카에서 나가기: 내 캐릭터가 안에 있으면 문 앞으로
-  const mine = chars[me()];
-  if (mine && mine.y > INT.top) { mine.x = -760; mine.y = GROUND; saveMe(); }
+  const mine = pc();
+  if (mine && mine.y > INT.top) { mine.x = -760; mine.y = GROUND; saveMe(mine); }
   enter(PLACES.find(p => p.camper));
 }
 let lastTap = null;
@@ -970,13 +973,13 @@ function walkAt(w, now) { // 지금 걷는 자리 (다 왔으면 null)
 }
 let mark = null; // 누른 자리 표시
 function walkTo(p) { // 도착하면 거기 놓은 것처럼: 의자면 앉고, 탈것이면 탐
-  const ch = chars[me()], b = walkTarget(p); if (!ch || !b) return;
+  const ch = pc(), b = walkTarget(p); if (!ch || !b) return;
   const now = performance.now(), q = charPose(ch, now);
   mark = { x: p.x, y: p.y, t0: now };
   if ((q.y > INT.top) !== (b.y > INT.top)) { delete ch.walk; ch.x = b.x; ch.y = b.y; dropChar(ch); return; } // 캠핑카 안팎은 바로
   ch.walk = { pts: route({ x: q.x, y: q.y }, b), t0: now, follow: true }; dirty = true;
 }
-const stopFollow = () => { const m = chars[me()]; if (m && m.walk) m.walk.follow = false; }; // 화면을 직접 밀면 따라가기 멈춤
+const stopFollow = () => { const m = pc(); if (m && m.walk) m.walk.follow = false; }; // 화면을 직접 밀면 따라가기 멈춤
 function zoomAt(cx, cy, k) { fly = null; const p = toWorld(cx, cy); s *= k; ox = cx - p.x * s; oy = cy - p.y * s; clampCam(); }
 function resize() { const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; placeTools(); if (zoomed) enter(zoomed); else fit(); }
 const placeTools = () => { tools.style.bottom = shop.offsetHeight + 10 + 'px'; document.getElementById('closet').style.bottom = shop.offsetHeight + 64 + 'px'; };
@@ -1001,7 +1004,7 @@ function render(now) {
     const k = (now - mark.t0) / 700;
     if (k >= 1) mark = null; else { g.save(); g.globalAlpha = 1 - k; g.lineWidth = 6; g.strokeStyle = '#e8590c'; g.beginPath(); g.arc(mark.x, mark.y, 18 + 50 * k, 0, 7); g.stroke(); g.restore(); }
   }
-  const mw = chars[me()] && chars[me()].walk;
+  const mw = pc() && pc().walk;
   if (mw) { const e = mw.pts[mw.pts.length - 1]; g.save(); g.globalAlpha = .6; g.fillStyle = '#e8590c'; g.beginPath(); g.ellipse(e.x, e.y - 3, 26, 8, 0, 0, 7); g.fill(); g.restore(); } // 가는 곳
   if (sel) { const b = box(sel); g.save(); g.setLineDash([12, 8]); g.lineWidth = 4; g.strokeStyle = '#e8590c'; g.strokeRect(b.x1 - 8, b.y1 - 8, b.x2 - b.x1 + 16, b.y2 - b.y1 + 16); g.restore(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'multiply'; // 종이 결
@@ -1013,7 +1016,8 @@ let lastTwinkle = 0;
 function frame(now) {
   playPiano(mapBox.hidden && maruBox.hidden && Object.values(chars).some(c => !c.walk && !(drag && drag.obj === c) && (useOf(c) || {}).play));
   if (mapBox.hidden && maruBox.hidden && now > nextBell && bikers().length) { nextBell = now + 4500; bell(); } // 타는 동안 4.5초마다
-  const mine = chars[me()];
+  for (const c of Object.values(chars)) if (c.walk && c !== pc() && !walkAt(c.walk, now)) { Object.assign(c, c.walk.pts[c.walk.pts.length - 1]); delete c.walk; dropChar(c); } // 조종을 바꾼 뒤에도 걷던 캐릭터는 마저 도착
+  const mine = pc();
   if (mine && mine.walk) {
     const w = mine.walk, p = charPose(mine, now);
     if (w.follow && !fly) { ox += (innerWidth / 2 - p.x * s - ox) * .12; oy += (viewH() / 2 - (p.y - 80) * s - oy) * .12; clampCam(); } // 캐릭터를 화면 가운데로
@@ -1074,7 +1078,7 @@ document.getElementById('tdel').onclick = () => { if (!sel) return; items = item
 
 // ===== 방에 들어가 있을 때: 벽지·조명 바꾸기 / 캠핑카 안: 나가기 =====
 // 벽지·조명·커튼: 캠핑카 안이면 거기, 아니면 내 캐릭터가 있는 방
-const toolRoom = () => zoomed && zoomed.inside ? zoomed : chars[me()] && ROOMS.find(r => inRect(chars[me()], r));
+const toolRoom = () => zoomed && zoomed.inside ? zoomed : pc() && ROOMS.find(r => inRect(pc(), r));
 function showRoomTools() {
   const room = toolRoom();
   roomtools.classList.toggle('on', !!room);
@@ -1099,7 +1103,7 @@ document.getElementById('texit').onclick = leaveCamper;
 const pointers = new Map();
 let drag = null, pan = null, pinch = null;
 function hitTest(p) {
-  const mine = chars[me()], inBox = b => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
+  const mine = pc(), inBox = b => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
   const held = mine && items.find(it => it.id === mine.hold && holderOf(it) === mine);
   if (held && inBox(box(held))) return held; // 안은 장난감을 끌거나 누르면 내려놓음
   if (mine && inBox(charBox(mine))) return mine;
@@ -1109,12 +1113,12 @@ function hitTest(p) {
 function release() {
   if (!drag) return;
   const { obj, moved, held } = drag; drag = null;
-  const mine = chars[me()];
-  if (!obj.t) { // 캐릭터
-    if (!moved) obj.wave = performance.now() + 1800;
+  const mine = pc();
+  if (!obj.t) { // 캐릭터: 누르면 손 흔들고 그 캐릭터를 조종
+    if (!moved) { obj.wave = performance.now() + 1800; if (obj !== pc()) { ctrl = obj.id; showRoomTools(); toast(`${memberName(obj.id)} 조종 중 · 두 번 누르면 거기로 가요`); } }
     else dropChar(obj);
   } else if (!moved && !held) select(obj);
-  else if (moved && isToy(obj) && mine && hits(box(obj), charBox(mine))) { pickUp(mine, obj); saveMe(); } // 장난감을 내 캐릭터에 갖다 대도 안음
+  else if (moved && isToy(obj) && mine && hits(box(obj), charBox(mine))) { pickUp(mine, obj); saveMe(mine); } // 장난감을 조종하는 캐릭터에 갖다 대도 안음
   else { select(obj); drop(obj, () => saveItem(obj)); }
   dirty = true;
 }
@@ -1124,13 +1128,13 @@ cv.addEventListener('pointerdown', e => {
   if (pointers.size === 2) { release(); pan = null; const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s }; return; }
   const p = toWorld(e.clientX, e.clientY), hit = hitTest(p);
   if (hit && hit.k) pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, it: hit }; // 고정한 가구: 끌면 화면이 움직이고, 누르면 고르기
-  else if (hit && (hit.t || hit.id === me())) { // 가구는 누구나, 캐릭터는 내 것만 옮김
+  else if (hit) { // 가구도 가족 캐릭터도 누구나 옮김
     falling.delete(hit);
     if (!hit.t) { const q = charPose(hit, performance.now()); hit.x = q.x; hit.y = q.y; delete hit.walk; } // 타던 것·걷던 것에서 내림
     const h = hit.t && holderOf(hit); // 안고 있던 장난감: 품에서 꺼냄
-    if (h) { const q = heldAt(h); hit.x = q.x; hit.y = q.y; h.hold = ''; saveMe(); }
+    if (h) { const q = heldAt(h); hit.x = q.x; hit.y = q.y; h.hold = ''; saveMe(h); }
     drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false, held: !!h };
-  } else if (hit) { hit.wave = performance.now() + 1800; }
+  }
   else pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
 });
 cv.addEventListener('pointermove', e => {
