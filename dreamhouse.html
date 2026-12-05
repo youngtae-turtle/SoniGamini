@@ -222,6 +222,7 @@ const ITEMS = {
   piano: { name: '피아노', cat: '장식', w: 190, h: 155, top: 155, draw: () => {
     R(-88, -50, 12, 50, 3, '#343a40'); R(76, -50, 12, 50, 3, '#343a40'); R(-95, -155, 190, 90, 8, '#343a40'); R(-30, -148, 60, 30, 3, '#fff8e1'); R(-95, -72, 190, 22, 4, WHITE);
     for (let x = -80; x < 90; x += 17) L(`M${x},-72 L${x},-50`, 2); for (let x = -76; x < 85; x += 34) R(x, -72, 8, 12, 1, '#343a40');
+    R(-48, -40, 8, 40, 2, '#5c3d2e'); R(40, -40, 8, 40, 2, '#5c3d2e'); R(-58, -48, 116, 14, 5, '#7b4b3a'); // 피아노 의자
   } },
   lounger: { name: '선베드', cat: '베란다·마당', w: 170, h: 84, color: 1, draw: c => { tail('M-58,-24 L-70,0 M58,-24 L70,0', 3, WOODD); P('M-70,-30 L-88,-80 L-74,-84 L-56,-34 Z', c); R(-70, -36, 152, 12, 5, c); } },
   parasol: { name: '파라솔', cat: '베란다·마당', w: 170, h: 210, color: 1, draw: c => { O(0, -6, 24, 6, '#868e96'); R(-4, -180, 8, 176, 3, WHITE); P('M-84,-150 Q0,-232 84,-150 Q63,-162 42,-150 Q21,-162 0,-150 Q-21,-162 -42,-150 Q-63,-162 -84,-150 Z', c); } },
@@ -642,14 +643,14 @@ function buildChars(profiles = lastProfiles) {
 }
 // 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
 // 캐릭터 위치가 그 물건의 앉는 높이와 같으면 쓰는 중 (서버엔 위치만 저장되니 다른 가족 화면에도 똑같이 보임)
-const USE = { bike: ['ride', 58], hammock: ['lie', 70], campchair: ['sit', 46], bed: ['lie', 86], lounger: ['lie', 60], bathtub: ['lie', 64], sofa: ['sit', 56], armchair: ['sit', 54], chair: ['sit', 56], bench: ['sit', 48], toilet: ['sit', 50] };
+const USE = { piano: ['play', 48], bike: ['ride', 58], hammock: ['lie', 70], campchair: ['sit', 46], bed: ['lie', 86], lounger: ['lie', 60], bathtub: ['lie', 64], sofa: ['sit', 56], armchair: ['sit', 54], chair: ['sit', 56], bench: ['sit', 48], toilet: ['sit', 50] };
 // 캠핑카 2층 침대 두 칸: 옮길 수 없는 침대로 쳐서 놓으면 누움 (위칸 매트리스 높이에 맞춘 자리)
 const BUNKS = [{ t: 'bed', x: INT.x1 + 170, y: INT_FLOOR - 92, f: false }, { t: 'bed', x: INT.x1 + 170, y: INT_FLOOR - 262, f: false }];
 const sitY = seat => seat + (FOOT - (charStyle === 'sd' ? 95.5 : 64)) * CS; // 엉덩이가 앉는 자리에 오게
 function useOf(ch) {
   for (const it of [...items, ...BUNKS]) {
     const u = USE[it.t];
-    if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie', ride: u[0] === 'ride' };
+    if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie', ride: u[0] === 'ride', play: u[0] === 'play' };
   }
 }
 const hammockSway = it => { const c = Object.values(chars).find(c => !(drag && drag.obj === c) && (useOf(c) || {}).it === it); return c ? charPose(c, performance.now()).swing || 0 : 0; };
@@ -691,6 +692,7 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
     return { x: ch.x + 30 * (1 - k), y: ground + (ch.y - ground) * k - 90 * Math.sin(Math.PI * k), im: 'drag', rot: (base + (it.f ? .5 : -.5)) * (1 - k) + base * k, lie, use: 1, anim: 1 };
   }
   if (u && u.lie) return { x: ch.x, y: ch.y, im: u.it.t === 'bed' ? 'sleep' : 'stand', zz: u.it.t === 'bed', rot: u.it.f ? Math.PI / 2 : -Math.PI / 2, lie: u.it.f ? 1 : -1, use: 1 };
+  if (u && u.play) return { x: ch.x, y: sitY(ch.y) + 1.5 * Math.sin(now / 160 + ch.seed), rot: .04 * Math.sin(now / 420 + ch.seed), im: 'sit', use: 1, anim: 1, play: 1 }; // 피아노: 몸을 살랑살랑
   if (u) return { x: ch.x, y: sitY(ch.y), im: 'sit', use: 1 };
   const im = drag && drag.obj === ch || falling.has(ch) ? 'drag' : ch.dance > now ? 'dance' : ch.wave > now ? 'wave' : 'stand';
   return { x: ch.x, y: ch.y, im };
@@ -705,6 +707,10 @@ function drawChar(ch, now) {
   g.restore();
   const toy = ch.hold && items.find(it => it.id === ch.hold && holderOf(it) === ch);
   if (toy) { drawItem(toy, g); g.lineWidth = 4; g.strokeStyle = INK; } // 안은 장난감은 캐릭터 앞에
+  if (p.play) { // 피아노 치는 중: 음표가 둥실둥실
+    for (let i = 0; i < 3; i++) { const k = (now / 1400 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillStyle = ['#7048e8', '#e64980', '#1c7ed6'][i]; g.font = `700 ${30 + k * 14}px sans-serif`; g.textAlign = 'center'; g.fillText(i % 2 ? '♫' : '♪', p.x + 60 * Math.sin(i * 2.1 + k * 3), p.y - 170 - k * 90); }
+    g.globalAlpha = 1;
+  }
   if (p.zz) { // 쿨쿨: Z 가 머리 위로 둥실둥실
     g.font = '700 24px Gaegu, sans-serif'; g.textAlign = 'center';
     for (let i = 0; i < 3; i++) { const k = (now / 1600 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillStyle = '#5c7cfa'; g.font = `700 ${20 + k * 18}px Gaegu, sans-serif`; g.fillText('Z', p.x + p.lie * 90 * CS + k * 40 * -p.lie, p.y - 50 - k * 80); }
@@ -834,7 +840,7 @@ function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으�
     const u = USE[it.t], b = box(it);
     if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + (BUNKS.includes(it) ? 100 : 20)) continue;
     const w = it.t === 'hammock' ? 75 : ITEMS[it.t].w * .4; // 해먹은 몸이 그물 가운데 오게
-    ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : u[0] === 'ride' ? it.x : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
+    ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : u[0] === 'ride' || u[0] === 'play' ? it.x : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
     ch.y = it.y - u[1]; return saveMe();
   }
   if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(); return enter(INT); }
@@ -976,6 +982,7 @@ function render(now) {
 }
 let lastTwinkle = 0;
 function frame(now) {
+  playPiano(mapBox.hidden && maruBox.hidden && Object.values(chars).some(c => !c.walk && !(drag && drag.obj === c) && (useOf(c) || {}).play));
   if (mapBox.hidden && maruBox.hidden && now > nextBell && bikers().length) { nextBell = now + 4500; bell(); } // 타는 동안 4.5초마다
   const mine = chars[me()];
   if (mine && mine.walk) {
@@ -1174,14 +1181,29 @@ const TRACKS = [
 ];
 const savedTrack = localStorage.getItem('house:music');
 const music = { track: savedTrack === 'off' ? -1 : Math.max(0, Math.min(TRACKS.length - 1, +savedTrack || 0)), ac: null, step: 0, next: 0 }, musicBtn = document.getElementById('zmusic');
-function pianoNote(m, t, v, len) {
-  const ac = music.ac, f = 440 * 2 ** ((m - 69) / 12), env = ac.createGain();
+function pianoNote(m, t, v, len, ac = music.ac, outs = [music.out, music.echo]) {
+  const f = 440 * 2 ** ((m - 69) / 12), env = ac.createGain();
   env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + .012); env.gain.exponentialRampToValueAtTime(.0001, t + len);
   for (const [type, k, a] of [['triangle', 1, 1], ['sine', 2, .3], ['sine', 3, .08]]) { // 배음을 겹쳐 부드러운 피아노처럼
     const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = f * k; og.gain.value = a;
     o.connect(og).connect(env); o.start(t); o.stop(t + len);
   }
-  env.connect(music.out); env.connect(music.echo);
+  for (const o of outs) env.connect(o);
+}
+// 피아노 치기: '작은 별' (오른손 멜로디 + 두 박마다 왼손 베이스). 치는 동안 배경음악은 작게
+const STAR = [60, 60, 67, 67, 69, 69, 67, 0, 65, 65, 64, 64, 62, 62, 60, 0, 67, 67, 65, 65, 64, 64, 62, 0, 67, 67, 65, 65, 64, 64, 62, 0];
+const STAR_BASS = [48, 48, 53, 48, 53, 48, 55, 48, 48, 53, 48, 55, 48, 53, 48, 55];
+let pianoStep = 0, pianoNext = 0;
+function playPiano(on) {
+  if (music.out) music.out.gain.value = on ? .04 : .2;
+  if (!on || !fx || fx.state !== 'running') return;
+  if (pianoNext < fx.currentTime) pianoNext = fx.currentTime + .05;
+  while (pianoNext < fx.currentTime + .4) {
+    const i = pianoStep++ % STAR.length;
+    if (STAR[i]) pianoNote(STAR[i], pianoNext, .22, 1.4, fx, [fx.destination]);
+    if (i % 2 === 0) pianoNote(STAR_BASS[i / 2], pianoNext, .14, 1.8, fx, [fx.destination]);
+    pianoNext += .42;
+  }
 }
 function playMusic() {
   const ac = music.ac, tr = TRACKS[music.track]; if (!tr) return;
