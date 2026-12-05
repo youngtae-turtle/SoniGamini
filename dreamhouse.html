@@ -553,7 +553,7 @@ function drawSky(now) {
     g.restore();
   });
 }
-const POOL = { cx: 1965, cy: HG + 245, rx: 460, ry: 95 }; // 집 앞 잔디 위 타원형 실외 풀장 (집 한가운데 앞)
+const POOL = { cx: (X0 + 1144) / 2, cy: HG + 245, rx: 460, ry: 95 }; // 집 앞 잔디 위 타원형 실외 풀장 (부엌 앞)
 function pool() {
   const { cx, cy, rx, ry } = POOL;
   O(cx, cy, rx + 36, ry + 26, '#efe6d8'); // 타일 데크
