@@ -644,8 +644,7 @@ const hammockSway = it => { const c = Object.values(chars).find(c => !(drag && d
 const rideRange = it => it.y > INT.top ? [INT.x1 + 140, INT.x2 - 140] : it.y > F2 + 40 ? [WL + 250, W - 250] : [X0 + 120, X1 - 120];
 const rideOf = ch => Object.keys(RIDES).find(k => ch.x === RIDES[k].x && ch.y === RIDES[k].y);
 function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (타는 중이면 움직임)
-  const w = ch.walk; // 두 번 누른 곳으로 걸어가는 중
-  if (w) { const k = Math.min(1, (now - w.t0) / w.ms); return { x: w.fx + (w.tx - w.fx) * k, y: w.fy + (w.ty - w.fy) * k, im: 'walk' }; }
+  if (ch.walk) { const q = walkAt(ch.walk, now) || ch.walk.pts[ch.walk.pts.length - 1]; return { x: q.x, y: q.y, im: 'walk' }; } // 두 번 누른 곳으로 걸어가는 중
   const ride = drag && drag.obj === ch ? null : rideOf(ch), t = now / 1000;
   if (ride === 'slide') {
     const ph = ((now + ch.seed) % 2600) / 2600;
@@ -876,13 +875,42 @@ function isDouble(e) { // 두 번 누름 알아채기
   lastTap = two ? null : { x: e.clientX, y: e.clientY, t: now };
   return two;
 }
-function tapped(e) { if (isDouble(e)) walkTo(toWorld(e.clientX, e.clientY)); } // 두 번 누르면 내 캐릭터가 그리로 걸어감 (화면은 그대로)
-function walkTo(p) { // 도착하면 거기 놓은 것처럼: 의자면 앉고, 탈것이면 타고, 공중이면 떨어짐
-  const ch = chars[me()]; if (!ch) return;
-  const now = performance.now(), q = charPose(ch, now), far = (q.y > INT.top) !== (p.y > INT.top); // 캠핑카 안팎은 바로 이동
-  ch.walk = { fx: q.x, fy: q.y, tx: p.x, ty: p.y, t0: now, ms: far ? 1 : Math.min(5000, Math.max(300, Math.hypot(p.x - q.x, p.y - q.y) / .7)) };
-  dirty = true;
+function tapped(e) { if (isDouble(e)) walkTo(toWorld(e.clientX, e.clientY)); } // 두 번 누르면 내 캐릭터가 그리로 걸어감
+// 걷기: 집 안(1층·2층·옥상)이나 잔디에서만. 층이 다르면 계단으로만 (UP[i]: i층 → 위층, bot 이 아래층 쪽 끝)
+const LEVEL_Y = [HG, F2, F3], UP = [STAIR, STAIR2];
+const levelOf = p => p.x < X0 - 24 || p.x > X1 + 24 ? 0 : p.y < C2 ? 2 : p.y < C1 ? 1 : 0;
+function walkTarget(p) { // 누른 곳 → 걸어갈 바닥 자리 (갈 수 없는 곳이면 null)
+  if (p.y > INT.top) return inRect(p, INT) ? { x: Math.max(INT.x1 + 60, Math.min(INT.x2 - 60, p.x)), y: INT_FLOOR } : null;
+  if (p.x >= X0 && p.x <= X1 && p.y >= 0 && p.y <= HG) return { x: p.x, y: LEVEL_Y[levelOf(p)] };
+  if (p.y < HG - 400 || p.y > LAWN) return null; // 하늘
+  return { x: Math.max(WL + 20, Math.min(W - 20, p.x)), y: p.y > HG ? Math.min(p.y, LAWN - 20) : HG };
 }
+function route(a, b) {
+  const pts = [a]; let la = levelOf(a); const lb = levelOf(b);
+  while (la !== lb) {
+    const up = lb > la, st = UP[up ? la : la - 1], lo = { x: st.bot, y: st.lo }, hi = { x: st.top, y: st.hi };
+    pts.push(...(up ? [lo, hi] : [hi, lo])); la += up ? 1 : -1;
+  }
+  pts.push(b); return pts;
+}
+function walkAt(w, now) { // 지금 걷는 자리 (다 왔으면 null)
+  let d = (now - w.t0) * .8;
+  for (let i = 1; i < w.pts.length; i++) {
+    const a = w.pts[i - 1], b = w.pts[i], len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (d < len) return { x: a.x + (b.x - a.x) * d / len, y: a.y + (b.y - a.y) * d / len };
+    d -= len;
+  }
+  return null;
+}
+let mark = null; // 누른 자리 표시
+function walkTo(p) { // 도착하면 거기 놓은 것처럼: 의자면 앉고, 탈것이면 탐
+  const ch = chars[me()], b = walkTarget(p); if (!ch || !b) return;
+  const now = performance.now(), q = charPose(ch, now);
+  mark = { x: p.x, y: p.y, t0: now };
+  if ((q.y > INT.top) !== (b.y > INT.top)) { delete ch.walk; ch.x = b.x; ch.y = b.y; dropChar(ch); return; } // 캠핑카 안팎은 바로
+  ch.walk = { pts: route({ x: q.x, y: q.y }, b), t0: now, follow: true }; dirty = true;
+}
+const stopFollow = () => { const m = chars[me()]; if (m && m.walk) m.walk.follow = false; }; // 화면을 직접 밀면 따라가기 멈춤
 function zoomAt(cx, cy, k) { fly = null; const p = toWorld(cx, cy); s *= k; ox = cx - p.x * s; oy = cy - p.y * s; clampCam(); }
 function resize() { const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; placeTools(); if (zoomed) enter(zoomed); else fit(); }
 const placeTools = () => { tools.style.bottom = shop.offsetHeight + 10 + 'px'; document.getElementById('closet').style.bottom = shop.offsetHeight + 64 + 'px'; };
@@ -903,6 +931,12 @@ function render(now) {
   drawRides(now);
   Object.values(chars).sort((a, b) => a.y - b.y).forEach(ch => drawChar(ch, now));
   drawRailing();
+  if (mark) { // 누른 자리: 퍼지는 동그라미
+    const k = (now - mark.t0) / 700;
+    if (k >= 1) mark = null; else { g.save(); g.globalAlpha = 1 - k; g.lineWidth = 6; g.strokeStyle = '#e8590c'; g.beginPath(); g.arc(mark.x, mark.y, 18 + 50 * k, 0, 7); g.stroke(); g.restore(); }
+  }
+  const mw = chars[me()] && chars[me()].walk;
+  if (mw) { const e = mw.pts[mw.pts.length - 1]; g.save(); g.globalAlpha = .6; g.fillStyle = '#e8590c'; g.beginPath(); g.ellipse(e.x, e.y - 3, 26, 8, 0, 0, 7); g.fill(); g.restore(); } // 가는 곳
   if (sel) { const b = box(sel); g.save(); g.setLineDash([12, 8]); g.lineWidth = 4; g.strokeStyle = '#e8590c'; g.strokeRect(b.x1 - 8, b.y1 - 8, b.x2 - b.x1 + 16, b.y2 - b.y1 + 16); g.restore(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'multiply'; // 종이 결
   if (night) { g.fillStyle = '#c4c9ec'; g.fillRect(0, 0, innerWidth, innerHeight); } // 밤: 온 세상이 살짝 푸르고 어둡게
@@ -912,14 +946,18 @@ function render(now) {
 let lastTwinkle = 0;
 function frame(now) {
   const mine = chars[me()];
-  if (mine && mine.walk && now - mine.walk.t0 >= mine.walk.ms) { mine.x = mine.walk.tx; mine.y = mine.walk.ty; delete mine.walk; dropChar(mine); }
+  if (mine && mine.walk) {
+    const w = mine.walk, p = charPose(mine, now);
+    if (w.follow && !fly) { ox += (innerWidth / 2 - p.x * s - ox) * .12; oy += (viewH() / 2 - (p.y - 80) * s - oy) * .12; clampCam(); } // 캐릭터를 화면 가운데로
+    if (!walkAt(w, now)) { Object.assign(mine, w.pts[w.pts.length - 1]); delete mine.walk; dropChar(mine); }
+  }
   for (const [o, f] of falling) { f.vy += 1.8; o.y += f.vy; if (o.y >= f.to) { o.y = f.to; falling.delete(o); f.done(); } }
   if (fly) { // 부드럽게 (처음·끝은 천천히)
     const t = Math.min(1, (now - fly.t0) / fly.ms), e = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const moving = Object.values(chars).some(c => c.walk || c.wave > now || c.dance > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || shoot || now - lastTwinkle > 60 ||sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
+  const moving = Object.values(chars).some(c => c.walk || c.wave > now || c.dance > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || shoot || mark || now - lastTwinkle > 60 ||sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
   if (!mapBox.hidden && mapMe.path) paintMap(now);
   if (mapBox.hidden && (dirty || falling.size || moving || drag)) { render(now); dirty = false; lastTwinkle = now; }
   requestAnimationFrame(frame);
@@ -1032,14 +1070,14 @@ cv.addEventListener('pointermove', e => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && pointers.size === 2) {
     const [a, b] = [...pointers.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    zoomAt(mx, my, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d / s);
+    stopFollow(); zoomAt(mx, my, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d / s);
   } else if (drag) {
     const p = toWorld(e.clientX, e.clientY);
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
     if (drag.moved) { drag.obj.x = p.x - drag.dx; drag.obj.y = p.y - drag.dy; dirty = true; }
   } else if (pan) {
     if (Math.hypot(e.clientX - pan.sx, e.clientY - pan.sy) > 6) pan.moved = true;
-    fly = null; ox += e.clientX - pan.x; oy += e.clientY - pan.y; pan.x = e.clientX; pan.y = e.clientY; clampCam();
+    fly = null; if (pan.moved) stopFollow(); ox += e.clientX - pan.x; oy += e.clientY - pan.y; pan.x = e.clientX; pan.y = e.clientY; clampCam();
   }
 });
 const up = e => {
