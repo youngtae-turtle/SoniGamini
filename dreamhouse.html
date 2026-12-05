@@ -77,6 +77,9 @@ const HG = 1180, H = 1440, LAWN = HG + 1600, GROUND = HG, WL = -1600, W = 6000 +
 const FIT_X1 = -1450, FIT_X2 = 3990 + DX; // 처음 화면·⌂: 캠핑카~차고 (마당은 밀어서 보거나 두 번 눌러 들어감)
 const X0 = 224, X1 = 3712; // 집 안쪽 왼쪽·오른쪽 끝 (바깥벽 두께 24)
 const C1 = 840, F2 = 816, C2 = 476, F3 = 452, AT = 120, AX = 1980; // 1층 천장, 2층 바닥·천장, 옥상 바닥, 옥상 별채 천장·왼쪽 끝 (방3·방4 위)
+// 별채 위 삼각 지붕 속 옥탑방: 바닥 ATT_F, 꼭대기 ATT_TOP (가운데 CX). 별채 안 사다리(LADX)로 오르내림
+const ATT_F = AT - 34, ATT_TOP = ATT_F - 400, CX = (AX + X1) / 2, LADX = 3230;
+const ATTIC = new Path2D(`M${AX},${ATT_F} L${CX},${ATT_TOP} L${X1},${ATT_F} Z`), FIT_Y1 = ATT_TOP - 70; // 처음 화면 위쪽 끝: 지붕 꼭대기까지
 const INT_FLOOR = 20000, INT = { n: '캠핑카 안', x1: 0, x2: 1800, top: INT_FLOOR - 440, bot: INT_FLOOR + 20, inside: 1 };
 // 고급 호텔 느낌: 상아색 돌, 금장, 짙은 커튼. 테두리는 색연필처럼 연한 갈색
 const INK = '#5b4636', WOOD = '#d8b48a', WOODD = '#a9805a', WHITE = '#fffaf0', GOLD = '#c9a24b', STONE = '#efe4d2';
@@ -94,7 +97,8 @@ const ROOMS = [
   { n: '거실', x1: 1168, x2: 2768, top: C1, bot: HG, wp: 0, light: 0, lx: 2390, wins: [1220, 1880, 2080, 2560], big: 1 }, // 창 1220 과 1880 사이에 계단
   { n: '화장실', x1: 2792, x2: X1, top: C1, bot: HG, wp: 2, light: 2, lx: 2960, wins: [3110] },
   ...[['방1', X0, 1078], ['방2', 1102, 1956], ['방3', 1980, 2834], ['방4', 2858, X1]].map(([n, x1, x2], i) => ({ n, x1, x2, top: C2, bot: F2, wp: 3 + i, light: 0, lx: n === '방2' ? 1400 : x1 + (x2 - x1) * .68, wins: [x1 + (x2 - x1) * .25 - 60] })), // 방2 조명은 옥상 계단을 피해 왼쪽
-  { n: '별채', x1: AX, x2: X1, top: AT, bot: F3, wp: 7, light: 0, lx: 3000, wins: [2140, 2560, 3300], big: 1 }, // 옥상 별채: 큰 창 셋
+  { n: '별채', x1: AX, x2: X1, top: AT, bot: F3, wp: 7, light: 0, lx: 2940, wins: [2100, 2480, 3380], big: 1 }, // 옥상 별채: 큰 창 셋 (조명과 창 사이에 사다리)
+  { n: '옥탑방', x1: AX, x2: X1, top: ATT_TOP + 80, bot: ATT_F, wp: 9, light: 2, lx: CX, wins: [CX - 140], attic: 1, at: [AX + 330, ATT_F - 30] }, // 삼각 지붕 속 (꼭대기는 지붕): 큰 창 하나
 ];
 const PLACES = [...ROOMS, // 두 번 눌러 들어가는 곳
   { n: '베란다', x1: X0, x2: AX - 24, top: 120, bot: F3, at: [X0 + 30, 300] },
@@ -104,9 +108,9 @@ const PLACES = [...ROOMS, // 두 번 눌러 들어가는 곳
 // 물건이 떨어져 닿는 바닥: [왼쪽, 오른쪽, 높이]
 // 캠핑카 벽 선반 두 칸: 소품을 올려 둘 수 있음 [왼쪽, 오른쪽, 높이]
 const SHELVES = [[INT.x1 + 1150, INT.x1 + 1430, INT_FLOOR - 340], [INT.x1 + 1150, INT.x1 + 1430, INT_FLOOR - 215]];
-const FLOORS = [[-99999, 99999, HG], [X0, X1, F2], [X0, X1, F3], [INT.x1, INT.x2, INT_FLOOR], ...SHELVES];
+const FLOORS = [[-99999, 99999, HG], [X0, X1, F2], [X0, X1, F3], [AX, X1, ATT_F], [INT.x1, INT.x2, INT_FLOOR], ...SHELVES];
 // 계단: 거실 창(1220)과 창(1880) 사이에서 2층 방2로, 방2 에서 옥상(별채 문 앞)으로 비스듬히 (아래 bot → 위 top, 바닥 lo → hi)
-const STAIR = { bot: 1800, top: 1380, n: 9, lo: HG, hi: F2 }, STAIR2 = { bot: 1200, top: 1880, n: 9, lo: F2, hi: F3 };
+const STAIR = { bot: 1800, top: 1380, n: 9, lo: HG, hi: F2 }, STAIR2 = { bot: 1200, top: 1880, n: 9, lo: F2, hi: F3 }, LADDER = { bot: LADX, top: LADX, n: 9, lo: F3, hi: ATT_F };
 // 탈 것: 캐릭터를 놓으면 x, y 자리에 앉음 (다른 가족 화면에서도 그 자리면 타는 중으로 보임). box: 놓으면 타는 범위
 const RIDES = {
   slide: { x: 4330 + DX, y: HG - 1, box: [4170 + DX, 4570 + DX, HG - 280, HG] },
@@ -114,6 +118,7 @@ const RIDES = {
   bike: { x: 4700 + DX, y: HG - 3, box: [4610 + DX, 4790 + DX, HG - 130, HG] },
   moto: { x: 3600 + DX, y: HG - 4, box: [3480 + DX, 3720 + DX, HG - 170, HG] },
   stairs: { x: 1800, y: HG - 5, box: [1360, 1840, F2 - 170, HG], stair: STAIR }, // 계단: 올라갔다 내려왔다
+  ladder: { x: LADX, y: F3 - 5, box: [LADX - 50, LADX + 50, F3 - 170, F3], stair: LADDER }, // 별채 → 옥탑방 사다리
   roofStairs: { x: 1200, y: F2 - 5, box: [1160, 1320, F2 - 170, F2], stair: STAIR2 }, // 방2 → 옥상 계단 (아래쪽에 놓으면 오르내림)
 };
 
@@ -520,7 +525,7 @@ function drawShootingStar(now) { // 가끔 별똥별: 하늘(지붕 위)에서�
   g.beginPath(); g.moveTo(hx - 200, hy - 85); g.lineTo(hx, hy); g.stroke(); g.restore();
 }
 // 하늘: 구름·새 떼·비행기가 저마다 다른 빠르기로 지나감 (화면마다 따로, 저장 안 함). 별채 지붕 위 하늘로만
-const SKY = { cloud: [7, 14, 40, -10, 50], bird: [3, 80, 160, 0, 70], plane: [1, 240, 400, 10, 80] }; // [몇 개, 초당 가장 느림·빠름, 높이 범위]
+const SKY = { cloud: [7, 14, 40, ATT_TOP - 60, ATT_TOP - 10], bird: [3, 80, 160, ATT_TOP - 40, ATT_TOP + 20], plane: [1, 240, 400, ATT_TOP - 70, ATT_TOP - 40] }; // [몇 개, 초당 가장 느림·빠름, 높이 범위]
 function newFlier(k, anywhere) {
   const [, v1, v2, y1, y2] = SKY[k], dir = Math.random() < .5 ? 1 : -1, wait = Math.random() * (k === 'plane' ? 6000 : 1500); // 화면 밖에서 조금 기다렸다 들어옴
   return { k, dir, v: v1 + Math.random() * (v2 - v1), y: y1 + Math.random() * (y2 - y1), sz: .7 + Math.random() * .6, n: 3 + Math.floor(Math.random() * 3), ph: Math.random() * 9,
@@ -560,7 +565,10 @@ function drawHouse() {
   // 건물: 상아색 돌 벽
   R(200, F3, X1 - X0 + 48, HG - F3 + 30, 4, STONE);
   R(AX - 24, AT, X1 + 48 - AX, F3 - AT, 4, STONE); // 옥상 별채
+  const roof = new Path2D(`M${AX - 90},${ATT_F + 4} L${CX},${ATT_TOP - 50} L${X1 + 90},${ATT_F + 4} Z`); // 삼각 지붕 (속은 옥탑방이 덮음)
+  shape(roof, '#c0684f'); g.save(); g.clip(roof); for (let y = ATT_F - 20; y > ATT_TOP - 50; y -= 34) L(`M${AX - 90},${y} L${X1 + 90},${y}`, 2, '#9e4f3a'); g.restore(); // 기와 줄
   for (const r of ROOMS) {
+    if (r.attic) { g.save(); g.clip(ATTIC); }
     const { wp } = setOf(r), [color] = WALLPAPERS[wp] || WALLPAPERS[0];
     patterns[wp] ||= pattern(wp);
     crayonFill(r.x1, r.top, r.x2 - r.x1, r.bot - r.top, patterns[wp]);
@@ -569,10 +577,11 @@ function drawHouse() {
     L(`M${r.x1},${r.bot - 120} L${r.x2},${r.bot - 120}`, 5, GOLD);
     R(r.x1, r.top, r.x2 - r.x1, 18, 0, WHITE); L(`M${r.x1},${r.top + 18} L${r.x2},${r.top + 18}`, 4, GOLD); // 천장 몰딩
     R(r.x1, r.bot - 14, r.x2 - r.x1, 14, 0, WHITE); // 걸레받이
-    const drape = { 부엌: '#6f8a74', 거실: '#9b4a5a', 화장실: '#8fb0c4', 방1: '#b5677a', 방2: '#5a6f9e', 방3: '#7d6797', 방4: '#4f8a78', 별채: '#c98a5a' }[r.n];
+    const drape = { 부엌: '#6f8a74', 거실: '#9b4a5a', 화장실: '#8fb0c4', 방1: '#b5677a', 방2: '#5a6f9e', 방3: '#7d6797', 방4: '#4f8a78', 별채: '#c98a5a', 옥탑방: '#6f8a74' }[r.n];
     const cs = setOf(r).curtain;
-    for (const x of r.wins) r.top === AT ? archWin(x, AT + 44, 240, 252, drape, cs) : r.top === C1 ? archWin(x, C1 + (r.big ? 50 : 70), r.big ? 130 : 110, r.big ? 220 : 190, drape, cs) : archWin(x, C2 + 60, 120, 190, drape, cs);
+    for (const x of r.wins) r.attic ? archWin(x, ATT_F - 240, 280, 210, drape, cs) : r.top === AT ? archWin(x, AT + 44, 240, 252, drape, cs) : r.top === C1 ? archWin(x, C1 + (r.big ? 50 : 70), r.big ? 130 : 110, r.big ? 220 : 190, drape, cs) : archWin(x, C2 + 60, 120, 190, drape, cs);
     drawLight(r);
+    if (r.attic) { g.restore(); g.save(); g.lineWidth = 4; sketch(ATTIC); g.restore(); }
   }
   // 층 사이 돌판·기초·옥상 처마
   for (const [y, h] of [[F2, C1 - F2], [HG, 30]]) { R(200, y, X1 - X0 + 48, h, 2, '#e4d6bf'); L(`M200,${y + 4} L${X1 + 24},${y + 4}`, 3, GOLD); }
@@ -587,6 +596,9 @@ function drawHouse() {
   R(X1, AT, 24, F3 - AT, 0, STONE); wall(AX - 12, AT + 18, F3);
   g.font = '700 22px Gaegu, sans-serif'; g.fillStyle = '#a88433'; g.textAlign = 'center'; g.fillText('별   채', (AX + X1) / 2, AT - 10); g.textAlign = 'start';
   stairs(STAIR); stairs(STAIR2);
+  R(LADX - 46, ATT_F - 4, 92, 38, 3, '#5b4636'); // 옥탑방으로 뚫린 구멍 + 사다리
+  for (const dx of [-30, 30]) R(LADX + dx - 6, ATT_F - 70, 12, F3 - ATT_F + 70, 4, WOODD);
+  for (let y = F3 - 34; y > ATT_F - 70; y -= 40) R(LADX - 30, y, 60, 9, 3, WOOD);
   // 옥상 테라스: 꼬마전구 줄
   for (let x = X0 + 60; x < AX - 24; x += 480) R(x - 4, 200, 8, F3 - 200, 3, '#4f535d'); // 별채 왼쪽 테라스에만
   for (let x = X0 + 60; x + 480 < AX; x += 480) { L(`M${x},${210} Q${x + 240},${290} ${x + 480},${210}`, 2, '#6b6f7a'); for (let t = .1; t < 1; t += .16) O(x + 480 * t, 210 + 80 * 2 * t * (1 - t) + 6, 5, 7, '#ffe08a'); }
@@ -844,18 +856,18 @@ const cv = document.getElementById('world'), ctx = cv.getContext('2d'), shop = d
 let s = 1, ox = 0, oy = 0, zoomed = null, fly = null;
 const viewH = () => innerHeight - shop.offsetHeight;
 const toWorld = (cx, cy) => ({ x: (cx - ox) / s, y: (cy - oy) / s });
-const fitS = () => Math.min(innerWidth / (FIT_X2 - FIT_X1 + 60), viewH() / (H + 60));
+const fitS = () => Math.min(innerWidth / (FIT_X2 - FIT_X1 + 60), viewH() / (H - FIT_Y1 + 60));
 function flyTo(ts, tox, toy, ms = 550) { fly = { from: [s, ox, oy], to: [ts, tox, toy], t0: performance.now(), ms }; dirty = true; }
 function fit(animate) {
   zoomed = null; showRoomTools();
-  const k = fitS(), to = [k, (innerWidth - (FIT_X2 + FIT_X1) * k) / 2, (viewH() - H * k) / 2];
+  const k = fitS(), to = [k, (innerWidth - (FIT_X2 + FIT_X1) * k) / 2, (viewH() - (H + FIT_Y1) * k) / 2];
   if (animate === true) flyTo(...to); else { fly = null; [s, ox, oy] = to; } dirty = true;
 }
 function clampCam() { // 보는 곳이 화면 밖으로 다 나가지 않게 (캠핑카 안에서는 그 안만)
   const [x1, x2] = zoomed && zoomed.inside ? [INT.x1 - 200, INT.x2 + 200] : [WL, W];
-  s = Math.max(Math.min(innerWidth / (x2 - x1 + 60), viewH() / (H + 60)) * .8, Math.min(3, s));
+  s = Math.max(Math.min(innerWidth / (x2 - x1 + 60), viewH() / (H - FIT_Y1 + 60)) * .8, Math.min(3, s));
   ox = Math.max(innerWidth * .5 - x2 * s, Math.min(innerWidth * .5 - x1 * s, ox));
-  const [y1, y2] = zoomed && zoomed.inside ? [INT.top - 200, INT.bot + 200] : [0, LAWN];
+  const [y1, y2] = zoomed && zoomed.inside ? [INT.top - 200, INT.bot + 200] : [FIT_Y1, LAWN];
   oy = Math.max(viewH() * .5 - y2 * s, Math.min(viewH() * .5 - y1 * s, oy));
   dirty = true;
 }
@@ -877,11 +889,11 @@ function isDouble(e) { // 두 번 누름 알아채기
 }
 function tapped(e) { if (isDouble(e)) walkTo(toWorld(e.clientX, e.clientY)); } // 두 번 누르면 내 캐릭터가 그리로 걸어감
 // 걷기: 집 안(1층·2층·옥상)이나 잔디에서만. 층이 다르면 계단으로만 (UP[i]: i층 → 위층, bot 이 아래층 쪽 끝)
-const LEVEL_Y = [HG, F2, F3], UP = [STAIR, STAIR2];
-const levelOf = p => p.x < X0 - 24 || p.x > X1 + 24 ? 0 : p.y < C2 ? 2 : p.y < C1 ? 1 : 0;
+const LEVEL_Y = [HG, F2, F3, ATT_F], UP = [STAIR, STAIR2, LADDER];
+const levelOf = p => p.x < X0 - 24 || p.x > X1 + 24 ? 0 : p.x >= AX && p.y < AT - 20 ? 3 : p.y < C2 ? 2 : p.y < C1 ? 1 : 0;
 function walkTarget(p) { // 누른 곳 → 걸어갈 바닥 자리 (갈 수 없는 곳이면 null)
   if (p.y > INT.top) return inRect(p, INT) ? { x: Math.max(INT.x1 + 60, Math.min(INT.x2 - 60, p.x)), y: INT_FLOOR } : null;
-  if (p.x >= X0 && p.x <= X1 && p.y >= 0 && p.y <= HG) return { x: p.x, y: LEVEL_Y[levelOf(p)] };
+  if (p.x >= X0 && p.x <= X1 && p.y <= HG && (p.y >= 0 || p.y >= ATT_TOP + Math.abs(p.x - CX) * (ATT_F - ATT_TOP) / (CX - AX))) return { x: levelOf(p) === 3 ? Math.max(AX + 160, Math.min(X1 - 160, p.x)) : p.x, y: LEVEL_Y[levelOf(p)] }; // 옥탑방은 지붕 낮은 양끝 빼고
   if (p.y < HG - 400 || p.y > LAWN) return null; // 하늘
   return { x: Math.max(WL + 20, Math.min(W - 20, p.x)), y: p.y > HG ? Math.min(p.y, LAWN - 20) : HG };
 }
