@@ -112,7 +112,9 @@ const FLOORS = [[-99999, 99999, HG], [X0, X1, F2], [X0, X1, F3], [AX, X1, ATT_F]
 // 계단: 거실 창(1220)과 창(1880) 사이에서 2층 방2로, 방2 에서 옥상(별채 문 앞)으로 비스듬히 (아래 bot → 위 top, 바닥 lo → hi)
 const STAIR = { bot: 1800, top: 1380, n: 9, lo: HG, hi: F2 }, STAIR2 = { bot: 1200, top: 1880, n: 9, lo: F2, hi: F3 }, LADDER = { bot: LADX, top: LADX, n: 9, lo: F3, hi: ATT_F };
 // 탈 것: 캐릭터를 놓으면 x, y 자리에 앉음 (다른 가족 화면에서도 그 자리면 타는 중으로 보임). box: 놓으면 타는 범위
+const POOL = { cx: (X0 + 1144) / 2, cy: HG + 245, rx: 460, ry: 95 }; // 집 앞 잔디 위 타원형 실외 풀장 (부엌 앞)
 const RIDES = {
+  pool: { x: POOL.cx, y: POOL.cy, box: [POOL.cx - POOL.rx, POOL.cx + POOL.rx, POOL.cy - POOL.ry - 60, POOL.cy + POOL.ry] }, // 풀장: 수영 5초 ↔ 튜브 발장구 5초
   slide: { x: 4330 + DX, y: HG - 1, box: [4170 + DX, 4570 + DX, HG - 280, HG] },
   swing: { x: 5520 + DX, y: HG - 2, box: [5390 + DX, 5660 + DX, HG - 360, HG] },
   bike: { x: 4700 + DX, y: HG - 3, box: [4610 + DX, 4790 + DX, HG - 130, HG] },
@@ -553,7 +555,6 @@ function drawSky(now) {
     g.restore();
   });
 }
-const POOL = { cx: (X0 + 1144) / 2, cy: HG + 245, rx: 460, ry: 95 }; // 집 앞 잔디 위 타원형 실외 풀장 (부엌 앞)
 function pool() {
   const { cx, cy, rx, ry } = POOL;
   O(cx, cy, rx + 36, ry + 26, '#efe6d8'); // 타일 데크
@@ -640,6 +641,7 @@ const CLOSET = {
   bag: ['가방', () => [['', '그대로'], ['none', '안 들기'], ['handbag', '핸드백'], ['shoulder', '숄더백'], ['backpack', '배낭'], ['briefcase', '서류가방']]],
 };
 const PJ = { top: charStyle => charStyle === 'sd' ? 'tshirt' : 'longsleeve', topColor: '#bfdcff', bottom: 'pants', bottomColor: '#bfdcff', bag: 'none', item: 'none', hat: 'none', glasses: 'none' };
+const SWIMSUIT = { dad: '#1c7ed6', mom: '#e64980', daughter1: '#ff6b6b', daughter2: '#fab005' };
 function buildChars(profiles = lastProfiles) {
   lastProfiles = profiles;
   MEMBERS.forEach(([id], i) => {
@@ -653,6 +655,8 @@ function buildChars(profiles = lastProfiles) {
     if (sprites[id] && sprites[id].key === key) return;
     const snap = (move, ph, lk = look) => svgImg(dancerSnapshot(id, lk, move, ph, charStyle, photo));
     sprites[id] = { key, sit: snap('sit', 0), stand: snap('walk', 0), sleep: snap('walk', 0, { ...look, expr: 'sleep', face: 'drawn' }), walk: [0, 1, 2, 3].map(i => snap('walk', i * Math.PI / 2)), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)), dance: [0, 1, 2, 3, 4, 5].map(i => snap('twist', i * Math.PI / 3)), moto: snap('sit', 0, { ...look, hat: 'helmet' }) }; // 오토바이: 흰 헬멧
+    const sw = { ...look, top: 'tank', topColor: SWIMSUIT[id], bottom: 'shorts', bottomColor: SWIMSUIT[id], bag: 'none', item: 'none', hat: 'none', glasses: 'none' }; // 수영복
+    sprites[id].swim = [0, 1, 2, 3, 4, 5].map(i => snap('swim', i * Math.PI / 3, sw)); sprites[id].kick = [0, 1, 2, 3, 4, 5].map(i => snap('kick', i * Math.PI / 3, sw));
   });
 }
 // 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
@@ -681,6 +685,11 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
   }
   if (ride === 'swing') { const a = .55 * Math.sin(t * 2.6 + ch.seed); return { x: 5520 + DX + Math.sin(a) * 290, y: HG - 345 + Math.cos(a) * 290, rot: -a, im: 'stand', swing: a }; }
   if (ride === 'bike') { const A = (W - WL) / 2 - 250, ph = t * 300 / A + ch.seed; return { x: (W + WL) / 2 + A * Math.sin(ph), y: HG - 58, im: 'stand', bike: Math.cos(ph) >= 0 ? 1 : -1, spin: t * 9 }; } // 화면 끝에서 끝까지
+  if (ride === 'pool') { // 수영 5초(튜브 자리에서 오른쪽으로 갔다 돌아옴, 물 위로 윗몸만) → 튜브에 들어가 발장구 5초
+    const ph = ((now + ch.seed * 3) % 10000) / 1000, tx = POOL.cx - POOL.rx + 190, ty = POOL.cy + 10;
+    if (ph < 5) return { x: tx + (POOL.rx * 2 - 420) * (1 - Math.cos(ph * Math.PI * 2 / 5)) / 2, y: ty + 30, im: 'swim', water: (charStyle === 'sd' ? 42 : 58) * CS };
+    return { x: tx, y: ty + 14 + 3 * Math.sin(now / 200), im: 'kick', tube: (charStyle === 'sd' ? 26 : 48) * CS, splash: 1 };
+  }
   if (ride && RIDES[ride].stair) { // 한 칸씩 올라가 위층에서 잠깐 쉬고, 다시 내려와 잠깐 쉼
     const ph = ((now + ch.seed * 3) % 9000) / 9000, u = ph < .4 ? ph / .4 : ph < .5 ? 1 : ph < .9 ? 1 - (ph - .5) / .4 : 0;
     const { bot, top, n, lo, hi } = RIDES[ride].stair, k = Math.min(n, Math.ceil(u * n - 1e-6));
@@ -713,11 +722,17 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
 }
 function drawChar(ch, now) {
   const sp = sprites[ch.id]; if (!sp) return;
-  const p = charPose(ch, now), im = p.im === 'wave' || p.im === 'dance' ? sp[p.im][Math.floor(now / 110) % 6] : p.im === 'walk' ? sp.walk[Math.floor(now / 140) % 4] : sp[p.im];
+  const p = charPose(ch, now), im = ['wave', 'dance', 'swim', 'kick'].includes(p.im) ? sp[p.im][Math.floor(now / 110) % 6] : p.im === 'walk' ? sp.walk[Math.floor(now / 140) % 4] : sp[p.im];
   g.save(); g.translate(p.x, p.y);
   if (!rideOf(ch) && !p.use) { g.fillStyle = '#0002'; g.beginPath(); g.ellipse(0, -2, 30, 7, 0, 0, 7); g.fill(); }
   if (p.rot) g.rotate(p.rot);
+  const ring = (a0, a1) => { g.save(); g.lineWidth = 15; g.strokeStyle = '#ff8fab'; g.beginPath(); g.ellipse(0, -p.tube, 50, 15, 0, a0, a1); g.stroke(); g.restore(); };
+  if (p.tube) ring(Math.PI, Math.PI * 2); // 튜브 뒤쪽 반
+  if (p.water) { g.save(); g.beginPath(); g.rect(-300, -600, 600, 600 - p.water); g.clip(); } // 물 아래는 안 보임
   if (im.complete && im.naturalWidth) g.drawImage(im, -40 * CS, -(FOOT + 24) * CS, 80 * CS, 144 * CS);
+  if (p.water) { g.restore(); g.save(); g.globalAlpha = .7; g.lineWidth = 3; g.strokeStyle = '#e7f5ff'; g.beginPath(); g.ellipse(0, -p.water, 46 + 6 * Math.sin(now / 150), 10, 0, 0, 7); g.stroke(); g.restore(); } // 물결
+  if (p.tube) ring(0, Math.PI); // 튜브 앞쪽 반
+  if (p.splash) { g.fillStyle = '#e7f5ff'; for (let i = 0; i < 5; i++) { const k = (now / 400 + i / 5) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc((i - 2) * 14, -8 - 40 * Math.sin(Math.PI * k), 4, 0, 7); g.fill(); } g.globalAlpha = 1; } // 발장구 물방울
   g.restore();
   const toy = ch.hold && items.find(it => it.id === ch.hold && holderOf(it) === ch);
   if (toy) { drawItem(toy, g); g.lineWidth = 4; g.strokeStyle = INK; } // 안은 장난감은 캐릭터 앞에
