@@ -36,6 +36,7 @@ function doPost(e) {
     if (!checkUser_(body.user, body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
     if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
     if (body.action === 'set-password') return json_(setPassword_(body));
+    if (body.action === 'storage-open') { checkVault_(body.vault); return json_({ ok: true, url: `https://drive.google.com/drive/folders/${FOLDER_ID}` }); }
     if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_(), charStyle: charStyle_() });
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
@@ -64,6 +65,7 @@ function doPost(e) {
     if (body.action === 'daily-delete') return json_({ ok: true, posts: deletePost_(body) });
     if (body.action === 'daily-comment') return json_({ ok: true, posts: addComment_(body) });
     if (body.action === 'daily-uncomment') return json_({ ok: true, posts: deleteComment_(body) });
+    checkVault_(body.vault); // 보관소 올리기도 보관소 비밀번호가 있어야
     return json_(upload_(body));
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
@@ -87,11 +89,20 @@ function checkUser_(user, key) {
   return false;
 }
 
+// 보관소: 가족 비밀번호와 따로 스크립트 속성 STORAGE_PASSWORD 로 한 번 더 잠금 (관리 화면에서 아빠·엄마가 정함)
+const VAULT = '__vault';
+function checkVault_(vault) {
+  const pw = PropertiesService.getScriptProperties().getProperty('STORAGE_PASSWORD');
+  if (!pw) throw new Error('보관소 비밀번호가 아직 없어요. 아빠·엄마가 관리 화면에서 정해 주세요');
+  if (String(vault || '') !== pw) { Utilities.sleep(1000); throw new Error('보관소 비밀번호가 맞지 않아요'); }
+}
+
 function setPassword_({ user, target, newKey }) {
   if (!ADMINS.includes(user)) throw new Error('아빠·엄마만 비밀번호를 바꿀 수 있어요');
-  if (!MEMBERS.includes(target)) throw new Error('알 수 없는 가족이에요');
+  if (!MEMBERS.includes(target) && target !== VAULT) throw new Error('알 수 없는 가족이에요');
   newKey = String(newKey || '');
   if (newKey.length < 4) throw new Error('비밀번호는 4자 이상이어야 해요');
+  if (target === VAULT) { PropertiesService.getScriptProperties().setProperty('STORAGE_PASSWORD', newKey); return { ok: true }; }
   return withLock_(() => {
     const all = passwords_();
     all[target] = newKey;

@@ -83,7 +83,7 @@ form textarea { font: inherit; padding: .4rem .75rem; border: 2px solid #4a3b2a;
 <script>
 const form = document.getElementById('pw'), target = document.getElementById('target'), newKey = document.getElementById('newKey'),
       status = document.getElementById('status'), btn = form.querySelector('button');
-target.innerHTML = MEMBERS.map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
+target.innerHTML = MEMBERS.map(([id, name]) => `<option value="${id}">${name}</option>`).join('') + '<option value="__vault">🔒 보관소</option>'; // 보관소 들어가는 비밀번호
 unlocked.then(() => { form.hidden = !isAdmin(); }); // 비밀번호 바꾸기는 아빠·엄마만 (서버도 확인)
 
 // 그림체 바꾸기: 가족 모두의 처음 화면 캐릭터가 바뀜. 꾸민 모습은 그림체마다 따로 남아 있음
@@ -112,7 +112,7 @@ form.onsubmit = async e => {
   try {
     await api({ action: 'set-password', target: target.value, newKey: newKey.value });
     if (target.value === me()) localStorage.setItem(AUTH.key, newKey.value); // 내 비밀번호를 바꾸면 이 기기도 새 비밀번호로
-    status.textContent = `${memberName(target.value)} 비밀번호를 바꿨어요!`;
+    status.textContent = `${target.value === '__vault' ? '보관소' : memberName(target.value)} 비밀번호를 바꿨어요!`;
     newKey.value = '';
   } catch (err) {
     status.textContent = `실패 — ${err.message}`;
