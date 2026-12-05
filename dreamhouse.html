@@ -61,7 +61,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <h1>우리집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
 <div id="who" aria-label="가족 캐릭터 고르기"></div>
-<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
+<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zweather" aria-label="날씨 고르기">📡</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
 <div id="roomtools"><button id="tfold" aria-expanded="true">🎨</button><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
@@ -93,10 +93,11 @@ const COLORS = ['#f7a8bd', '#8fc5ef', '#f7d46b', '#a6dfa0', '#c3b1f0', '#f6b77c'
 // 벽지·조명 고르기 (방마다, 서버에 저장). 번호는 apps-script/Code.gs 의 범위와 같아야 함
 const WALLPAPERS = [['#f1e6cf', 'damask', '샴페인 다마스크'], ['#e3ead9', 'stripe', '세이지 줄무늬'], ['#eef0ef', 'marble', '대리석'], ['#f0dcd7', 'damask', '로즈 다마스크'],
   ['#dbe5ee', 'stripe', '하늘 줄무늬'], ['#e5ddec', 'damask', '라벤더 다마스크'], ['#d9ebe2', 'stripe', '민트 줄무늬'], ['#fff1d6', 'dot', '크림 물방울'], ['#cdd6e6', 'damask', '블루 다마스크'], ['#e8cfa8', 'wood', '원목 판넬']];
-const LIGHTS = ['샹들리에', '펜던트', '둥근 등', '별 조명', '조명 없음'];
+const LIGHTS = ['샹들리에', '펜던트', '둥근 등', '별 조명', '조명 없음', '랜턴', '구름 등', '튤립 등', '종이 등', '레일 조명']; // 5~9 는 moreLight (캠핑카도 같음)
 const CURTAINS = ['드레이프', '레이스', '줄무늬', '로만 쉐이드', '커튼 없음']; // 집 방·캠핑카 같이 씀
-const CAMPER_WALLS = [['#d8b48a', '밝은 원목'], ['#a9805a', '진한 원목'], ['#efe6da', '화이트 우드'], ['#ecd9b5', '자작나무'], ['#b8694e', '체리우드']];
-const CAMPER_LIGHTS = ['꼬마전구', '랜턴', '펜던트', '별 조명', '조명 없음'];
+const CAMPER_WALLS = [['#d8b48a', '밝은 원목'], ['#a9805a', '진한 원목'], ['#efe6da', '화이트 우드'], ['#ecd9b5', '자작나무'], ['#b8694e', '체리우드'],
+  ['#8a6a4f', '호두나무'], ['#e7cfb0', '메이플'], ['#c9ad86', '오크'], ['#b5d0b0', '민트 원목'], ['#bccadb', '블루 그레이']];
+const CAMPER_LIGHTS = ['꼬마전구', '랜턴', '펜던트', '별 조명', '조명 없음', '작은 랜턴', '구름 등', '튤립 등', '종이 등', '레일 조명'];
 // 방: wp·light 는 처음 벽지·조명, lx 는 조명 자리, wins 는 창 자리
 const ROOMS = [
   { n: '부엌', x1: X0, x2: 1144, top: C1, bot: HG, wp: 1, light: 1, lx: 1010, wins: [420, 700] },
@@ -118,12 +119,11 @@ const FLOORS = [[-99999, 99999, HG], [X0, X1, F2], [X0, X1, F3], [AX, X1, ATT_F]
 // 계단: 거실 창(1220)과 창(1880) 사이에서 2층 방2로, 방2 에서 옥상(별채 문 앞)으로 비스듬히 (아래 bot → 위 top, 바닥 lo → hi)
 const STAIR = { bot: 1800, top: 1380, n: 9, lo: HG, hi: F2 }, STAIR2 = { bot: 1200, top: 1880, n: 9, lo: F2, hi: F3 }, LADDER = { bot: LADX, top: LADX, n: 9, lo: F3, hi: ATT_F };
 // 탈 것: 캐릭터를 놓으면 x, y 자리에 앉음 (다른 가족 화면에서도 그 자리면 타는 중으로 보임). box: 놓으면 타는 범위
-const POOL = { cx: (X0 + 1144) / 2, cy: HG + 245, rx: 460, ry: 95 }; // 집 앞 잔디 위 타원형 실외 풀장 (부엌 앞)
-// 풀장 자리 넷: 저마다 튜브 하나 (들어온 순서대로 빈 자리에). 수영 5초 ↔ 튜브 발장구 5초
-const TUBES = ['#ff8fab', '#ffd43b', '#63e6be', '#b197fc'], POOL_BOX = [POOL.cx - POOL.rx, POOL.cx + POOL.rx, POOL.cy - POOL.ry - 60, POOL.cy + POOL.ry];
-const SPOTS = TUBES.map((c, i) => ({ x: Math.round(POOL.cx + (i - 1.5) * 206), y: POOL.cy + (i % 2 ? 22 : -18), color: c }));
+// 풀장(물건 'pool'): 원점 = 앞 가장자리 가운데. 자리 넷에 튜브 하나씩 (들어온 순서대로 빈 자리에). 수영 5초 ↔ 튜브 발장구 5초
+const POOL = { cx: 0, cy: -121, rx: 460, ry: 95 }, TUBES = ['#ff8fab', '#ffd43b', '#63e6be', '#b197fc'];
+const poolSpots = it => TUBES.map((c, i) => ({ x: Math.round(it.x + (i - 1.5) * 206), y: it.y + POOL.cy + (i % 2 ? 22 : -18), color: c }));
+const swimSpot = ch => { for (const it of items) if (it.t === 'pool') { const sp = poolSpots(it).find(sp => ch.x === sp.x && ch.y === sp.y); if (sp) return sp; } };
 const RIDES = {
-  ...Object.fromEntries(SPOTS.map((sp, i) => [`pool${i}`, { x: sp.x, y: sp.y, box: [0, 0, 0, 0], spot: sp }])), // 놓을 땐 dropChar 가 빈 자리를 고름
   slide: { x: 4330 + DX, y: HG - 1, box: [4170 + DX, 4570 + DX, HG - 280, HG] },
   swing: { x: 5520 + DX, y: HG - 2, box: [5390 + DX, 5660 + DX, HG - 360, HG] },
   bike: { x: 4700 + DX, y: HG - 3, box: [4610 + DX, 4790 + DX, HG - 130, HG] },
@@ -238,7 +238,8 @@ const ITEMS = {
   lounger: { name: '선베드', cat: '베란다·마당', w: 170, h: 84, color: 1, draw: c => { tail('M-58,-24 L-70,0 M58,-24 L70,0', 3, WOODD); P('M-70,-30 L-88,-80 L-74,-84 L-56,-34 Z', c); R(-70, -36, 152, 12, 5, c); } },
   parasol: { name: '파라솔', cat: '베란다·마당', w: 170, h: 210, color: 1, draw: c => { O(0, -6, 24, 6, '#868e96'); R(-4, -180, 8, 176, 3, WHITE); P('M-84,-150 Q0,-232 84,-150 Q63,-162 42,-150 Q21,-162 0,-150 Q-21,-162 -42,-150 Q-63,-162 -84,-150 Z', c); } },
   slide: { name: '미끄럼틀', cat: '베란다·마당', w: 220, h: 160, top: 150, color: 1, draw: c => { L('M60,0 L60,-150 M96,0 L96,-150', 7, WOODD); for (let y = -24; y > -150; y -= 26) L(`M60,${y} L96,${y}`, 4, WOODD); R(52, -156, 52, 12, 4, WOOD); P('M56,-150 L66,-136 L-96,-4 Q-104,2 -112,0 L-112,-12 Z', c); } },
-  sandbox: { name: '모래놀이', cat: '베란다·마당', w: 190, h: 70, kind: 'rug', color: 1, draw: c => { R(-92, -40, 184, 40, 8, WOOD); P('M-82,-40 Q-40,-62 0,-46 Q40,-62 82,-40 Z', '#f3dfa2'); R(34, -66, 24, 24, 4, c); L('M38,-66 Q46,-80 54,-66', 3); } },
+  sandbox: { name: '모래놀이', cat: '베란다·마당', w: 330, h: 120, kind: 'rug', color: 1, draw: c => { g.save(); g.scale(1.75, 1.75); R(-92, -40, 184, 40, 8, WOOD); P('M-82,-40 Q-40,-62 0,-46 Q40,-62 82,-40 Z', '#f3dfa2'); R(34, -66, 24, 24, 4, c); L('M38,-66 Q46,-80 54,-66', 3); g.restore(); } },
+  pool: { name: '풀장', cat: '베란다·마당', w: 990, h: 242, kind: 'rug', draw: () => pool() }, // 수영: poolSpots
   bench: { name: '벤치', cat: '베란다·마당', w: 180, h: 86, top: 46, draw: () => { R(-76, -40, 10, 40, 3, WOODD); R(66, -40, 10, 40, 3, WOODD); R(-70, -86, 8, 46, 3, WOODD); R(62, -86, 8, 46, 3, WOODD); for (const y of [-86, -68]) R(-88, y, 176, 10, 4, WOOD); R(-90, -48, 180, 12, 4, WOOD); } },
   doghouse: { name: '강아지 집', cat: '베란다·마당', w: 150, h: 135, color: 1, draw: c => { R(-60, -92, 120, 92, 6, c); P('M-74,-86 L0,-134 L74,-86 Z', '#ec9a6e'); P('M-24,0 L-24,-40 Q0,-66 24,-40 L24,0 Z', '#7a6252'); } },
   cake: { name: '케이크', cat: '장식', w: 56, h: 62, kind: 'small', draw: () => { R(-3, -50, 6, 16, 2, '#74c0fc'); O(0, -56, 3, 5, '#ffd43b'); R(-26, -32, 52, 32, 6, '#fff1e6'); P('M-26,-26 Q-18,-18 -10,-26 Q-2,-18 6,-26 Q14,-18 26,-26 L26,-34 L-26,-34 Z', '#ff8fab'); } },
@@ -331,6 +332,19 @@ function chandelier(cx, top, k) { // 샹들리에: 금 사슬, 팔, 촛불, 크�
   O(0, 70, 14, 22, GOLD); O(0, 106, 6, 10, '#e6f3fb'); R(-4, 34, 8, 18, 2, WHITE); O(0, 28, 3, 6, '#ffd27a');
   g.restore();
 }
+// 조명 5~9 (집 방·캠핑카 같이): xs 자리마다 천장 top 에 매닮. 밤 불빛 자리를 돌려주고, onlySpots 가 아니면 그림도 그림
+function moreLight(kind, xs, top, onlySpots) {
+  const out = [];
+  xs.forEach((x, i) => {
+    if (kind === 5) { out.push([x, top + 86, 100]); if (!onlySpots) { L(`M${x},${top} L${x},${top + 60}`, 3, '#6b5a4a'); R(x - 16, top + 60, 32, 8, 3, '#495057'); R(x - 13, top + 68, 26, 34, 6, '#fff3bf'); O(x, top + 85, 5, 9, '#ffd43b'); R(x - 18, top + 102, 36, 8, 3, '#495057'); } } // 랜턴
+    if (kind === 6) { out.push([x, top + 46, 120]); if (!onlySpots) { L(`M${x},${top} L${x},${top + 20}`, 2, '#8a7a6a'); O(x - 26, top + 50, 26, 20, '#fffdf3'); O(x + 26, top + 50, 24, 18, '#fffdf3'); O(x, top + 40, 32, 26, '#fffdf3'); } } // 구름 등
+    if (kind === 7) { out.push([x, top + 82, 100]); if (!onlySpots) { L(`M${x},${top} L${x},${top + 50}`, 3, GOLD); P(`M${x - 22},${top + 50} Q${x},${top + 40} ${x + 22},${top + 50} L${x + 18},${top + 80} L${x + 8},${top + 72} L${x},${top + 86} L${x - 8},${top + 72} L${x - 18},${top + 80} Z`, '#ffc9de'); } } // 튤립 등
+    if (kind === 8) { out.push([x, top + 72, 110]); if (!onlySpots) { const c = ['#ff8787', '#ffd43b', '#74c0fc', '#b197fc'][i % 4]; L(`M${x},${top} L${x},${top + 44}`, 2, '#8a7a6a'); O(x, top + 72, 28, 28, c); for (const d of [-14, 0, 14]) L(`M${x - 26},${top + 72 + d} Q${x},${top + 76 + d} ${x + 26},${top + 72 + d}`, 1.5, mix(c, 0, .2)); } } // 종이 등
+    if (kind === 9) { for (const d of [-40, 0, 40]) out.push([x + d, top + 40, 60]); if (!onlySpots) { R(x - 60, top + 4, 120, 10, 4, '#495057'); for (const d of [-40, 0, 40]) P(`M${x + d - 9},${top + 14} L${x + d + 9},${top + 14} L${x + d + 14},${top + 36} L${x + d - 14},${top + 36} Z`, '#343a40'); } } // 레일 조명
+  });
+  return out;
+}
+const roomLightXs = r => (r.big ? [-160, 0, 160] : [-80, 80]).map(d => r.lx + d);
 function pendant(cx, top) { L(`M${cx},${top} L${cx},${top + 70}`, 3, GOLD); P(`M${cx - 30},${top + 100} Q${cx},${top + 50} ${cx + 30},${top + 100} Z`, '#2f4a5c'); O(cx, top + 102, 8, 5, '#ffd27a'); }
 // 밤 불빛 자리: [x, y, 번지는 반지름]. 방 조명(고른 종류대로)·옥상 꼬마전구·스탠드
 function glowSpots() {
@@ -341,6 +355,7 @@ function glowSpots() {
     else if (kind === 1) for (const d of r.big ? [-160, 0, 160] : [-80, 80]) out.push([r.lx + d, top + 104, 95]);
     else if (kind === 2) out.push([r.lx, top + 26 * k, 130 * k]);
     else if (kind === 3) for (let t = .06; t < 1; t += .08) out.push([r.x1 + 30 + (r.x2 - r.x1 - 60) * t, top + 14 + 2 * 110 * t * (1 - t), 34]);
+    else if (kind > 4) out.push(...moreLight(kind, roomLightXs(r), top, true));
   }
   for (let x = X0 + 60; x + 480 < AX; x += 480) for (let t = .1; t < 1; t += .16) out.push([x + 480 * t, 210 + 80 * 2 * t * (1 - t) + 6, 30]);
   for (const x of LAMPS) out.push([x, HG - 354, 170]); // 가로등
@@ -376,6 +391,7 @@ function drawLight(r) {
     L(`M${r.x1 + 30},${top} Q${(r.x1 + r.x2) / 2},${top + 110} ${r.x2 - 30},${top}`, 2, '#8a7a6a');
     for (let t = .06; t < 1; t += .08) { const x = r.x1 + 30 + (r.x2 - r.x1 - 60) * t, y = top + 2 * 110 * t * (1 - t); star(x, y + 14, 11, t * 100 % 2 < 1 ? '#ffe08a' : '#fff2b8'); }
   }
+  else if (kind > 4) moreLight(kind, roomLightXs(r), top);
 }
 function curtains(x, y, w, h, style, color) { // 커튼: 0 드레이프 1 레이스 2 줄무늬 3 로만 쉐이드 4 없음
   if (style === 4 || !color) return;
@@ -479,9 +495,10 @@ function camperLightSpots(kind) {
   if (kind === 0 || kind === 3) for (let t = .05; t < 1; t += .075) out.push([x1 + 40 + (w - 80) * t, top + 38 + 2 * 50 * t * (1 - t), kind ? 34 : 28]);
   if (kind === 1) for (const x of CAMPER_LX) out.push([x, top + 118, 120]);
   if (kind === 2) for (const x of CAMPER_LX) out.push([x, top + 104, 100]);
+  if (kind > 4) out.push(...moreLight(kind, CAMPER_LX, top, true));
   return out;
 }
-function camperInside() { // 캠핑카 안: 나무 벽(5가지)·창 커튼(5가지)·조명(5가지), 2층 침대, 식탁, 선반, 작은 부엌
+function camperInside() { // 캠핑카 안: 나무 벽(10가지)·창 커튼(5가지)·조명(10가지), 2층 침대, 식탁, 선반, 작은 부엌
   const { x1, x2, top } = INT, w = x2 - x1, F = INT_FLOOR, set = setOf(INT), [wall] = CAMPER_WALLS[set.wp] || CAMPER_WALLS[0], dark = mix(wall, 0, .3);
   const shell = new Path2D(`M${x1},${F + 20} L${x1},${top + 80} Q${x1},${top} ${x1 + 80},${top} L${x2 - 80},${top} Q${x2},${top} ${x2},${top + 80} L${x2},${F + 20} Z`);
   crayonFill(x1 - 9000, top - 1500, w + 18000, 4000, '#d9ccb4'); // 둘레는 캠핑카 벽처럼
@@ -511,6 +528,7 @@ function camperInside() { // 캠핑카 안: 나무 벽(5가지)·창 커튼(5가
   if (kind === 3) spots.forEach(([x, y], i) => star(x, y + 6, 11, i % 2 ? '#ffe08a' : '#fff2b8'));
   if (kind === 1) for (const x of CAMPER_LX) { L(`M${x},${top} L${x},${top + 84}`, 3, '#6b5a4a'); tail(`M${x - 12},${top + 92} Q${x},${top + 78} ${x + 12},${top + 92}`, 3, '#495057'); R(x - 18, top + 90, 36, 10, 3, '#495057'); R(x - 15, top + 100, 30, 36, 6, '#fff3bf'); O(x, top + 118, 6, 10, '#ffd43b'); R(x - 20, top + 136, 40, 9, 3, '#495057'); }
   if (kind === 2) for (const x of CAMPER_LX) pendant(x, top);
+  if (kind > 4) moreLight(kind, CAMPER_LX, top);
   g.font = '700 38px Gaegu, sans-serif'; g.fillStyle = '#5b463688'; g.fillText('캠핑카 안', x1 + 430, top + 260);
 }
 const wall = (x, top, bottom) => { R(x - 12, top, 24, bottom - 240 - top, 2, STONE); L(`M${x - 12},${bottom - 240} L${x + 12},${bottom - 240}`, 5, GOLD); }; // 칸막이 벽 (아래는 문으로 뚫림)
@@ -588,19 +606,26 @@ function pool() {
   g.restore();
   for (const dx of [-24, 24]) L(`M${cx + rx - 110 + dx},${cy - ry + 50} L${cx + rx - 110 + dx},${cy - ry + 4} Q${cx + rx - 110 + dx},${cy - ry - 24} ${cx + rx - 86 + dx},${cy - ry - 24}`, 6, '#c9ccd0'); // 사다리
   for (const y of [cy - ry + 16, cy - ry + 34]) L(`M${cx + rx - 134},${y} L${cx + rx - 86},${y}`, 4, '#c9ccd0');
-  for (const sp of SPOTS) { O(sp.x, sp.y + 4, 44, 15, sp.color); O(sp.x, sp.y + 4, 19, 7, '#a5d8ff'); } // 튜브 넷 (자리마다)
+  for (const sp of poolSpots({ x: 0, y: 0 })) { O(sp.x, sp.y + 4, 44, 15, sp.color); O(sp.x, sp.y + 4, 19, 7, '#a5d8ff'); } // 튜브 넷 (자리마다)
   g.font = '700 30px Gaegu, sans-serif'; g.fillStyle = '#1971c2'; g.textAlign = 'center'; g.fillText('풀 장', cx, cy + ry + 22); g.textAlign = 'start';
 }
 // ===== 날씨: 대전 (Open-Meteo, 30분마다). 비가 오면 비가 내리고, 눈이 오면 눈이 내리며 쌓임. 주소 끝 ?weather=rain 또는 snow 로 미리 보기
 // shortcut: 기상청 공공데이터 API 는 인증키가 있어야 해서 키 없는 Open-Meteo 예보를 씀, 키를 받으면 서버(Apps Script)에서 기상청으로 바꾸기
-const forcedWeather = new URLSearchParams(location.search).get('weather');
-let weather = forcedWeather === 'rain' || forcedWeather === 'snow' ? forcedWeather : '';
+// 날씨 버튼: auto 대전 날씨 따라 · off 안 함 · rain 늘 비 · snow 늘 눈 (이 기기에 기억)
+const WEATHER_MODES = { auto: ['📡', '대전 날씨 따라가기'], off: ['🚫', '날씨 끄기'], rain: ['🌧', '늘 비 오기'], snow: ['❄️', '늘 눈 오기'] };
+let weatherMode = new URLSearchParams(location.search).get('weather') || localStorage.getItem('house:weather') || 'auto', liveWeather = '';
+if (!WEATHER_MODES[weatherMode]) weatherMode = 'auto';
+let weather = '';
+function setWeather() {
+  const next = weatherMode === 'auto' ? liveWeather : weatherMode === 'off' ? '' : weatherMode;
+  const b = document.getElementById('zweather'); b.textContent = WEATHER_MODES[weatherMode][0]; b.title = '날씨: ' + WEATHER_MODES[weatherMode][1];
+  if (next !== weather) { weather = next; houseVer++; dirty = true; }
+}
 function loadWeather() {
-  if (forcedWeather) return;
   fetch('https://api.open-meteo.com/v1/forecast?latitude=36.35&longitude=127.38&current=weather_code,rain,showers,snowfall&timezone=Asia%2FSeoul').then(r => r.json()).then(o => {
     const c = o.current || {}, w = c.weather_code;
     const next = c.snowfall > 0 || [71, 73, 75, 77, 85, 86].includes(w) ? 'snow' : c.rain > 0 || c.showers > 0 || w >= 51 && w <= 67 || w >= 80 && w <= 82 || w >= 95 ? 'rain' : '';
-    if (next !== weather) { weather = next; houseVer++; dirty = true; }
+    liveWeather = next; setWeather();
   }).catch(() => {});
 }
 function drawWeather(now) { // 화면 앞에 내리는 비·눈 (캠핑카 안에서는 안 보임)
@@ -626,7 +651,6 @@ function drawHouse() {
   crayonFill(-9000, HG, 20000, 12000, night ? '#5d8a64' : '#b5e3a8'); crayonFill(-9000, HG, 20000, 14, night ? '#4f7a56' : '#9bd68e');
   if (weather === 'snow') { g.save(); g.globalAlpha = .82; crayonFill(-9000, HG - 8, 20000, 12000, '#f8f9fa'); g.restore(); } // 눈 쌓인 잔디
   crayonFill(-1500, HG + 30, 5500 + DX, 60, night ? '#a7a39b' : '#e9e1d3'); // 집 앞 돌길
-  pool(); // 집 앞 마당 실외 풀장
   camper(); g.save(); g.translate(DX, 0); garage(); garden(); g.restore(); topiary(110, 1.3);
   for (const x of [-1560, -200, 3772, 6540]) lamppost(x); // 집 둘레 가로등 (마당 둘은 garden 에서)
   // 건물: 상아색 돌 벽
@@ -741,14 +765,14 @@ function buildChars(profiles = lastProfiles) {
 }
 // 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
 // 캐릭터 위치가 그 물건의 앉는 높이와 같으면 쓰는 중 (서버엔 위치만 저장되니 다른 가족 화면에도 똑같이 보임)
-const USE = { piano: ['play', 48], bike: ['ride', 58], hammock: ['lie', 70], campchair: ['sit', 46], bed: ['lie', 86], lounger: ['lie', 60], bathtub: ['lie', 64], sofa: ['sit', 56], armchair: ['sit', 54], chair: ['sit', 56], bench: ['sit', 48], toilet: ['sit', 50] };
+const USE = { sandbox: ['dig', 40], piano: ['play', 48], bike: ['ride', 58], hammock: ['lie', 70], campchair: ['sit', 46], bed: ['lie', 86], lounger: ['lie', 60], bathtub: ['lie', 64], sofa: ['sit', 56], armchair: ['sit', 54], chair: ['sit', 56], bench: ['sit', 48], toilet: ['sit', 50] };
 // 캠핑카 2층 침대 두 칸: 옮길 수 없는 침대로 쳐서 놓으면 누움 (위칸 매트리스 높이에 맞춘 자리)
 const BUNKS = [{ t: 'bed', x: INT.x1 + 170, y: INT_FLOOR - 92, f: false }, { t: 'bed', x: INT.x1 + 170, y: INT_FLOOR - 262, f: false }];
 const sitY = seat => seat + (FOOT - (charStyle === 'sd' ? 95.5 : 64)) * CS; // 엉덩이가 앉는 자리에 오게
 function useOf(ch) {
   for (const it of [...items, ...BUNKS]) {
     const u = USE[it.t];
-    if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie', ride: u[0] === 'ride', play: u[0] === 'play' };
+    if (u && ch.y === it.y - u[1] && Math.abs(ch.x - it.x) <= ITEMS[it.t].w * .42) return { it, lie: u[0] === 'lie', ride: u[0] === 'ride', play: u[0] === 'play', dig: u[0] === 'dig' };
   }
 }
 const hammockSway = it => { const c = Object.values(chars).find(c => !(drag && drag.obj === c) && (useOf(c) || {}).it === it); return c ? charPose(c, performance.now()).swing || 0 : 0; };
@@ -765,10 +789,11 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
   }
   if (ride === 'swing') { const a = .55 * Math.sin(t * 2.6 + ch.seed); return { x: 5520 + DX + Math.sin(a) * 290, y: HG - 345 + Math.cos(a) * 290, rot: -a, im: 'stand', swing: a }; }
   if (ride === 'bike') { const A = (W - WL) / 2 - 250, ph = t * 300 / A + ch.seed; return { x: (W + WL) / 2 + A * Math.sin(ph), y: HG - 58, im: 'stand', bike: Math.cos(ph) >= 0 ? 1 : -1, spin: t * 9 }; } // 화면 끝에서 끝까지
-  if (ride && RIDES[ride].spot) { // 수영 5초(제 튜브 둘레를 오락가락, 물 위로 윗몸만) → 제 튜브에 들어가 발장구 5초
-    const sp = RIDES[ride].spot, ph = ((now + ch.seed * 3) % 10000) / 1000;
-    if (ph < 5) return { x: sp.x + 85 * Math.sin(ph * Math.PI * 2 / 5), y: sp.y + 30, im: 'swim', water: (charStyle === 'sd' ? 42 : 58) * CS };
-    return { x: sp.x, y: sp.y + 14 + 3 * Math.sin(now / 200), im: 'kick', tube: (charStyle === 'sd' ? 26 : 48) * CS, tubeColor: sp.color, splash: 1 };
+  const sp = !(drag && drag.obj === ch) && swimSpot(ch);
+  if (sp) { // 수영 5초(제 튜브 둘레를 오락가락, 물 위로 윗몸만) → 제 튜브에 들어가 발장구 5초
+    const ph = ((now + ch.seed * 3) % 10000) / 1000;
+    if (ph < 5) return { x: sp.x + 85 * Math.sin(ph * Math.PI * 2 / 5), y: sp.y + 30, im: 'swim', water: (charStyle === 'sd' ? 42 : 58) * CS, use: 1, anim: 1 };
+    return { x: sp.x, y: sp.y + 14 + 3 * Math.sin(now / 200), im: 'kick', tube: (charStyle === 'sd' ? 26 : 48) * CS, tubeColor: sp.color, splash: 1, use: 1, anim: 1 };
   }
   if (ride && RIDES[ride].stair) { // 한 칸씩 올라가 위층에서 잠깐 쉬고, 다시 내려와 잠깐 쉼
     const ph = ((now + ch.seed * 3) % 9000) / 9000, u = ph < .4 ? ph / .4 : ph < .5 ? 1 : ph < .9 ? 1 - (ph - .5) / .4 : 0;
@@ -796,6 +821,7 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
   }
   if (u && u.lie) return { x: ch.x, y: ch.y, im: u.it.t === 'bed' ? 'sleep' : 'stand', zz: u.it.t === 'bed', rot: u.it.f ? Math.PI / 2 : -Math.PI / 2, lie: u.it.f ? 1 : -1, use: 1 };
   if (u && u.play) return { x: ch.x, y: sitY(ch.y) + 1.5 * Math.sin(now / 160 + ch.seed), rot: .04 * Math.sin(now / 420 + ch.seed), im: 'sit', use: 1, anim: 1, play: 1 }; // 피아노: 몸을 살랑살랑
+  if (u && u.dig) return { x: ch.x, y: sitY(ch.y) - 3 * Math.abs(Math.sin(now / 260 + ch.seed)), rot: .1 * Math.sin(now / 330 + ch.seed), im: 'sit', use: 1, anim: 1, dig: 1 }; // 모래놀이: 앉아서 꼼지락, 모래가 폴폴
   if (u) return { x: ch.x, y: sitY(ch.y), im: 'sit', use: 1 };
   const im = drag && drag.obj === ch || falling.has(ch) ? 'drag' : ch.dance > now ? 'dance' : ch.wave > now ? 'wave' : 'stand';
   return { x: ch.x, y: ch.y, im };
@@ -820,6 +846,7 @@ function drawChar(ch, now) {
     for (let i = 0; i < 3; i++) { const k = (now / 1400 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillStyle = ['#7048e8', '#e64980', '#1c7ed6'][i]; g.font = `700 ${30 + k * 14}px sans-serif`; g.textAlign = 'center'; g.fillText(i % 2 ? '♫' : '♪', p.x + 60 * Math.sin(i * 2.1 + k * 3), p.y - 170 - k * 90); }
     g.globalAlpha = 1;
   }
+  if (p.dig) { g.fillStyle = '#e9c46a'; for (let i = 0; i < 6; i++) { const k = (now / 700 + i / 6) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc(p.x + (i - 2.5) * 16 + 30 * k * (i % 2 ? 1 : -1), p.y - 20 - 60 * Math.sin(Math.PI * k), 5, 0, 7); g.fill(); } g.globalAlpha = 1; } // 모래 폴폴
   if (p.zz) { // 쿨쿨: Z 가 머리 위로 둥실둥실
     g.font = '700 24px Gaegu, sans-serif'; g.textAlign = 'center';
     for (let i = 0; i < 3; i++) { const k = (now / 1600 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillStyle = '#5c7cfa'; g.font = `700 ${20 + k * 18}px Gaegu, sans-serif`; g.fillText('Z', p.x + p.lie * 90 * CS + k * 40 * -p.lie, p.y - 50 - k * 80); }
@@ -944,11 +971,11 @@ function drop(o, done) {
 function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으로 들어감
   const toy = items.find(it => isToy(it) && !it.k && !holderOf(it) && hits(box(it), charBox(ch))); // 장난감을 만지면 춤추고 안음
   if (toy) pickUp(ch, toy);
-  if (ch.x >= POOL_BOX[0] && ch.x <= POOL_BOX[1] && ch.y >= POOL_BOX[2] && ch.y <= POOL_BOX[3]) { // 풀장: 다른 가족이 안 쓰는 첫 자리
-    const k = Object.keys(RIDES).find(k => RIDES[k].spot && !Object.values(chars).some(c => c !== ch && rideOf(c) === k));
-    if (k) { ch.x = RIDES[k].x; ch.y = RIDES[k].y; return saveMe(ch); }
+  for (const it of items) if (it.t === 'pool' && Math.abs(ch.x - it.x) <= POOL.rx && ch.y >= it.y - 2 * POOL.ry - 110 && ch.y <= it.y + 10) { // 풀장: 다른 가족이 안 쓰는 첫 자리
+    const sp = poolSpots(it).find(sp => !Object.values(chars).some(c => c !== ch && c.x === sp.x && c.y === sp.y));
+    if (sp) { ch.x = sp.x; ch.y = sp.y; return saveMe(ch); }
   }
-  for (const r of Object.values(RIDES)) if (!r.spot && ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(ch); }
+  for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(ch); }
   for (const it of [...items, ...BUNKS].reverse()) {
     const u = USE[it.t], b = box(it);
     if (!u || ch.x < b.x1 || ch.x > b.x2 || ch.y < b.y1 - 60 || ch.y > b.y2 + (BUNKS.includes(it) ? 100 : 20)) continue;
@@ -1653,7 +1680,11 @@ resize();
 buildChars();
 cachedApi('house', out => { buildChars(out.profiles); applyHouse(out.house); }).catch(err => toast('집을 불러오지 못했어요: ' + err.message));
 setInterval(refresh, 6000); // 다른 가족이 옮긴 것 보기
-loadWeather(); setInterval(loadWeather, 30 * 60000);
+setWeather(); loadWeather(); setInterval(loadWeather, 30 * 60000);
+document.getElementById('zweather').onclick = () => {
+  const ks = Object.keys(WEATHER_MODES); weatherMode = ks[(ks.indexOf(weatherMode) + 1) % ks.length];
+  localStorage.setItem('house:weather', weatherMode); setWeather(); toast(`${WEATHER_MODES[weatherMode][0]} ${WEATHER_MODES[weatherMode][1]}`);
+};
 requestAnimationFrame(frame);
 </script>
 </body>
