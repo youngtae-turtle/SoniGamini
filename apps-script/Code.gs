@@ -248,9 +248,14 @@ const CACHE_SECONDS = 6 * 60 * 60;
 function readJson_(fileFn, cacheKey, empty) {
   const cache = CacheService.getScriptCache(), hit = cache.get(cacheKey);
   if (hit) return JSON.parse(hit);
-  const text = fileFn().getBlob().getDataAsString() || empty;
-  try { cache.put(cacheKey, text, CACHE_SECONDS); } catch (e) {}
-  return JSON.parse(text);
+  // 캐시는 잠금을 쥐고 읽은 내용으로만 채움: 잠금 없이 읽은 옛 내용이 저장 직후 캐시에 들어가면
+  // 6시간 동안 옛 모습이 보임 (꿈집에서 고정한 가구가 풀려 보이던 문제)
+  const lock = LockService.getScriptLock(), held = lock.hasLock(), mine = !held && lock.tryLock(5000);
+  try {
+    const text = fileFn().getBlob().getDataAsString() || empty;
+    if (held || mine) try { cache.put(cacheKey, text, CACHE_SECONDS); } catch (e) {}
+    return JSON.parse(text);
+  } finally { if (mine) lock.releaseLock(); }
 }
 function writeJson_(fileFn, cacheKey, data) {
   const text = JSON.stringify(data), cache = CacheService.getScriptCache();

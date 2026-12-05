@@ -43,6 +43,8 @@ async function api(body) {
     if (list && (out.profiles || out.posts)) cachePut('daily-list', { ...list, ...(out.profiles && { profiles: out.profiles }), ...(out.posts && { posts: out.posts }) });
     const trips = cacheGet('trip-list');
     if (trips && out.trips) cachePut('trip-list', { ...trips, trips: out.trips });
+    const house = cacheGet('house');
+    if (house && out.house) cachePut('house', { ...house, house: out.house });
   }
   return out;
 }
