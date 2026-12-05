@@ -737,6 +737,25 @@ function drawRides(now) { // 그네 줄·자리, 자전거 (타는 사람이 있
     g.restore();
   }
   motorcycle(mt ? mt.moto : 3600 + DX, HG, mt ? mt.dir : 1, mt ? mt.spin : 0);
+  for (const ch of bikers()) { // 자전거: 머리 위로 '따르릉 따르릉'
+    const p = charPose(ch, now), k = ((now + ch.seed * 7) % 1600) / 1600;
+    g.save(); g.globalAlpha = 1 - k; g.font = `700 ${26 + 8 * k}px Gaegu, sans-serif`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff';
+    g.strokeText('따르릉 따르릉', p.x, p.y - 190 - 40 * k); g.fillStyle = '#e8590c'; g.fillText('따르릉 따르릉', p.x, p.y - 190 - 40 * k); g.restore();
+  }
+}
+const bikers = () => Object.values(chars).filter(c => !(drag && drag.obj === c) && !c.walk && (rideOf(c) === 'bike' || (useOf(c) || {}).ride));
+let fx = null, nextBell = 0; // 효과음 (배경음악을 꺼도 남)
+function bell() { // 따르릉 따르릉: 높은 종소리 두 겹을 빠르게 세 번씩 두 묶음
+  if (!fx || fx.state !== 'running') return;
+  const t0 = fx.currentTime;
+  for (let i = 0; i < 6; i++) {
+    const t = t0 + i * .085 + (i > 2 ? .22 : 0);
+    for (const f of [2093, 2794]) {
+      const o = fx.createOscillator(), v = fx.createGain(); o.type = 'sine'; o.frequency.value = f;
+      v.gain.setValueAtTime(.06, t); v.gain.exponentialRampToValueAtTime(.0005, t + .22);
+      o.connect(v).connect(fx.destination); o.start(t); o.stop(t + .23);
+    }
+  }
 }
 const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now);
   if (p.lie) return { x1: p.x + Math.min(0, p.lie * 110 * CS), x2: p.x + Math.max(0, p.lie * 110 * CS), y1: p.y - 40 * CS, y2: p.y + 40 * CS }; // 누우면 머리가 옆으로
@@ -957,6 +976,7 @@ function render(now) {
 }
 let lastTwinkle = 0;
 function frame(now) {
+  if (mapBox.hidden && maruBox.hidden && now > nextBell && bikers().length) { nextBell = now + 4500; bell(); } // 타는 동안 4.5초마다
   const mine = chars[me()];
   if (mine && mine.walk) {
     const w = mine.walk, p = charPose(mine, now);
@@ -1201,6 +1221,7 @@ musicBtn.onclick = () => {
   toast(next < 0 ? '배경음악을 껐어요' : `🎵 ${TRACKS[next].name}`);
 };
 setMusic(music.track);
+addEventListener('pointerdown', () => { fx ||= new AudioContext(); if (fx.state !== 'running') fx.resume(); }, true); // 효과음은 첫 터치 뒤에만 낼 수 있음
 addEventListener('pointerdown', e => { if (e.target !== musicBtn && music.track >= 0 && music.ac && music.ac.state !== 'running') setMusic(music.track); }, true); // 첫 터치에 시작
 
 // ===== 동네 지도: 우리 집을 가운데 두고 둘레에 이웃집·가게·학교 (가로 1200 × 세로 900 그림을 화면에 맞춤) =====
