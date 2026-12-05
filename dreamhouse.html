@@ -64,7 +64,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
-<div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
+<div id="roomtools"><button id="tfold" aria-expanded="true">🎨</button><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
 <div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button></div>
 <div id="msg" role="status"></div>
@@ -258,8 +258,23 @@ const ITEMS = {
   firewood: { name: '장작', cat: '캠핑', w: 130, h: 82, draw: () => { for (const [x, y] of [[-42, -16], [0, -16], [42, -16], [-21, -44], [21, -44], [0, -70]]) { O(x, y, 21, 14, '#a0703f'); O(x, y, 9, 6, '#e3b77d'); } } },
   grill: { name: '바비큐 그릴', cat: '캠핑', w: 104, h: 130, draw: () => { tail('M-30,0 L-14,-50 M30,0 L14,-50 M0,0 L0,-50', 3, '#495057'); P('M-48,-82 Q-46,-40 0,-40 Q46,-40 48,-82 Z', '#343a40'); P('M-48,-86 Q0,-132 48,-86 Z', '#343a40'); R(-6, -128, 12, 8, 3, '#868e96'); for (let x = -30; x <= 30; x += 15) L(`M${x},-86 L${x},-80`, 2, '#adb5bd'); } },
   bike: { name: '자전거', cat: '베란다·마당', w: 190, h: 120, color: 1, draw: c => bikeShape(0, c) },
+  // 화단 가꾸기
+  roundtree: { name: '둥근나무', cat: '화단', w: 170, h: 240, draw: () => { R(-12, -100, 24, 100, 6, WOODD); O(0, -160, 80, 76, '#69c46b'); O(-30, -180, 28, 24, '#8ce99a'); O(28, -140, 22, 18, '#51cf66'); } },
+  pine: { name: '소나무', cat: '화단', w: 150, h: 270, draw: () => { R(-10, -46, 20, 46, 4, WOODD); P('M0,-160 L-75,-44 L75,-44 Z', '#2f9e44'); P('M0,-215 L-62,-110 L62,-110 Z', '#37b24d'); P('M0,-270 L-48,-170 L48,-170 Z', '#40c057'); } },
+  yflower: { name: '노란 꽃', cat: '화단', w: 70, h: 80, draw: () => { stem(52); bloom(0, -58, 10, '#ffd43b'); } },
+  oflower: { name: '주황 꽃', cat: '화단', w: 70, h: 80, draw: () => { stem(52); bloom(0, -58, 10, '#ff922b'); } },
+  tulip: { name: '빨간 튤립', cat: '화단', w: 60, h: 95, draw: () => { stem(64); P('M-15,-70 L-15,-92 L-7,-82 L0,-95 L7,-82 L15,-92 L15,-70 Q0,-58 -15,-70 Z', '#fa5252'); } },
+  sunflower: { name: '해바라기', cat: '화단', w: 100, h: 180, draw: () => { L('M0,0 L0,-128', 6, '#2b8a3e'); P('M0,-60 Q-30,-74 -34,-50 Q-14,-46 0,-60 Z M0,-90 Q30,-104 34,-80 Q14,-76 0,-90 Z', '#51cf66');
+    for (let a = 0; a < 12; a++) O(Math.cos(a * Math.PI / 6) * 24, -142 + Math.sin(a * Math.PI / 6) * 24, 11, 11, '#fcc419'); O(0, -142, 18, 18, '#7f4f24'); } },
+  grass: { name: '잔디', cat: '화단', w: 180, h: 40, kind: 'rug', draw: () => { O(0, -6, 88, 9, '#8ce99a'); for (let x = -70; x <= 70; x += 14) L(`M${x},-6 L${x - 5},-30 M${x},-6 L${x + 5},-25`, 3, '#40c057'); } },
+  flowerbed: { name: '화단', cat: '화단', w: 240, h: 80, draw: () => { R(-115, -34, 230, 34, 6, '#c0684f'); for (const x of [-58, 0, 58]) L(`M${x},-34 L${x},0`, 2, '#9e4f3a'); L('M-115,-17 L115,-17', 2, '#9e4f3a');
+    O(0, -36, 108, 11, '#8d5a3b'); [-84, -42, 0, 42, 84].forEach((x, i) => { stem(16, x, -36); bloom(x, -56, 7, ['#f783ac', '#ffd43b', '#ff922b', '#b197fc', '#ff6b6b'][i]); }); } },
+  bush: { name: '덤불', cat: '화단', w: 150, h: 95, draw: () => { O(-42, -34, 40, 34, '#51cf66'); O(42, -34, 40, 34, '#51cf66'); O(0, -54, 52, 44, '#69c46b'); for (const [x, y] of [[-30, -50], [14, -70], [36, -36], [-6, -30]]) O(x, y, 5, 5, '#ff6b6b'); } },
+  stones: { name: '디딤돌', cat: '화단', w: 200, h: 24, kind: 'rug', draw: () => { for (const [x, r] of [[-70, 26], [0, 30], [72, 24]]) O(x, -8, r, r * .4, '#ced4da'); } },
   laptop: { name: '노트북', cat: '전자제품', w: 62, h: 42, kind: 'small', draw: () => { P('M-22,-6 L-14,-42 L24,-42 L18,-6 Z', '#adb5bd'); P('M-17,-11 L-11,-36 L19,-36 L14,-11 Z', '#74c0fc'); R(-31, -7, 62, 7, 3, '#ced4da'); } },
 };
+function stem(h, x = 0, y = 0) { L(`M${x},${y} Q${x - 4},${y - h * .55} ${x},${y - h}`, 4, '#40c057'); P(`M${x},${y - h * .4} Q${x - 20},${y - h * .55} ${x - 22},${y - h * .25} Q${x - 8},${y - h * .22} ${x},${y - h * .4} Z`, '#69db7c'); } // 꽃줄기 + 잎
+function bloom(x, y, r, c) { for (let a = 0; a < 5; a++) O(x + Math.cos(a * 1.2566) * r, y + Math.sin(a * 1.2566) * r, r * .78, r * .78, c); O(x, y, r * .6, r * .6, '#a0522d'); } // 꽃잎 다섯
 function goldenHead(x, y) { // 골든 리트리버 얼굴 (개집에서 빼꼼할 때도 이것만)
   const o = '#e0a458', d = '#c98a42';
   O(x, y, 30, 27, o);
@@ -576,13 +591,40 @@ function pool() {
   for (const sp of SPOTS) { O(sp.x, sp.y + 4, 44, 15, sp.color); O(sp.x, sp.y + 4, 19, 7, '#a5d8ff'); } // 튜브 넷 (자리마다)
   g.font = '700 30px Gaegu, sans-serif'; g.fillStyle = '#1971c2'; g.textAlign = 'center'; g.fillText('풀 장', cx, cy + ry + 22); g.textAlign = 'start';
 }
+// ===== 날씨: 대전 (Open-Meteo, 30분마다). 비가 오면 비가 내리고, 눈이 오면 눈이 내리며 쌓임. 주소 끝 ?weather=rain 또는 snow 로 미리 보기
+// shortcut: 기상청 공공데이터 API 는 인증키가 있어야 해서 키 없는 Open-Meteo 예보를 씀, 키를 받으면 서버(Apps Script)에서 기상청으로 바꾸기
+const forcedWeather = new URLSearchParams(location.search).get('weather');
+let weather = forcedWeather === 'rain' || forcedWeather === 'snow' ? forcedWeather : '';
+function loadWeather() {
+  if (forcedWeather) return;
+  fetch('https://api.open-meteo.com/v1/forecast?latitude=36.35&longitude=127.38&current=weather_code,rain,showers,snowfall&timezone=Asia%2FSeoul').then(r => r.json()).then(o => {
+    const c = o.current || {}, w = c.weather_code;
+    const next = c.snowfall > 0 || [71, 73, 75, 77, 85, 86].includes(w) ? 'snow' : c.rain > 0 || c.showers > 0 || w >= 51 && w <= 67 || w >= 80 && w <= 82 || w >= 95 ? 'rain' : '';
+    if (next !== weather) { weather = next; houseVer++; dirty = true; }
+  }).catch(() => {});
+}
+function drawWeather(now) { // 화면 앞에 내리는 비·눈 (캠핑카 안에서는 안 보임)
+  if (!weather || zoomed && zoomed.inside) return;
+  const dpr = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
+  g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (weather === 'rain') {
+    g.strokeStyle = night ? '#a5b4d4' : '#6f8fb8'; g.globalAlpha = .6; g.lineWidth = 1.6; g.beginPath();
+    for (let i = 0; i < 150; i++) { const x = (i * 137.5 + now * .12) % (w + 80) - 40, y = (i * 71.3 + now * (1 + i % 3 * .15)) % (h + 60) - 30; g.moveTo(x, y); g.lineTo(x - 4, y + 18); }
+    g.stroke();
+  } else {
+    g.fillStyle = '#ffffff'; g.globalAlpha = .9;
+    for (let i = 0; i < 120; i++) { const x = ((i * 89.7) % w + Math.sin(now / 900 + i) * 22 + w) % w, y = (i * 53.1 + now * (.04 + i % 5 * .012)) % (h + 20) - 10; g.beginPath(); g.arc(x, y, 1.6 + i % 3, 0, 7); g.fill(); }
+  }
+  g.restore();
+}
 function drawHouse() {
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   const sky = g.createLinearGradient(0, 0, 0, HG);
-  if (night) { sky.addColorStop(0, '#0e1433'); sky.addColorStop(1, '#2f3a6e'); } else { sky.addColorStop(0, '#a9d8f5'); sky.addColorStop(1, '#eef7fb'); }
+  if (night) { sky.addColorStop(0, '#0e1433'); sky.addColorStop(1, '#2f3a6e'); } else if (weather) { sky.addColorStop(0, '#aab6c2'); sky.addColorStop(1, '#e6ebef'); } else { sky.addColorStop(0, '#a9d8f5'); sky.addColorStop(1, '#eef7fb'); } // 비·눈 오는 낮은 잿빛 하늘
   if (night) { g.fillStyle = sky; g.fillRect(-9000, -4000, 20000, HG + 4000); } else crayonFill(-9000, -4000, 20000, HG + 4000, sky); // 밤하늘엔 크레파스 결 없이 (별이 잘 보이게)
-  if (night) nightSky(sky); else daySky();
+  if (night) nightSky(sky); else if (!weather) daySky();
   crayonFill(-9000, HG, 20000, 12000, night ? '#5d8a64' : '#b5e3a8'); crayonFill(-9000, HG, 20000, 14, night ? '#4f7a56' : '#9bd68e');
+  if (weather === 'snow') { g.save(); g.globalAlpha = .82; crayonFill(-9000, HG - 8, 20000, 12000, '#f8f9fa'); g.restore(); } // 눈 쌓인 잔디
   crayonFill(-1500, HG + 30, 5500 + DX, 60, night ? '#a7a39b' : '#e9e1d3'); // 집 앞 돌길
   pool(); // 집 앞 마당 실외 풀장
   camper(); g.save(); g.translate(DX, 0); garage(); garden(); g.restore(); topiary(110, 1.3);
@@ -629,6 +671,11 @@ function drawHouse() {
   for (let x = X0 + 60; x + 480 < AX; x += 480) { L(`M${x},${210} Q${x + 240},${290} ${x + 480},${210}`, 2, '#6b6f7a'); for (let t = .1; t < 1; t += .16) O(x + 480 * t, 210 + 80 * 2 * t * (1 - t) + 6, 5, 7, '#ffe08a'); }
   g.font = '700 38px Gaegu, sans-serif'; g.fillStyle = '#5b463688';
   for (const r of PLACES) if (!r.camper && !r.inside && r.n !== '차고') g.fillText(r.n, ...(r.at || [r.x1 + 26, r.top + 60]));
+  if (weather === 'snow') { // 지붕·옥상·차고 위에 쌓인 눈
+    R(X0, F3 - 12, AX - 24 - X0, 14, 7, '#ffffff'); R(AX - 44, ATT_F - 14, 40, 14, 7, '#ffffff'); R(X1 + 4, ATT_F - 14, 40, 14, 7, '#ffffff');
+    L(`M${AX - 90},${ATT_F} L${CX},${ATT_TOP - 54} L${X1 + 90},${ATT_F}`, 20, '#ffffff');
+    R(3170 + DX, HG - 546, 860, 14, 7, '#ffffff');
+  }
   camperInside();
 }
 function drawRailing() { // 옥상 난간: 물건 앞쪽에
@@ -1045,6 +1092,7 @@ function render(now) {
   if (night) { g.fillStyle = '#c4c9ec'; g.fillRect(0, 0, innerWidth, innerHeight); } // 밤: 온 세상이 살짝 푸르고 어둡게
   g.fillStyle = g.paper ||= g.createPattern(PAPER, 'repeat'); g.fillRect(0, 0, innerWidth, innerHeight); g.globalCompositeOperation = 'source-over';
   g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy); drawGlow(now); // 불빛은 어둡게 한 위에 (가려지지 않게)
+  drawWeather(now);
 }
 let lastTwinkle = 0;
 function frame(now) {
@@ -1063,7 +1111,7 @@ function frame(now) {
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const moving = Object.values(chars).some(c => c.walk || c.wave > now || c.dance > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || shoot || mark || now - lastTwinkle > 60 ||sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
+  const moving = Object.values(chars).some(c => c.walk || c.wave > now || c.dance > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || shoot || mark || weather || now - lastTwinkle > 60 ||sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
   if (!mapBox.hidden && mapMe.path) { paintMap(now); if (!mapMe.path && mapMe.home) { mapMe.home = false; openMap(false); } } // 우리 집 앞에 닿으면 우리집으로
   if (mapBox.hidden && (dirty || falling.size || moving || drag)) { render(now); dirty = false; lastTwinkle = now; }
   requestAnimationFrame(frame);
@@ -1113,10 +1161,12 @@ document.getElementById('tdel').onclick = () => { if (!sel) return; items = item
 // ===== 방에 들어가 있을 때: 벽지·조명 바꾸기 / 캠핑카 안: 나가기 =====
 // 벽지·조명·커튼: 캠핑카 안이면 거기, 아니면 내 캐릭터가 있는 방
 const toolRoom = () => zoomed && zoomed.inside ? zoomed : pc() && ROOMS.find(r => inRect(pc(), r));
+let roomFold = localStorage.getItem('house:roomtools') === 'closed'; // 벽지·조명·커튼 버튼 접기
 function showRoomTools() {
   const room = toolRoom();
   roomtools.classList.toggle('on', !!room);
-  for (const b of ['twall', 'tlight', 'tcurtain']) document.getElementById(b).hidden = !room;
+  for (const b of ['twall', 'tlight', 'tcurtain']) document.getElementById(b).hidden = !room || roomFold;
+  const f = document.getElementById('tfold'); f.hidden = !room; f.textContent = roomFold ? '🎨 방 꾸미기 ▼' : '▲'; f.title = roomFold ? '벽지·조명·커튼 펼치기' : '접기'; f.setAttribute('aria-expanded', String(!roomFold));
   document.getElementById('texit').hidden = !(zoomed && zoomed.inside);
 }
 function changeRoom(key) { // 누를 때마다 다음 것 (캠핑카 안은 나무 벽·캠핑 조명)
@@ -1132,6 +1182,7 @@ document.getElementById('twall').onclick = () => changeRoom('wp');
 document.getElementById('tlight').onclick = () => changeRoom('light');
 document.getElementById('tcurtain').onclick = () => changeRoom('curtain');
 document.getElementById('texit').onclick = leaveCamper;
+document.getElementById('tfold').onclick = () => { roomFold = !roomFold; localStorage.setItem('house:roomtools', roomFold ? 'closed' : ''); showRoomTools(); };
 
 // ===== 끌기·밀기·두 손가락 확대 =====
 const pointers = new Map();
@@ -1202,7 +1253,7 @@ document.getElementById('zout').onclick = () => zoomAt(innerWidth / 2, viewH() /
 document.getElementById('zfit').onclick = () => fit(true);
 
 // ===== 가구 가게: 종류별 메뉴, 숨겼다 올렸다. 누르면 지금 보이는 곳 가운데에서 떨어짐 =====
-const CATS = ['가구', '전자제품', '주방·욕실', '장식', TOY, '동물', '베란다·마당', '캠핑'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf'), fold = document.getElementById('fold');
+const CATS = ['가구', '전자제품', '주방·욕실', '장식', TOY, '동물', '베란다·마당', '화단', '캠핑'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf'), fold = document.getElementById('fold');
 function showCat(cat) {
   for (const b of tabs.children) b.classList.toggle('on', b.textContent === cat);
   for (const b of shelf.children) b.hidden = b.dataset.cat !== cat;
@@ -1602,6 +1653,7 @@ resize();
 buildChars();
 cachedApi('house', out => { buildChars(out.profiles); applyHouse(out.house); }).catch(err => toast('집을 불러오지 못했어요: ' + err.message));
 setInterval(refresh, 6000); // 다른 가족이 옮긴 것 보기
+loadWeather(); setInterval(loadWeather, 30 * 60000);
 requestAnimationFrame(frame);
 </script>
 </body>
