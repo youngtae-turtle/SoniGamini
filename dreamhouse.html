@@ -553,22 +553,18 @@ function drawSky(now) {
     g.restore();
   });
 }
-const POOL = { x1: 1100, x2: 2830, y1: HG + 150, y2: HG + 360 }; // 집 앞 잔디 위 실외 풀장 (방 두 개 너비)
+const POOL = { cx: 1965, cy: HG + 245, rx: 460, ry: 95 }; // 집 앞 잔디 위 타원형 실외 풀장 (집 한가운데 앞)
 function pool() {
-  const { x1, x2, y1, y2 } = POOL;
-  R(x1 - 40, y1 - 30, x2 - x1 + 80, y2 - y1 + 60, 18, '#efe6d8'); // 타일 데크
-  for (let x = x1; x < x2; x += 60) L(`M${x},${y1 - 30} L${x},${y1 - 4} M${x},${y2 + 4} L${x},${y2 + 30}`, 1.5, '#d6cbb8');
-  const water = g.createLinearGradient(0, y1, 0, y2); water.addColorStop(0, '#9fd8f7'); water.addColorStop(1, '#4dabf7');
-  R(x1, y1, x2 - x1, y2 - y1, 10, '#74c0fc'); g.save(); g.fillStyle = water; g.globalAlpha = .85; g.fillRect(x1 + 3, y1 + 3, x2 - x1 - 6, y2 - y1 - 6); g.restore();
-  for (const y of [y1 + 70, y1 + 140]) { // 레인 줄: 빨강·하양 부표
-    L(`M${x1 + 10},${y} L${x2 - 10},${y}`, 2, '#ffffff');
-    for (let x = x1 + 24; x < x2 - 10; x += 28) O(x, y, 7, 5, (x - x1) / 28 % 2 < 1 ? '#ff6b6b' : '#ffffff');
-  }
-  for (let i = 0; i < 14; i++) { const x = x1 + 60 + (i * 397) % (x2 - x1 - 160), y = y1 + 30 + (i * 53) % (y2 - y1 - 50); L(`M${x},${y} q12,-7 24,0 t24,0`, 2.5, '#e7f5ff'); } // 물결
-  for (const dx of [-26, 26]) L(`M${x2 - 120 + dx},${y1 + 46} L${x2 - 120 + dx},${y1 - 30} Q${x2 - 120 + dx},${y1 - 58} ${x2 - 96 + dx},${y1 - 58}`, 6, '#c9ccd0'); // 사다리
-  for (const y of [y1 + 6, y1 + 26]) L(`M${x2 - 146},${y} L${x2 - 94},${y}`, 4, '#c9ccd0');
-  O(x1 + 260, y1 + 105, 46, 18, '#ff8fab'); O(x1 + 260, y1 + 105, 20, 8, '#a5d8ff'); // 튜브
-  g.font = '700 34px Gaegu, sans-serif'; g.fillStyle = '#1971c2'; g.textAlign = 'center'; g.fillText('풀 장', (x1 + x2) / 2, y2 + 24); g.textAlign = 'start';
+  const { cx, cy, rx, ry } = POOL;
+  O(cx, cy, rx + 36, ry + 26, '#efe6d8'); // 타일 데크
+  const water = g.createLinearGradient(0, cy - ry, 0, cy + ry); water.addColorStop(0, '#9fd8f7'); water.addColorStop(1, '#4dabf7');
+  O(cx, cy, rx, ry, '#74c0fc'); g.save(); g.beginPath(); g.ellipse(cx, cy, rx - 3, ry - 3, 0, 0, 7); g.clip(); g.fillStyle = water; g.globalAlpha = .85; g.fillRect(cx - rx, cy - ry, rx * 2, ry * 2);
+  for (let i = 0; i < 9; i++) { const x = cx - rx + 90 + (i * 263) % (rx * 2 - 200), y = cy - ry + 30 + (i * 47) % (ry * 2 - 60); L(`M${x},${y} q12,-7 24,0 t24,0`, 2.5, '#e7f5ff'); } // 물결
+  g.restore();
+  for (const dx of [-24, 24]) L(`M${cx + rx - 110 + dx},${cy - ry + 50} L${cx + rx - 110 + dx},${cy - ry + 4} Q${cx + rx - 110 + dx},${cy - ry - 24} ${cx + rx - 86 + dx},${cy - ry - 24}`, 6, '#c9ccd0'); // 사다리
+  for (const y of [cy - ry + 16, cy - ry + 34]) L(`M${cx + rx - 134},${y} L${cx + rx - 86},${y}`, 4, '#c9ccd0');
+  O(cx - rx + 190, cy + 10, 44, 17, '#ff8fab'); O(cx - rx + 190, cy + 10, 19, 8, '#a5d8ff'); // 튜브
+  g.font = '700 30px Gaegu, sans-serif'; g.fillStyle = '#1971c2'; g.textAlign = 'center'; g.fillText('풀 장', cx, cy + ry + 22); g.textAlign = 'start';
 }
 function drawHouse() {
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
