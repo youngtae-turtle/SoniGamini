@@ -42,7 +42,12 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #map { position: fixed; inset: 0; z-index: 60; background: #b5e3a8; }
 #map[hidden] { display: none; }
 #mapcv { width: 100%; height: 100%; display: block; }
-#mapx { position: absolute; top: .75rem; right: .75rem; width: 2.6rem; height: 2.6rem; font-size: 1.3rem; padding: 0; font-weight: 700; }
+#maru { position: fixed; inset: 0; z-index: 61; background: #eef4fa; }
+#maru[hidden] { display: none; }
+#marucv { width: 100%; height: 100%; display: block; touch-action: none; }
+#maruname { position: absolute; top: .6rem; left: 0; right: 0; margin: 0; text-align: center; font-size: 2rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
+#marugo { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); font-size: 1.3rem; padding: .3rem 1.2rem; }
+#mapx, #marux { position: absolute; top: .75rem; right: .75rem; width: 2.6rem; height: 2.6rem; font-size: 1.3rem; padding: 0; font-weight: 700; }
 #msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; white-space: nowrap; }
 </style>
 </head>
@@ -51,7 +56,8 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <h1>꿈집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
-<div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button></div>
+<div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
+<div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
 <div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button></div>
@@ -569,7 +575,7 @@ function drawHouse() {
   for (const [y, h] of [[F2, C1 - F2], [HG, 30]]) { R(200, y, X1 - X0 + 48, h, 2, '#e4d6bf'); L(`M200,${y + 4} L${X1 + 24},${y + 4}`, 3, GOLD); }
   R(180, F3, X1 - X0 + 88, C2 - F3, 6, '#e4d6bf'); L(`M180,${C2 - 4} L${X1 + 44},${C2 - 4}`, 4, GOLD);
   for (let x = 200; x < X1 + 30; x += 30) R(x, C2, 14, 10, 1, '#e4d6bf'); // 처마 아래 톱니 장식
-  g.font = '700 22px Gaegu, sans-serif'; g.fillStyle = '#a88433'; g.textAlign = 'center'; g.fillText('곰 김 중 무   호 텔', (X0 + X1) / 2, F3 + 18); g.textAlign = 'start';
+  g.font = '700 22px Gaegu, sans-serif'; g.fillStyle = '#a88433'; g.textAlign = 'center'; g.fillText('곰 김 중 무   집', (X0 + X1) / 2, F3 + 18); g.textAlign = 'start';
   R(200, F3, 24, HG - F3, 0, STONE); R(X1, F3, 24, HG - F3, 0, STONE); // 바깥벽
   for (const x of [1144, 2768]) wall(x + 12, C1, HG); for (const x of [1078, 1956, 2834]) wall(x + 12, C2 + 18, F2);
   stairs();
@@ -701,6 +707,14 @@ function drawRides(now) { // 그네 줄·자리, 자전거 (타는 사람이 있
   const bk = (riders.find(([r]) => r === 'bike') || [])[1];
   drawBike(bk ? bk.x : RIDES.bike.x, bk ? bk.bike : 1, bk ? bk.spin : 0);
   const mt = (riders.find(([r]) => r === 'moto') || [])[1];
+  if (mt) { // 달리는 중: 배기관 뒤로 몽글몽글 연기 + '부르릉'
+    const ex = mt.moto - mt.dir * 150 * MOTO, ey = HG - 70 * MOTO;
+    g.save();
+    for (let i = 0; i < 6; i++) { const k = (now / 700 + i / 6) % 1; g.globalAlpha = .55 * (1 - k); O(ex - mt.dir * (10 + 140 * k), ey - 40 * k + 6 * Math.sin(k * 9 + i), 8 + 26 * k, 7 + 20 * k, '#dee2e6'); }
+    const k = (now / 1300) % 1; g.globalAlpha = 1 - k; g.font = `700 ${26 + 10 * k}px Gaegu, sans-serif`; g.textAlign = 'center'; g.lineWidth = 5; g.strokeStyle = '#fff';
+    g.strokeText('부르릉 부르릉', ex - mt.dir * (60 + 60 * k), ey - 60 - 50 * k); g.fillStyle = '#868e96'; g.fillText('부르릉 부르릉', ex - mt.dir * (60 + 60 * k), ey - 60 - 50 * k);
+    g.restore();
+  }
   motorcycle(mt ? mt.moto : 3600 + DX, HG, mt ? mt.dir : 1, mt ? mt.spin : 0);
 }
 const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now);
@@ -1135,8 +1149,10 @@ const TOWN = [ // [x, y, 너비, 높이, 지붕색, 그림, 이름]
   [835, 635, 220, 140, '#fab005', '🛒', '마트'], [1070, 635, 110, 110, '#f6b77c', '🏠', '이웃집'], [835, 790, 220, 95, '#a6dfa0', '📖', '도서관'], [1070, 760, 110, 125, '#dcb0ea', '🏠', '이웃집'],
 ];
 const mapBox = document.getElementById('map'), mapCv = document.getElementById('mapcv');
+let mapT = { k: 1, ox: 0, oy: 0 }; // 지도 그림 → 화면 (누른 곳 알아내기)
 function drawMap() {
   const dpr = devicePixelRatio || 1, k = Math.min(innerWidth / 1240, innerHeight / 940);
+  mapT = { k, ox: (innerWidth - 1200 * k) / 2, oy: (innerHeight - 900 * k) / 2 };
   mapCv.width = innerWidth * dpr; mapCv.height = innerHeight * dpr; g = mapCv.getContext('2d');
   g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (innerWidth - 1200 * k) / 2, dpr * (innerHeight - 900 * k) / 2);
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
@@ -1147,13 +1163,13 @@ function drawMap() {
   for (const x of [400, 800]) { g.moveTo(x, -3000); g.lineTo(x, 3900); } for (const y of [300, 600]) { g.moveTo(-3000, y); g.lineTo(4200, y); } g.stroke(); g.restore();
   for (const x of [380, 780]) for (const y of [280, 580]) for (let i = 0; i < 5; i++) { R(x - 34, y + 4 + i * 7, 26, 4, 1, WHITE); R(x + 4 + i * 7, y - 34, 4, 26, 1, WHITE); } // 횡단보도
   crayonFill(20, 200, 230, 65, '#e9d3a6'); g.font = '26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚽', 135, 232); // 운동장
-  // 공원·놀이터 (우리 집 아래)
+  // 마루 (우리 집 아래): 누르면 마을로 들어감
   R(432, 632, 336, 256, 24, '#8ce99a'); O(540, 770, 75, 42, '#a5d8ff'); L('M505,765 Q520,758 535,765 M550,780 Q565,773 580,780', 2.5, '#4dabf7');
   for (const [x, y] of [[470, 670], [720, 670], [700, 850], [470, 850], [640, 700]]) { R(x - 4, y, 8, 18, 2, WOODD); O(x, y - 6, 20, 18, '#51cf66'); }
-  g.fillText('🛝', 690, 780); g.fillText('🌳', 600, 660);
+  g.fillText('🛝', 690, 780); g.fillText(maruTheme().xmas ? '🎄' : '🌳', 600, 660);
   for (const [x, y] of [[372, 60], [372, 520], [828, 230], [828, 850], [412, 880], [1190, 300], [5, 300]]) O(x, y, 9, 9, '#51cf66'); // 길가 나무
   const label = (t, x, y) => { g.font = '700 22px Gaegu, sans-serif'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(t, x, y); g.fillStyle = INK; g.fillText(t, x, y); g.lineWidth = 4; g.strokeStyle = INK; };
-  label('공원·놀이터', 600, 820);
+  label('마루 ▶', 600, 820);
   for (const [x, y, w, h, roof, icon, name] of TOWN) {
     R(x, y, w, h, 12, '#fffaf0'); R(x, y, w, 30, 12, roof);
     g.font = `${Math.min(w, h - 30) * .42}px sans-serif`; g.fillText(icon, x + w / 2, y + 30 + (h - 30) * .42);
@@ -1161,16 +1177,163 @@ function drawMap() {
   }
   // 우리 집: 가운데, 금빛 테두리와 별
   R(440, 340, 320, 220, 18, STONE); R(440, 340, 320, 46, 18, GOLD); L('M440,386 L760,386', 4, '#a88433');
-  g.font = '72px sans-serif'; g.fillText('🏨', 545, 455); g.font = '40px sans-serif'; g.fillText('🚐', 680, 470); g.fillText('🌳', 690, 415);
+  g.font = '72px sans-serif'; g.fillText('🏡', 545, 455); g.font = '40px sans-serif'; g.fillText('🚐', 680, 470); g.fillText('🌳', 690, 415);
   star(460, 363, 14, '#fff3bf'); star(740, 363, 14, '#fff3bf');
-  label('우리 집', 600, 363); label('곰김중무 호텔', 600, 530);
+  label('우리 집', 600, 363); label('곰김중무 집', 600, 530);
   g.textAlign = 'start'; g.textBaseline = 'alphabetic';
 }
 const openMap = open => { mapBox.hidden = !open; if (open) drawMap(); else dirty = true; };
 document.getElementById('zmap').onclick = () => openMap(true);
 document.getElementById('mapx').onclick = () => openMap(false);
-addEventListener('keydown', e => { if (e.key === 'Escape' && !mapBox.hidden) openMap(false); });
-addEventListener('resize', () => { if (!mapBox.hidden) drawMap(); });
+mapCv.addEventListener('click', e => { // 지도에서 마루 자리를 누르면 마을로
+  const x = (e.clientX - mapT.ox) / mapT.k, y = (e.clientY - mapT.oy) / mapT.k;
+  if (x > 432 && x < 768 && y > 632 && y < 888) openMaru(true);
+});
+document.getElementById('marugo').onclick = () => openMaru(true);
+document.getElementById('marux').onclick = () => openMaru(false);
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!maruBox.hidden) openMaru(false); else if (!mapBox.hidden) openMap(false); });
+addEventListener('resize', () => { if (!mapBox.hidden) drawMap(); if (!maruBox.hidden) { maruSize(); maruClamp(); } });
+
+// ===== 마루: 지도의 마루 자리를 누르면 들어가는 마을. 상점·집이 길 따라 늘어서고 굴뚝마다 연기가 모락모락 =====
+// 계절마다 풍경이 바뀜: MARU_THEMES 에 달(1~12) 키로 테마를 더하면 됨 (주소 끝에 ?maru=12 를 붙이면 미리 보기). 없는 달은 그냥 마을
+const MARU_THEMES = { 12: { name: '크리스마스 마을', snow: 1, xmas: 1 } };
+const maruTheme = () => MARU_THEMES[new URLSearchParams(location.search).get('maru') || new Date().getMonth() + 1] || { name: '마을' };
+const MG = 720, MH = 900, MW = 3060, TREE_X = 1350; // 땅 높이, 그림 높이·너비, 트리 자리
+const MARU_ROW = [ // [x, 너비, 높이, 벽색, 지붕색, 그림, 가게 이름('' = 집)]
+  [40, 200, 230, '#fff4e6', '#e26d6d', '', ''], [270, 220, 200, '#e7f5ff', '#51cf66', '🏪', '편의점'], [520, 200, 240, '#fff9db', '#f6b77c', '🥐', '빵집'],
+  [750, 180, 210, '#f8f0fc', '#a9805a', '☕', '카페'], [940, 190, 250, '#ebfbee', '#8fc5ef', '', ''],
+  [1660, 240, 230, '#fff4e6', '#ff922b', '🍔', '햄버거집'], [1930, 190, 250, '#f3f0ff', '#c3b1f0', '', ''], [2150, 200, 210, '#fff0f6', '#f7a8bd', '🍦', '아이스크림'],
+  [2380, 190, 240, '#e6fcf5', '#86d9c3', '💐', '꽃집'], [2600, 200, 220, '#fff9db', '#fab005', '🛒', '마트'], [2830, 200, 250, '#e7f5ff', '#f28b8b', '', ''],
+];
+// 트리 꼬마전구 자리 (늘 같은 곳, 정해진 난수)
+const TREE_LAYERS = [[MG - 60, 210, 200], [MG - 190, 165, 180], [MG - 320, 118, 170]]; // [밑변 높이, 밑변 반폭, 층 높이]
+const TREE_LIGHTS = (() => { let seed = 3; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, out = [];
+  for (const [by, hw, hh] of TREE_LAYERS) for (let i = 0; i < 9; i++) { const v = .2 + rnd() * .75, y = by - hh * (1 - v); out.push([TREE_X + (rnd() * 2 - 1) * hw * v * .85, y, COLORS[Math.floor(rnd() * 10)]]); }
+  return out; })();
+const maruBox = document.getElementById('maru'), maruCv = document.getElementById('marucv'), maruLayer = document.createElement('canvas');
+const maru = { pan: 0, key: '', last: 0, flakes: [], santa: null, nextSanta: 0, drag: null, raf: 0 };
+const maruK = () => innerHeight / MH;
+function maruClamp() { const vw = innerWidth / maruK(); maru.pan = vw >= MW ? (MW - vw) / 2 : Math.max(0, Math.min(MW - vw, maru.pan)); }
+function maruSize() { const dpr = devicePixelRatio || 1; maruCv.width = innerWidth * dpr; maruCv.height = innerHeight * dpr; maru.key = ''; }
+function maruBuilding([x, w, h, wall, roof, icon, name], th) {
+  const top = MG - h, cx = x + w * .68, dx = x + w / 2;
+  R(cx, top - 88, 28, 80, 3, '#b8694e'); if (th.snow) R(cx - 5, top - 96, 38, 13, 6, WHITE); // 굴뚝
+  R(x, top, w, h, 6, wall);
+  P(`M${x - 22},${top + 4} L${dx},${top - 92} L${x + w + 22},${top + 4} Z`, roof);
+  if (th.snow) P(`M${x - 22},${top + 4} L${dx},${top - 92} L${x + w + 22},${top + 4} Q${x + w * .78},${top - 14} ${dx},${top - 62} Q${x + w * .22},${top - 14} ${x - 22},${top + 4} Z`, WHITE); // 지붕에 쌓인 눈
+  if (th.xmas) for (let t = .04; t < 1; t += .09) O(x + w * t, top + 10, 4, 5.5, COLORS[Math.round(t * 30) % 10]); // 처마 꼬마전구
+  const lit = night ? '#ffe8a3' : '#e3f1fb';
+  for (const wx of [x + 22, x + w - 70]) { R(wx, top + 70, 48, 48, 6, lit); L(`M${wx + 24},${top + 70} L${wx + 24},${top + 118} M${wx},${top + 94} L${wx + 48},${top + 94}`, 2.5, '#b9a98f'); }
+  R(dx - 24, MG - 78, 48, 78, 10, WOODD); O(dx + 13, MG - 38, 3.5, 3.5, GOLD);
+  if (th.xmas) { O(dx, MG - 56, 15, 15, '#2f9e44'); O(dx, MG - 56, 8, 8, WOODD); O(dx, MG - 42, 6, 4, '#e03131'); } // 문에 리스
+  if (name) { R(dx - 76, top + 14, 152, 40, 10, WHITE); g.font = '700 26px Gaegu, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = INK; g.fillText(`${icon} ${name}`, dx, top + 35); g.textAlign = 'start'; g.textBaseline = 'alphabetic'; }
+}
+function xmasTree(x) { // 커다란 트리: 세 층, 가지 끝에 눈, 장식 공, 금줄, 꼭대기 별, 아래 선물
+  R(x - 24, MG - 72, 48, 72, 4, WOODD);
+  for (const [by, hw, hh] of TREE_LAYERS) {
+    P(`M${x - hw},${by} L${x},${by - hh} L${x + hw},${by} Q${x},${by + 22} ${x - hw},${by} Z`, '#2f9e44');
+    for (let i = -3; i <= 3; i++) O(x + i * hw / 3.6, by + 4 - Math.abs(i) * 3, hw / 8, 7, WHITE);
+    L(`M${x - hw * .7},${by - hh * .35} Q${x},${by - hh * .1} ${x + hw * .7},${by - hh * .45}`, 4, GOLD);
+  }
+  [[-120, -96, 0], [90, -110, 9], [-40, -240, 4], [70, -230, 1], [-20, -370, 9], [40, -330, 2], [-150, -120, 4], [140, -86, 1]].forEach(([dx, dy, c]) => O(x + dx, MG + dy, 11, 11, COLORS[c]));
+  star(x, MG - 495, 36, '#ffd43b');
+  for (const [px, w, h, c, rib] of [[-150, 70, 50, '#e26d6d', '#ffd43b'], [-70, 56, 42, '#8fc5ef', WHITE], [60, 64, 56, '#f7d46b', '#e26d6d'], [140, 50, 38, '#c3b1f0', '#2f9e44']]) {
+    R(x + px - w / 2, MG - h, w, h, 5, c); R(x + px - 5, MG - h, 10, h, 2, rib); L(`M${x + px},${MG - h} Q${x + px - 16},${MG - h - 16} ${x + px - 4},${MG - h} Q${x + px + 16},${MG - h - 16} ${x + px + 4},${MG - h}`, 3, rib);
+  }
+}
+function snowman(x) {
+  O(x, MG - 46, 52, 46, WHITE); O(x, MG - 124, 38, 35, WHITE); O(x, MG - 184, 27, 25, WHITE);
+  L(`M${x - 34},${MG - 128} L${x - 84},${MG - 160} M${x - 70},${MG - 151} L${x - 82},${MG - 140} M${x + 34},${MG - 128} L${x + 86},${MG - 150}`, 4, '#7a5230'); // 나뭇가지 팔
+  R(x - 32, MG - 160, 64, 14, 6, '#e03131'); R(x + 10, MG - 156, 16, 40, 5, '#e03131'); // 목도리
+  O(x - 9, MG - 190, 3, 3, INK); O(x + 9, MG - 190, 3, 3, INK); P(`M${x},${MG - 184} L${x + 26},${MG - 178} L${x},${MG - 176} Z`, '#ff922b');
+  for (const y of [-128, -108, -60]) O(x, MG + y, 4, 4, INK);
+  R(x - 30, MG - 210, 60, 8, 3, '#343a40'); R(x - 20, MG - 246, 40, 38, 4, '#343a40'); // 모자
+}
+function maruStatic(th) { // 움직이지 않는 것: 하늘·언덕·눈밭·집·트리·눈사람 (밀 때만 다시)
+  const dpr = devicePixelRatio || 1, k = maruK();
+  maruLayer.width = maruCv.width; maruLayer.height = maruCv.height; g = maruLayer.getContext('2d');
+  g.setTransform(dpr * k, 0, 0, dpr * k, -dpr * k * maru.pan, 0);
+  g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
+  const sky = g.createLinearGradient(0, 0, 0, MG);
+  sky.addColorStop(0, night ? '#0e1433' : th.snow ? '#b9d3ea' : '#a9d8f5'); sky.addColorStop(1, night ? '#2f3a6e' : th.snow ? '#eef4fa' : '#eef7fb');
+  g.fillStyle = sky; g.fillRect(-500, -500, MW + 1000, MG + 500);
+  if (night) { let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647; g.fillStyle = '#fff'; for (let i = 0; i < 140; i++) { g.globalAlpha = .4 + rnd() * .6; g.beginPath(); g.arc(rnd() * MW, rnd() * 420, 1.5 + rnd() * 2, 0, 7); g.fill(); } g.globalAlpha = 1; }
+  else for (const [x, y, c] of [[300, 120, 1.1], [1100, 70, 1.3], [2000, 140, 1], [2700, 90, 1.2]]) cloud(x, y, c);
+  for (const [x, r] of [[400, 520], [1500, 640], [2600, 560]]) O(x, MG, r, 170, th.snow ? '#f1f5fa' : '#a6d99a'); // 먼 언덕
+  crayonFill(-500, MG, MW + 1000, MH - MG + 500, th.snow ? '#f8fbff' : '#b5e3a8');
+  crayonFill(-500, MG + 60, MW + 1000, 70, th.snow ? '#dfe8f1' : '#e9e1d3'); // 길
+  for (const b of MARU_ROW) maruBuilding(b, th);
+  if (th.xmas) { xmasTree(TREE_X); snowman(1600); }
+  if (th.snow) for (let x = 30; x < MW; x += 170) O(x + (x % 3) * 20, MG + 6, 56, 12, WHITE); // 쌓인 눈 더미
+}
+function santaSleigh(now) { // 오른쪽이 앞: 순록 둘(앞이 코 빨간 순록), 고삐, 산타, 선물 자루, 썰매
+  const leg = Math.sin(now / 90) * 8;
+  for (const [rx, lead] of [[130, 0], [235, 1]]) {
+    L(`M${rx - 14},-26 L${rx - 20 - leg},2 M${rx + 14},-26 L${rx + 20 + leg},2`, 4, '#7a5230');
+    O(rx, -34, 30, 14, '#a0703f'); O(rx + 32, -52, 12, 10, '#a0703f');
+    L(`M${rx + 28},-60 L${rx + 22},-80 L${rx + 14},-86 M${rx + 22},-80 L${rx + 30},-90 M${rx + 36},-60 L${rx + 42},-80`, 3, '#7a5230');
+    O(rx + 36, -56, 2, 2, INK); O(rx + 44, -50, lead ? 5 : 3.5, lead ? 5 : 3.5, lead ? '#ff2d2d' : INK);
+  }
+  L('M40,-44 L130,-40 M150,-40 L235,-40', 2, '#8a7a6a');
+  O(-38, -52, 22, 20, '#8b5a2b');
+  O(-4, -58, 18, 18, '#e03131'); O(0, -84, 12, 12, '#ffe3c7'); O(2, -76, 11, 9, WHITE); P('M-12,-90 L14,-92 L-4,-116 Z', '#e03131'); O(-5, -116, 5, 5, WHITE); O(4, -86, 1.8, 1.8, INK);
+  P('M-60,-40 L50,-40 Q66,-40 62,-14 L-54,-14 Q-70,-20 -60,-40 Z', '#e03131'); L('M-56,-28 L56,-28', 3, GOLD);
+  L('M-66,0 L70,0 Q86,0 84,-14 M-40,-14 L-40,0 M40,-14 L40,0', 4, GOLD);
+  for (let i = 0; i < 5; i++) { g.globalAlpha = .8 - i * .15; star(-90 - i * 38, -20 + 8 * Math.sin(now / 200 + i), 7 - i, '#fff3bf'); } g.globalAlpha = 1;
+}
+function drawMaru(now) {
+  const th = maruTheme(), dpr = devicePixelRatio || 1, k = maruK(), dt = Math.min(.1, (now - (maru.last || now)) / 1000); maru.last = now;
+  const key = [maruCv.width, maruCv.height, maru.pan, night].join();
+  if (key !== maru.key) { maru.key = key; maruStatic(th); }
+  g = maruCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(maruLayer, 0, 0);
+  g.setTransform(dpr * k, 0, 0, dpr * k, -dpr * k * maru.pan, 0); g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
+  MARU_ROW.forEach(([x, w, h], i) => { // 굴뚝 연기 모락모락
+    const sx = x + w * .68 + 14, sy = MG - h - 96; g.fillStyle = night ? '#9aa3b5' : '#e9ecef';
+    for (let j = 0; j < 5; j++) { const u = (now / 1800 + j / 5 + i * .37) % 1; g.globalAlpha = .6 * (1 - u); g.beginPath(); g.ellipse(sx + 16 * Math.sin(u * 5 + i) + 30 * u, sy - 150 * u, 9 + 20 * u, 8 + 16 * u, 0, 0, 7); g.fill(); }
+  });
+  g.globalAlpha = 1;
+  if (th.xmas) {
+    TREE_LIGHTS.forEach(([x, y, c], i) => { const on = Math.sin(now / 300 + i * 1.3) > -.2; g.fillStyle = on ? c : '#5c6b5f'; if (on) { g.globalAlpha = .35; g.beginPath(); g.arc(x, y, 13, 0, 7); g.fill(); g.globalAlpha = 1; } g.beginPath(); g.arc(x, y, 5.5, 0, 7); g.fill(); });
+    if (!maru.santa && now > maru.nextSanta) { const dir = Math.random() < .5 ? 1 : -1, vw = innerWidth / k; maru.santa = { t0: now, dir, y: 130 + Math.random() * 160, a: dir > 0 ? maru.pan - 400 : maru.pan + vw + 400, b: dir > 0 ? maru.pan + vw + 400 : maru.pan - 400 }; }
+    const sn = maru.santa;
+    if (sn) { // 가끔 산타 썰매가 하늘을 가로질러 감
+      const u = (now - sn.t0) / 8000;
+      if (u > 1) { maru.santa = null; maru.nextSanta = now + 10000 + Math.random() * 15000; }
+      else {
+        const x = sn.a + (sn.b - sn.a) * u, y = sn.y + 14 * Math.sin(now / 400);
+        g.save(); g.translate(x, y); g.scale(sn.dir * .9, .9); santaSleigh(now); g.restore();
+        g.font = '700 30px Gaegu, sans-serif'; g.textAlign = 'center'; g.globalAlpha = Math.max(0, Math.sin(now / 500)); g.fillStyle = '#e03131'; g.fillText('호호호~', x, y - 130); g.globalAlpha = 1; g.textAlign = 'start';
+      }
+    }
+  }
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#fff'; // 눈송이: 화면 기준으로 살랑살랑
+  for (const f of maru.flakes) {
+    f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 12 * dt;
+    if (f.y > innerHeight + 5) { f.y = -5; f.x = Math.random() * innerWidth; }
+    g.globalAlpha = .85; g.beginPath(); g.arc(f.x, f.y, f.r, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function maruFrame(now) {
+  if (maruBox.hidden) return;
+  if (now - maru.last > 30) drawMaru(now); // 초당 30번쯤
+  maru.raf = requestAnimationFrame(maruFrame);
+}
+function openMaru(open) {
+  maruBox.hidden = !open; cancelAnimationFrame(maru.raf);
+  if (!open) return;
+  const th = maruTheme();
+  document.getElementById('maruname').textContent = `마루 · ${th.name}`;
+  maruSize(); maru.pan = TREE_X - innerWidth / maruK() / 2; maruClamp();
+  maru.last = 0; maru.santa = null; maru.nextSanta = performance.now() + 2500;
+  maru.flakes = th.snow ? Array.from({ length: 140 }, () => ({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1.5 + Math.random() * 2.5, v: 25 + Math.random() * 50, ph: Math.random() * 9 })) : [];
+  maru.raf = requestAnimationFrame(maruFrame);
+}
+// 손가락·마우스로 옆으로 밀어 마을 구경
+maruCv.addEventListener('pointerdown', e => { maru.drag = e.clientX; maruCv.setPointerCapture(e.pointerId); });
+maruCv.addEventListener('pointermove', e => { if (maru.drag == null) return; maru.pan -= (e.clientX - maru.drag) / maruK(); maru.drag = e.clientX; maruClamp(); });
+for (const ev of ['pointerup', 'pointercancel']) maruCv.addEventListener(ev, () => { maru.drag = null; });
+maruCv.addEventListener('wheel', e => { e.preventDefault(); maru.pan += (e.deltaX || e.deltaY) / maruK(); maruClamp(); }, { passive: false });
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { refresh(); setMusic(music.track); }); // 다른 앱으로 가면 멈춤
 resize();
