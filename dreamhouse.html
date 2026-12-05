@@ -22,7 +22,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #zoom button { width: 2.6rem; height: 2.6rem; font-size: 1.5rem; line-height: 1; padding: 0; font-weight: 700; }
 #tools, #roomtools { position: fixed; left: 50%; transform: translateX(-50%); display: none; gap: .5rem; }
 #roomtools { top: 3.4rem; }
-#roomtools #tfold { min-width: 0; width: 2rem; height: 2rem; padding: 0; font-size: .9rem; line-height: 1; align-self: center; } /* 접기·펼치기: 작은 삼각형만 */
+#tfold { position: fixed; top: .85rem; left: calc(50% + 4.6rem); width: 2rem; height: 2rem; padding: 0; font-size: .9rem; line-height: 1; background: #fff8e1; } /* 방 꾸미기 접기·펼치기: '우리집' 글자 옆 작은 삼각형 */
 #tools.on, #roomtools.on { display: flex; }
 #tools button, #roomtools button { font-size: 1.3rem; padding: .3rem 1rem; white-space: nowrap; }
 #roomtools button { background: #fff8e1; }
@@ -70,7 +70,8 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
-<div id="roomtools"><button id="tfold" aria-expanded="true">🎨</button><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
+<button id="tfold" aria-expanded="true">▲</button>
+<div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
 <div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button><button id="tall" hidden>☑ 전체</button><button id="tmulti">☑ 여러 개</button></div>
 <div id="msg" role="status"></div>
