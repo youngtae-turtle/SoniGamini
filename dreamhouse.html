@@ -22,6 +22,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #zoom button { width: 2.6rem; height: 2.6rem; font-size: 1.5rem; line-height: 1; padding: 0; font-weight: 700; }
 #tools, #roomtools { position: fixed; left: 50%; transform: translateX(-50%); display: none; gap: .5rem; }
 #roomtools { top: 3.4rem; }
+#roomtools #tfold { min-width: 0; width: 2rem; height: 2rem; padding: 0; font-size: .9rem; line-height: 1; align-self: center; } /* 접기·펼치기: 작은 삼각형만 */
 #tools.on, #roomtools.on { display: flex; }
 #tools button, #roomtools button { font-size: 1.3rem; padding: .3rem 1rem; white-space: nowrap; }
 #roomtools button { background: #fff8e1; }
@@ -638,8 +639,8 @@ function drawWeather(now) { // 화면 앞에 내리는 비·눈 (캠핑카 안�
   const dpr = devicePixelRatio || 1, w = innerWidth, h = innerHeight;
   g.save(); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (weather === 'rain') {
-    g.strokeStyle = night ? '#a5b4d4' : '#6f8fb8'; g.globalAlpha = .6; g.lineWidth = 1.6; g.beginPath();
-    for (let i = 0; i < 150; i++) { const x = (i * 137.5 + now * .12) % (w + 80) - 40, y = (i * 71.3 + now * (1 + i % 3 * .15)) % (h + 60) - 30; g.moveTo(x, y); g.lineTo(x - 4, y + 18); }
+    g.strokeStyle = night ? '#a5b4d4' : '#7f9cc0'; g.globalAlpha = .4; g.lineWidth = 1.1; g.beginPath(); // 보슬비: 드문드문, 짧고 가늘게, 천천히
+    for (let i = 0; i < 70; i++) { const x = (i * 137.5 + now * .03) % (w + 80) - 40, y = (i * 71.3 + now * (.35 + i % 3 * .06)) % (h + 60) - 30; g.moveTo(x, y); g.lineTo(x - 1.5, y + 9); }
     g.stroke();
   } else {
     g.fillStyle = '#ffffff'; g.globalAlpha = .9;
@@ -1198,7 +1199,7 @@ function showRoomTools() {
   const room = toolRoom();
   roomtools.classList.toggle('on', !!room);
   for (const b of ['twall', 'tlight', 'tcurtain']) document.getElementById(b).hidden = !room || roomFold;
-  const f = document.getElementById('tfold'); f.hidden = !room; f.textContent = roomFold ? '🎨 방 꾸미기 ▼' : '▲'; f.title = roomFold ? '벽지·조명·커튼 펼치기' : '접기'; f.setAttribute('aria-expanded', String(!roomFold));
+  const f = document.getElementById('tfold'); f.hidden = !room; f.textContent = roomFold ? '▼' : '▲'; f.title = roomFold ? '벽지·조명·커튼 펼치기' : '접기'; f.setAttribute('aria-expanded', String(!roomFold));
   document.getElementById('texit').hidden = !(zoomed && zoomed.inside);
 }
 function changeRoom(key) { // 누를 때마다 다음 것 (캠핑카 안은 나무 벽·캠핑 조명)
