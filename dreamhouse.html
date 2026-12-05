@@ -72,7 +72,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
 <div id="roomtools"><button id="tfold" aria-expanded="true">🎨</button><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
-<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button></div>
+<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button><button id="tall" hidden>☑ 전체</button><button id="tmulti">☑ 여러 개</button></div>
 <div id="msg" role="status"></div>
 <div id="shop"><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
 <script src="config.js"></script>
@@ -910,7 +910,7 @@ const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now);
   return { x1: p.x - 34 * CS, x2: p.x + 34 * CS, y1: p.y - 104 * CS, y2: p.y }; };
 
 // ===== 가구 상태 =====
-let items = [], sel = null, dirty = true;
+let items = [], sel = null, picked = null, dirty = true; // picked: 여러 개 고르기 중이면 고른 물건들
 const box = it => { const d = ITEMS[it.t], h = holderOf(it);
   if (h) { const q = heldAt(h); return { x1: q.x - d.w * HOLD / 2, x2: q.x + d.w * HOLD / 2, y1: q.y - d.h * HOLD, y2: q.y }; }
   return { x1: it.x - d.w / 2, x2: it.x + d.w / 2, y1: it.y - d.h, y2: it.y }; };
@@ -1009,6 +1009,7 @@ function applyHouse(house) {
   if (!house || drag || pending || falling.size) return; // 내가 움직이는 중이면 다음 번에
   items = (house.items || []).map(it => ({ ...it }));
   if (sel) { const was = sel; sel = items.find(it => it.id === sel.id) || null; if (sel) sel.openAt = was.openAt; showTools(); showCloset(); }
+  if (picked) { picked = picked.map(p => items.find(it => it.id === p.id)).filter(Boolean); showTools(); }
   for (const [id, p] of Object.entries(house.chars || {})) if (chars[id]) Object.assign(chars[id], p);
   buildChars(); showRoomTools(); // 잠옷을 갈아입었으면 다시 그림
   const rooms = house.rooms || {};
@@ -1120,7 +1121,7 @@ function render(now) {
   }
   const mw = pc() && pc().walk;
   if (mw) { const e = mw.pts[mw.pts.length - 1]; g.save(); g.globalAlpha = .6; g.fillStyle = '#e8590c'; g.beginPath(); g.ellipse(e.x, e.y - 3, 26, 8, 0, 0, 7); g.fill(); g.restore(); } // 가는 곳
-  if (sel) { const b = box(sel); g.save(); g.setLineDash([12, 8]); g.lineWidth = 4; g.strokeStyle = '#e8590c'; g.strokeRect(b.x1 - 8, b.y1 - 8, b.x2 - b.x1 + 16, b.y2 - b.y1 + 16); g.restore(); }
+  for (const it of picked || [sel]) if (it) { const b = box(it); g.save(); g.setLineDash([12, 8]); g.lineWidth = 4; g.strokeStyle = '#e8590c'; g.strokeRect(b.x1 - 8, b.y1 - 8, b.x2 - b.x1 + 16, b.y2 - b.y1 + 16); g.restore(); }
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.globalCompositeOperation = 'multiply'; // 종이 결
   if (night) { g.fillStyle = '#c4c9ec'; g.fillRect(0, 0, innerWidth, innerHeight); } // 밤: 온 세상이 살짝 푸르고 어둡게
   g.fillStyle = g.paper ||= g.createPattern(PAPER, 'repeat'); g.fillRect(0, 0, innerWidth, innerHeight); g.globalCompositeOperation = 'source-over';
@@ -1155,7 +1156,18 @@ const rollOver = it => { if (PETS[it.t] && !kennelOf(it)) { it.roll = performanc
 function select(it) { if (it && it.t === 'wardrobe' && it !== sel) it.openAt = performance.now(); if (it && it !== sel) rollOver(it); // 강아지·고양이는 누르면 발라당
   sel = it; showTools(); showCloset(); dirty = true; }
 function showTools() {
-  tools.classList.toggle('on', !!sel);
+  tools.classList.toggle('on', !!(sel || picked));
+  document.getElementById('tmulti').textContent = picked ? `✕ 그만 고르기 (${picked.length})` : '☑ 여러 개';
+  document.getElementById('tall').hidden = !picked;
+  if (picked) { // 여러 개: 한꺼번에 고정·해제·치우기만
+    for (const b of ['tcolor', 'tpet', 'tflip']) document.getElementById(b).style.display = 'none';
+    const all = picked.length && picked.every(it => it.k);
+    document.getElementById('tlock').textContent = all ? '🔓 모두 해제' : '📌 모두 고정';
+    document.getElementById('tdel').style.display = picked.some(it => !it.k) ? '' : 'none'; // 고정한 것은 치우지 않음
+    document.getElementById('tdel').textContent = '🗑 모두 치우기';
+    return;
+  }
+  document.getElementById('tdel').textContent = '🗑 치우기'; document.getElementById('tflip').style.display = '';
   if (!sel) return;
   document.getElementById('tcolor').style.display = ITEMS[sel.t].color ? '' : 'none';
   document.getElementById('tpet').style.display = PETS[sel.t] ? '' : 'none';
@@ -1188,8 +1200,15 @@ function dressUp(k, v, name) {
 document.getElementById('tpet').onclick = () => sel && rollOver(sel);
 document.getElementById('tcolor').onclick = () => { if (!sel) return; sel.c = (sel.c + 1) % COLORS.length; saveItem(sel); dirty = true; };
 document.getElementById('tflip').onclick = () => { if (!sel) return; sel.f = !sel.f; saveItem(sel); dirty = true; };
-document.getElementById('tlock').onclick = () => { if (!sel) return; sel.k = !sel.k; saveItem(sel); showTools(); toast(sel.k ? '고정했어요. 이제 안 움직여요' : '고정을 풀었어요'); };
-document.getElementById('tdel').onclick = () => { if (!sel) return; items = items.filter(i => i !== sel); falling.delete(sel); send({ op: 'remove', id: sel.id }); select(null); };
+const pick = it => { picked = picked.includes(it) ? picked.filter(p => p !== it) : [...picked, it]; showTools(); dirty = true; }; // 여러 개 고르기: 누를 때마다 넣었다 뺐다
+document.getElementById('tmulti').onclick = () => { picked = picked ? null : sel ? [sel] : []; sel = null; showTools(); showCloset(); dirty = true; if (picked) toast('물건을 누를 때마다 골라져요'); };
+document.getElementById('tall').onclick = () => { picked = items.filter(it => !holderOf(it)); showTools(); dirty = true; };
+document.getElementById('tlock').onclick = () => {
+  if (picked) { const k = !picked.every(it => it.k); for (const it of picked) if (it.k !== k) { it.k = k; saveItem(it); } showTools(); return toast(k ? `${picked.length}개를 고정했어요` : `${picked.length}개 고정을 풀었어요`); }
+  if (!sel) return; sel.k = !sel.k; saveItem(sel); showTools(); toast(sel.k ? '고정했어요. 이제 안 움직여요' : '고정을 풀었어요'); };
+document.getElementById('tdel').onclick = () => {
+  if (picked) { const gone = picked.filter(it => !it.k); items = items.filter(i => !gone.includes(i)); for (const it of gone) { falling.delete(it); send({ op: 'remove', id: it.id }); } picked = picked.filter(it => it.k); showTools(); dirty = true; return toast(`${gone.length}개를 치웠어요` + (picked.length ? ` (고정한 ${picked.length}개는 남겨요)` : '')); }
+  if (!sel) return; items = items.filter(i => i !== sel); falling.delete(sel); send({ op: 'remove', id: sel.id }); select(null); };
 
 // ===== 방에 들어가 있을 때: 벽지·조명 바꾸기 / 캠핑카 안: 나가기 =====
 // 벽지·조명·커튼: 캠핑카 안이면 거기, 아니면 내 캐릭터가 있는 방
@@ -1235,9 +1254,9 @@ function release() {
   if (!obj.t) { // 캐릭터: 누르면 손 흔들고 그 캐릭터를 조종
     if (!moved) obj.wave = performance.now() + 1800;
     else dropChar(obj);
-  } else if (!moved && !held) select(obj);
+  } else if (!moved && !held) picked ? pick(obj) : select(obj);
   else if (moved && isToy(obj) && mine && hits(box(obj), charBox(mine))) { pickUp(mine, obj); saveMe(mine); } // 장난감을 조종하는 캐릭터에 갖다 대도 안음
-  else { select(obj); drop(obj, () => saveItem(obj)); }
+  else { if (!picked) select(obj); drop(obj, () => saveItem(obj)); }
   dirty = true;
 }
 cv.addEventListener('pointerdown', e => {
@@ -1275,7 +1294,7 @@ const up = e => {
   if (pinch) { if (pointers.size < 2) pinch = null; return; }
   if (drag && !drag.moved || pan && !pan.moved) tapped(e);
   if (drag) release();
-  else if (pan && !pan.moved) select(pan.it || null);
+  else if (pan && !pan.moved) picked ? pan.it && pick(pan.it) : select(pan.it || null);
   pan = null;
 };
 cv.addEventListener('pointerup', up);
