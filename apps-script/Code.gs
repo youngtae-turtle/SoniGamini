@@ -276,7 +276,7 @@ const HOUSE_ITEMS = ['bed', 'sofa', 'armchair', 'table', 'chair', 'desk', 'shelf
   'fridge', 'stove', 'counter', 'bathtub', 'toilet', 'basin', 'rug', 'frame', 'clock', 'mirror', 'teddy', 'cat', 'dog', 'piano', 'lounger', 'parasol', 'cake', 'laptop', 'slide', 'sandbox', 'bench', 'doghouse',
   'tent', 'campfire', 'hammock', 'campchair', 'lantern', 'cooler', 'firewood', 'grill', 'bike',
   'bunny', 'doll', 'dino', 'ball', 'robot', 'toycar', 'blocks', 'duck', 'rocket', 'drum'];
-const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '방4', '캠핑카 안'], HOUSE_WALLPAPERS = 10, HOUSE_LIGHTS = 5, HOUSE_CURTAINS = 5;
+const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '방4', '별채', '캠핑카 안'], HOUSE_WALLPAPERS = 10, HOUSE_LIGHTS = 5, HOUSE_CURTAINS = 5;
 const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 300;
 const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
 const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
