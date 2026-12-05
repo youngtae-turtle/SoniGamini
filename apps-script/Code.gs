@@ -364,15 +364,15 @@ function summarize_(text) {
   return out.length > 200 ? out.slice(0, 199) + '…' : out;
 }
 
-// 가족 뉴스: 매주 일요일 아침 7시(한국 시간)에 지난 일주일(일~토) 기록을 정리한 '호'가 나옴.
-// 일요일 7시 이후 누군가 처음 열 때 만들어 'SoniGamini' 폴더 JSON 에 보관 { '호 날짜(일요일)': {...} }, 최근 12주치
-const FAMILY_NEWS_WEEKS = 12, FAMILY_NEWS_V = 1; // V: 정리 방식을 고치면 올림 → 이번 주 호를 다시 만듦
+// 가족 뉴스: 매주 일요일 오전 10시(한국 시간)에 지난 일주일(일~토) 일상·달력·D-Day·여행 기록을 기사로 정리한 '호'가 나옴.
+// 일요일 10시 이후 누군가 처음 열 때 만들어 'SoniGamini' 폴더 JSON 에 보관 { '호 날짜(일요일)': {...} }, 최근 12주치
+const FAMILY_NEWS_WEEKS = 12, FAMILY_NEWS_V = 2, FAMILY_NEWS_HOUR = 10; // V: 정리 방식을 고치면 올림 → 이번 주 호를 다시 만듦
 const familyNewsFile_ = () => jsonFile_('FAMILY_NEWS_FILE_ID', '곰김중무-가족뉴스.json', '{}');
 const ymdAdd_ = (ymd, days) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
-// 지금 기준으로 가장 최근에 나온 호의 날짜 (일요일 7시가 지난 일요일)
+// 지금 기준으로 가장 최근에 나온 호의 날짜 (오전 10시가 지난 일요일)
 function familyIssueDate_(ms) {
   const k = new Date(ms + 9 * 3600e3); // 한국 시간을 UTC 칸에 놓고 계산
-  const back = k.getUTCDay() === 0 && k.getUTCHours() < 7 ? 7 : k.getUTCDay();
+  const back = k.getUTCDay() === 0 && k.getUTCHours() < FAMILY_NEWS_HOUR ? 7 : k.getUTCDay();
   return ymdAdd_(k.toISOString().slice(0, 10), -back);
 }
 function familyNews_() {
@@ -400,7 +400,7 @@ function buildFamilyIssue_(issue) {
   const weekPosts = posts.filter(p => inWeek(kstDay(p.created))).sort((a, b) => a.created - b.created)
     .map(p => { add(p.user); (p.comments || []).forEach(c => add(c.user, .5)); return { id: p.id, who: name(p.user), date: kstDay(p.created), caption: p.caption, comments: (p.comments || []).length }; });
   const weekTrips = trips.filter(t => (t.start <= to && t.end >= from) || inWeek(kstDay(t.created)))
-    .map(t => { add(t.user); return { id: t.id, title: t.title, place: t.place, start: t.start, end: t.end, photos: t.photos.length, members: t.members.map(name) }; });
+    .map(t => { add(t.user); return { id: t.id, title: t.title, place: t.place, start: t.start, end: t.end, photos: t.photos.length, members: t.members.map(name), story: t.story || ((t.days || []).find(d => d.story) || {}).story || '' }; });
   const birthdaysIn = (a, b) => MEMBERS.filter(id => profiles[id] && profiles[id].birth).flatMap(id => {
     const md = profiles[id].birth.slice(5);
     return [a, b].map(x => `${x.slice(0, 4)}-${md}`).filter((d, i, arr) => arr.indexOf(d) === i && d >= a && d <= b).map(date => ({ date, who: name(id) }));
@@ -411,13 +411,54 @@ function buildFamilyIssue_(issue) {
     trips: trips.filter(t => t.start >= issue && t.start <= nextTo).map(t => ({ id: t.id, title: t.title, place: t.place, start: t.start, end: t.end })),
   };
   const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-  const bits = [weekPosts.length && `일상 사진 ${weekPosts.length}장`, weekEvents.length && `할 일 ${weekEvents.length}개`, weekTrips.length && `여행 ${weekTrips.length}번`].filter(Boolean);
+  const birthdays = birthdaysIn(from, to);
+  const ddays = events.filter(e => e.dday && e.date > to).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2)
+    .map(e => ({ text: e.text, who: name(e.who), days: Math.round((new Date(`${e.date}T00:00:00Z`) - new Date(`${issue}T00:00:00Z`)) / 864e5) }));
+  const articles = familyArticles_({ posts: weekPosts, events: weekEvents, trips: weekTrips, birthdays, ddays, champion: top ? name(top[0]) : '' });
   return {
     v: FAMILY_NEWS_V, issue, from, to, made: Date.now(),
-    headline: bits.length ? `지난주 우리 가족은 ${bits.join(', ')}을 기록했어요!` : '지난주는 조용히 쉬어 가는 한 주였어요. 이번 주엔 일상을 함께 남겨 봐요!',
-    champion: top ? name(top[0]) : '',
-    events: weekEvents, posts: weekPosts, trips: weekTrips, birthdays: birthdaysIn(from, to), next,
+    headline: articles.length ? articles[0].title : '[조용한 한 주] 기록 없이 지나간 일주일… "이번 주엔 일상을 함께 남겨요"',
+    champion: top ? name(top[0]) : '', articles,
+    events: weekEvents, posts: weekPosts, trips: weekTrips, birthdays, next,
   };
+}
+// 받침이 있으면 앞 글자, 없으면 뒤 글자 (은/는, 이/가, 을/를, 과/와). 한글이 아니면 뒤 글자
+const josa_ = (w, pair) => { const c = String(w).charCodeAt(String(w).length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? pair[0] : pair[1]); };
+const quote_ = (t, n = 40) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const WEEKDAY_ = ['일', '월', '화', '수', '목', '금', '토'];
+const dayName_ = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}월 ${d}일(${WEEKDAY_[new Date(`${ymd}T00:00:00Z`).getUTCDay()]})`; };
+// 지난주 기록을 살펴 기사로: 중요한 것부터 (여행 → 생일 → D-Day → 일상 → 달력 → 기록왕). 맨 앞 기사 제목이 1면 헤드라인
+function familyArticles_({ posts, events, trips, birthdays, ddays, champion }) {
+  const out = [], add = (tag, title, body) => out.push({ tag, title, body });
+  for (const t of trips) {
+    const who = t.members.length > 1 ? `${t.members.join('·')} 등 ${t.members.length}명` : t.members[0] || '가족', where = t.place ? `${t.place}에서` : '';
+    add('여행', `[여행] ${t.place ? `${quote_(t.place, 14)}에 간 ` : ''}가족, '${quote_(t.title, 24)}' 여행 다녀와`,
+      `${josa_(who, '이가')} ${dayName_(t.start)}${t.end !== t.start ? `부터 ${dayName_(t.end)}까지` : ''} ${where} '${quote_(t.title, 30)}' 여행을 다녀왔다.` +
+      (t.photos ? ` 이번 여행에서 남긴 사진은 모두 ${t.photos}장으로, 가족들의 즐거운 표정이 고스란히 담긴 것으로 알려졌다.` : '') +
+      (t.story ? ` 여행기에는 "${quote_(t.story, 60)}"라는 소감이 적혀 있었다.` : ' 자세한 여행 이야기는 여행기록에서 확인할 수 있다.'));
+  }
+  for (const b of birthdays) add('생일', `[축하] ${b.who} 생일 맞아… "축하해!" 가족 축하 이어져`, `${dayName_(b.date)}은 ${b.who}의 생일이었다. 가족들은 한마음으로 ${josa_(b.who, '을를')} 축하하며 뜻깊은 하루를 보낸 것으로 전해졌다.`);
+  const hit = events.filter(e => e.dday);
+  for (const e of hit) add('D-Day', `[D-Day] 손꼽아 기다린 '${quote_(e.text, 20)}', 드디어 그날`, `${josa_(e.who, '이가')} D-Day로 정해 두고 기다려 온 '${quote_(e.text, 30)}' 날이 ${dayName_(e.date)} 마침내 찾아왔다. 오랜 기다림 끝에 맞은 날인 만큼 가족들의 관심이 집중됐다.`);
+  if (ddays.length) add('D-Day', `[카운트다운] '${quote_(ddays[0].text, 20)}' D-${ddays[0].days}… 기대감 커져`,
+    ddays.map(d => `${josa_(d.who, '이가')} 기다리는 '${quote_(d.text, 30)}'까지는 이제 ${d.days}일 남았다.`).join(' ') + ' 가족들의 기대감도 점점 높아지고 있다.');
+  if (posts.length) {
+    const by = {}; posts.forEach(p => { by[p.who] = (by[p.who] || 0) + 1; });
+    const [best, n] = Object.entries(by).sort((a, b) => b[1] - a[1])[0], hot = posts.slice().sort((a, b) => b.comments - a.comments)[0];
+    add('일상', `[일상] 한 주간 사진 ${posts.length}장… 가장 부지런한 기록은 ${best}`,
+      `지난주 일상기록에는 모두 ${posts.length}장의 사진이 올라왔다. ${Object.keys(by).length}명의 가족이 일상을 나눴고, 그중 ${josa_(best, '이가')} ${n}장으로 가장 활발하게 기록을 남겼다.` +
+      (hot.comments ? ` 특히 ${hot.who}의 "${quote_(hot.caption || '사진', 30)}" 게시물에는 댓글 ${hot.comments}개가 달리며 가장 큰 관심을 모았다.` : hot.caption ? ` ${josa_(hot.who, '은는')} "${quote_(hot.caption, 30)}"라는 글과 함께 사진을 올렸다.` : ''));
+  }
+  const plain = events.filter(e => !e.dday);
+  if (plain.length) {
+    const per = {}; plain.forEach(e => { per[e.date] = (per[e.date] || 0) + 1; });
+    const [busy, k] = Object.entries(per).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
+    add('달력', `[생활] 지난주 일정 ${plain.length}건… 가장 바빴던 날은 ${dayName_(busy)}`,
+      `가족 달력에는 지난 한 주 동안 ${plain.length}건의 일정이 기록됐다. ${plain.slice(0, 3).map(e => `'${quote_(e.text, 16)}'`).join(', ')} 등이 이어졌으며,` +
+      (k > 1 ? ` 특히 ${dayName_(busy)}에는 일정이 ${k}건이나 몰려 가장 바쁜 하루를 보냈다.` : ' 하루에 한 건씩 차분하게 일정을 소화했다.'));
+  }
+  if (champion && out.length) add('기록왕', `[인물] 이번 주 기록왕은 ${champion}`, `지난주 일상·달력·여행 기록을 가장 많이 남긴 가족은 ${josa_(champion, ['이었다', '였다'])}. 꾸준한 기록 덕분에 가족 신문도 한층 풍성해졌다는 평가다.`);
+  return out;
 }
 
 function loadHolidays_() {
