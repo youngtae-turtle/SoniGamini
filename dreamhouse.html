@@ -39,6 +39,11 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #closet .row button { flex: none; font-size: 1.05rem; padding: .05rem .7rem; background: #fff8e1; }
 #closet .row button.on { background: #FFD43B; font-weight: 700; }
 #home { position: fixed; top: 3.75rem; left: .75rem; z-index: 50; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.3rem; text-decoration: none; background: #fff; border: 2px solid #4a3b2a; border-radius: 50%; } /* ← (게임 목록) 바로 아래 */
+#who { position: fixed; top: 7rem; left: .55rem; z-index: 50; display: flex; flex-direction: column; gap: .2rem; align-items: center; } /* 가족 아이콘: 누르면 그 캐릭터로 */
+#who button { width: 2.6rem; height: 2.6rem; padding: 0; overflow: hidden; border-radius: 50%; background: #fff; position: relative; }
+#who span { font: 700 .8rem/1 Gaegu, sans-serif; color: #4a3b2a; text-shadow: 0 0 3px #fff, 0 0 3px #fff; margin-bottom: .2rem; pointer-events: none; }
+#who button.on { border: 3px solid #e8590c; background: #FFE8CC; box-shadow: 0 0 0 3px #ffd8a8; }
+#who img { position: absolute; left: 50%; top: -2.1rem; width: 150%; transform: translateX(-50%); pointer-events: none; }
 #map { position: fixed; inset: 0; z-index: 60; background: #b5e3a8; }
 #map[hidden] { display: none; }
 #mapcv { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -55,6 +60,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <canvas id="world" aria-label="우리집: 가구를 끌어다 놓아 집을 꾸며요"></canvas>
 <h1>우리집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
+<div id="who" aria-label="가족 캐릭터 고르기"></div>
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
@@ -630,7 +636,7 @@ function drawRailing() { // 옥상 난간: 물건 앞쪽에
 // ===== 캐릭터: 각자 꾸민 캐릭터(대두·졸라맨)를 자세별 그림으로. 얼굴은 프로필 설정대로 사진 또는 그린 얼굴 =====
 const CS = 1.4, FOOT = 110; // 캐릭터 1단위 = 1.4px, 발바닥 높이 110단위
 const sprites = {}, chars = {};
-// 조종하는 캐릭터: 처음엔 내 캐릭터, 다른 가족 캐릭터를 누르면 그 캐릭터 (두 번 눌러 걷기·화면 따라가기·방 버튼이 이 캐릭터 기준)
+// 조종하는 캐릭터: 처음엔 내 캐릭터, 왼쪽 가족 아이콘을 누르면 그 캐릭터 (두 번 눌러 걷기·화면 따라가기·방 버튼이 이 캐릭터 기준)
 let ctrl = me();
 const pc = () => chars[ctrl] || chars[me()];
 let charStyle = localStorage.getItem('house:style') === 'flat' ? 'flat' : 'sd', lastProfiles = {};
@@ -645,6 +651,26 @@ const CLOSET = {
 };
 const PJ = { top: charStyle => charStyle === 'sd' ? 'tshirt' : 'longsleeve', topColor: '#bfdcff', bottom: 'pants', bottomColor: '#bfdcff', bag: 'none', item: 'none', hat: 'none', glasses: 'none' };
 const SWIMSUIT = { dad: '#1c7ed6', mom: '#e64980', daughter1: '#ff6b6b', daughter2: '#fab005' };
+const whoBox = document.getElementById('who');
+function showWho() { // 가족 아이콘: 캐릭터 얼굴 그림, 조종 중이면 주황 테두리
+  for (const [id] of MEMBERS) {
+    let b = whoBox.querySelector(`[data-id="${id}"]`);
+    if (!b) { b = Object.assign(document.createElement('button'), { title: memberName(id), ariaLabel: `${memberName(id)} 캐릭터로 가기` }); b.dataset.id = id; b.append(document.createElement('img')); b.onclick = () => goTo(id); whoBox.append(b, Object.assign(document.createElement('span'), { textContent: memberName(id) })); }
+    const src = sprites[id] && sprites[id].stand.src;
+    if (src && b.firstChild.src !== src) b.firstChild.src = src;
+    b.classList.toggle('on', id === ctrl);
+  }
+}
+function goTo(id) { // 그 캐릭터를 조종하고 화면을 그리로
+  const ch = chars[id]; if (!ch) return;
+  ctrl = id; showWho(); showRoomTools(); dirty = true;
+  const p = charPose(ch, performance.now());
+  if (p.y > INT.top) return enter(INT);
+  zoomed = null; showRoomTools();
+  const ts = Math.max(s, fitS() * 2.2);
+  flyTo(ts, innerWidth / 2 - p.x * ts, viewH() / 2 - (p.y - 90) * ts);
+  toast(`${memberName(id)} 조종 중 · 두 번 누르면 거기로 가요`);
+}
 function buildChars(profiles = lastProfiles) {
   lastProfiles = profiles;
   MEMBERS.forEach(([id], i) => {
@@ -661,6 +687,7 @@ function buildChars(profiles = lastProfiles) {
     const sw = { ...look, top: 'tank', topColor: SWIMSUIT[id], bottom: 'shorts', bottomColor: SWIMSUIT[id], bag: 'none', item: 'none', hat: 'none', glasses: 'none' }; // 수영복
     sprites[id].swim = [0, 1, 2, 3, 4, 5].map(i => snap('swim', i * Math.PI / 3, sw)); sprites[id].kick = [0, 1, 2, 3, 4, 5].map(i => snap('kick', i * Math.PI / 3, sw));
   });
+  showWho();
 }
 // 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
 // 캐릭터 위치가 그 물건의 앉는 높이와 같으면 쓰는 중 (서버엔 위치만 저장되니 다른 가족 화면에도 똑같이 보임)
@@ -1115,7 +1142,7 @@ function release() {
   const { obj, moved, held } = drag; drag = null;
   const mine = pc();
   if (!obj.t) { // 캐릭터: 누르면 손 흔들고 그 캐릭터를 조종
-    if (!moved) { obj.wave = performance.now() + 1800; if (obj !== pc()) { ctrl = obj.id; showRoomTools(); toast(`${memberName(obj.id)} 조종 중 · 두 번 누르면 거기로 가요`); } }
+    if (!moved) obj.wave = performance.now() + 1800;
     else dropChar(obj);
   } else if (!moved && !held) select(obj);
   else if (moved && isToy(obj) && mine && hits(box(obj), charBox(mine))) { pickUp(mine, obj); saveMe(mine); } // 장난감을 조종하는 캐릭터에 갖다 대도 안음
