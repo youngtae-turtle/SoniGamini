@@ -1236,33 +1236,72 @@ for (const [t, d] of Object.entries(ITEMS)) {
 showCat(CATS[0]);
 setFold(localStorage.getItem('house:shop') === 'closed');
 
-// ===== 배경음악: 힐링 피아노 3곡 (소리를 직접 만들어 연주, 파일 없음). 🎵 를 누를 때마다 곡1 → 곡2 → 곡3 → 끔
-// 브라우저는 처음 터치한 뒤에야 소리를 냄
-const TRACKS = [
-  { name: '햇살 정원', beat: .44, arp: [0, 2, 1, 3, 4, 3, 2, 1], chords: [[48, 55, 64, 67, 72], [45, 52, 60, 64, 69], [41, 48, 57, 60, 65], [43, 50, 59, 62, 67]],
-    mel: [79, 0, 0, 76, 0, 77, 79, 0, 81, 0, 0, 79, 0, 76, 0, 0, 77, 0, 0, 76, 0, 74, 72, 0, 74, 0, 0, 71, 0, 74, 0, 0] },
-  { name: '잔잔한 호수', beat: .5, arp: [0, 2, 3, 4, 3, 2, 1, 2], chords: [[41, 48, 57, 60, 64], [40, 47, 55, 59, 62], [38, 45, 53, 57, 60], [36, 43, 52, 55, 59]],
-    mel: [72, 0, 0, 69, 0, 0, 67, 0, 71, 0, 0, 67, 0, 64, 0, 0, 69, 0, 0, 65, 0, 62, 0, 0, 64, 0, 0, 0, 67, 0, 0, 0] },
-  { name: '별빛 자장가', beat: .46, arp: [0, 2, 3, 4, 3, 2], chords: [[43, 50, 59, 62, 67], [40, 47, 55, 59, 64], [36, 43, 52, 55, 60], [38, 45, 54, 57, 62]],
-    mel: [71, 0, 0, 74, 0, 0, 71, 0, 0, 67, 0, 0, 69, 0, 0, 67, 0, 64, 66, 0, 0, 0, 0, 0] },
+// ===== 배경음악: 지브리 느낌의 창작곡 3곡 (지브리 원곡은 저작권이 있어 쓰지 않음). 소리는 직접 만들어 연주, 파일 없음
+// 피아노(배음 여섯 겹·밝았다 부드러워지는 필터) + 현악 패드 + 플루트, 홀 같은 울림(컨볼버 리버브). 🎵 를 누를 때마다 곡1 → 곡2 → 곡3 → 끔
+// 브라우저는 처음 터치한 뒤에야 소리를 냄. 마디: [화음(맨 앞이 베이스), 멜로디 [[음, 박], ...]] (음 0 = 쉼)
+const TRACKS = (() => { // 화음 이름은 이 안에서만 (집 치수 C2·F2 와 겹치지 않게)
+const F_ = [41, 57, 60, 65], CE = [40, 55, 60, 64], Dm = [38, 57, 62, 65], Bb = [34, 58, 62, 65], Gm = [43, 58, 62, 67], C_ = [36, 55, 60, 64], Am = [45, 57, 60, 64], FA = [45, 57, 60, 65], C7 = [36, 55, 58, 64];
+const C2 = [36, 55, 60, 64], GB = [35, 55, 59, 62], Am2 = [33, 57, 60, 64], EmG = [31, 55, 59, 64], F2 = [29, 57, 60, 65], CE2 = [28, 55, 60, 64], Dm7 = [26, 57, 60, 65], G2 = [31, 55, 59, 62], E7 = [32, 56, 59, 62], CG = [31, 55, 60, 64], Fm = [29, 56, 60, 65], G7 = [31, 53, 59, 62];
+const G3 = [31, 55, 59, 62], DF = [30, 54, 57, 62], Em3 = [28, 55, 59, 64], BmD = [26, 54, 59, 62], C3 = [36, 55, 60, 64], GB3 = [35, 55, 59, 62], Am3 = [33, 57, 60, 64], D3 = [26, 54, 57, 62], B7 = [27, 54, 59, 63], GD = [26, 55, 59, 62], Cm = [36, 55, 60, 63], D7 = [26, 54, 57, 60];
+return [
+  { name: '바람 언덕', bpm: 84, meter: 3, lead: 'piano', bars: [ // 바람 부는 언덕의 왈츠 (바장조)
+    [F_, [[72, 2], [69, 1]]], [CE, [[67, 1], [69, 1], [72, 1]]], [Dm, [[74, 2], [72, 1]]], [Bb, [[70, 1.5], [69, .5], [67, 1]]],
+    [Gm, [[67, 2], [70, 1]]], [C_, [[72, 1], [74, 1], [76, 1]]], [F_, [[77, 2], [76, 1]]], [C_, [[74, 3]]],
+    [Dm, [[77, 2], [74, 1]]], [Am, [[76, 2], [72, 1]]], [Bb, [[74, 1], [72, 1], [70, 1]]], [FA, [[69, 2], [72, 1]]],
+    [Gm, [[70, 1], [69, 1], [67, 1]]], [C7, [[70, 2], [67, 1]]], [F_, [[65, 3]]], [F_, [[0, 3]]]] },
+  { name: '숲속 오후', bpm: 72, meter: 4, lead: 'piano', bars: [ // 나뭇잎 사이 햇살 (다장조, 셋째 줄에 버금딸림 단화음)
+    [C2, [[76, 2], [74, 1], [72, 1]]], [GB, [[74, 3], [67, 1]]], [Am2, [[72, 1.5], [71, .5], [72, 1], [76, 1]]], [EmG, [[79, 4]]],
+    [F2, [[81, 2], [79, 1], [77, 1]]], [CE2, [[76, 2], [72, 2]]], [Dm7, [[74, 1], [76, 1], [77, 1], [74, 1]]], [G2, [[71, 3], [0, 1]]],
+    [C2, [[76, 2], [79, 2]]], [E7, [[83, 2], [80, 1], [76, 1]]], [Am2, [[81, 3], [76, 1]]], [CG, [[79, 2], [76, 1], [74, 1]]],
+    [F2, [[77, 1.5], [76, .5], [74, 1], [72, 1]]], [Fm, [[72, 2], [68, 2]]], [C2, [[67, 1], [72, 1], [76, 1], [74, 1]]], [G7, [[72, 4]]]] },
+  { name: '별빛 마을', bpm: 66, meter: 3, lead: 'flute', bars: [ // 밤 마을의 자장가 (사장조, 플루트)
+    [G3, [[74, 2], [71, 1]]], [DF, [[69, 2], [74, 1]]], [Em3, [[76, 1], [74, 1], [71, 1]]], [BmD, [[74, 3]]],
+    [C3, [[76, 2], [79, 1]]], [GB3, [[79, 1], [74, 1], [71, 1]]], [Am3, [[72, 1], [71, 1], [69, 1]]], [D3, [[66, 2], [69, 1]]],
+    [G3, [[71, 2], [74, 1]]], [B7, [[78, 2], [75, 1]]], [Em3, [[76, 2], [79, 1]]], [GD, [[83, 2], [81, 1]]],
+    [C3, [[79, 1], [76, 1], [72, 1]]], [Cm, [[75, 2], [72, 1]]], [G3, [[71, 1], [74, 1], [79, 1]]], [D7, [[78, 3]]]] },
 ];
-const savedTrack = localStorage.getItem('house:music');
+})();
+const savedTrack = localStorage.getItem('house:music'), MUSIC_VOL = .32;
 const music = { track: savedTrack === 'off' ? -1 : Math.max(0, Math.min(TRACKS.length - 1, +savedTrack || 0)), ac: null, step: 0, next: 0 }, musicBtn = document.getElementById('zmusic');
-function pianoNote(m, t, v, len, ac = music.ac, outs = [music.out, music.echo]) {
-  const f = 440 * 2 ** ((m - 69) / 12), env = ac.createGain();
-  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + .012); env.gain.exponentialRampToValueAtTime(.0001, t + len);
-  for (const [type, k, a] of [['triangle', 1, 1], ['sine', 2, .3], ['sine', 3, .08]]) { // 배음을 겹쳐 부드러운 피아노처럼
-    const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = f * k; og.gain.value = a;
-    o.connect(og).connect(env); o.start(t); o.stop(t + len);
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+function voiceOut(ac, outs, node, m) { // 높은 음은 살짝 오른쪽, 낮은 음은 왼쪽
+  if (ac.createStereoPanner) { const pn = ac.createStereoPanner(); pn.pan.value = Math.max(-.5, Math.min(.5, (m - 64) / 40)); node.connect(pn); node = pn; }
+  for (const o of outs) node.connect(o);
+}
+function pianoNote(m, t, v, len, ac = music.ac, outs = [music.out, music.rev]) {
+  const f = hz(m), lp = ac.createBiquadFilter(), env = ac.createGain();
+  lp.type = 'lowpass'; lp.Q.value = .4; lp.frequency.setValueAtTime(Math.min(14000, f * 10), t); lp.frequency.exponentialRampToValueAtTime(Math.max(500, f * 2.5), t + Math.min(1.5, len)); // 치는 순간 밝고 점점 부드럽게
+  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + .005); env.gain.exponentialRampToValueAtTime(v * .4, t + .3); env.gain.exponentialRampToValueAtTime(.0001, t + len);
+  [[1, 1], [2, .5], [3, .26], [4, .14], [5, .07], [6, .04]].forEach(([k, a]) => { // 배음마다 조금씩 높게(현의 비조화성), 높은 배음일수록 빨리 사라짐
+    const o = ac.createOscillator(), og = ac.createGain(); o.frequency.value = f * k * (1 + .00035 * k * k); if (k === 1) o.detune.value = 2;
+    og.gain.setValueAtTime(a, t); og.gain.exponentialRampToValueAtTime(a * .001, t + len / Math.sqrt(k));
+    o.connect(og).connect(lp); o.start(t); o.stop(t + len + .05);
+  });
+  lp.connect(env); voiceOut(ac, outs, env, m);
+}
+function strings(ms, t, dur, v) { // 현악 패드: 살짝 어긋난 톱니파 둘 → 부드러운 필터, 천천히 커졌다 사라짐
+  const ac = music.ac;
+  for (const m of ms) {
+    const lp = ac.createBiquadFilter(), env = ac.createGain(); lp.type = 'lowpass'; lp.frequency.value = 1100;
+    env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + Math.min(1, dur * .4)); env.gain.setValueAtTime(v, t + dur * .75); env.gain.linearRampToValueAtTime(0, t + dur + .6);
+    for (const d of [-8, 8]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = hz(m); o.detune.value = d; o.connect(lp); o.start(t); o.stop(t + dur + .7); }
+    lp.connect(env); voiceOut(ac, [music.out, music.rev], env, m);
   }
-  for (const o of outs) env.connect(o);
+}
+function flute(m, t, dur, v) { // 플루트: 부드러운 사인파 + 숨소리 같은 배음, 뒤에 떨림(비브라토)
+  const ac = music.ac, env = ac.createGain(), o = ac.createOscillator(), o2 = ac.createOscillator(), g2 = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  o.frequency.value = o2.frequency.value = hz(m); o2.type = 'triangle'; o2.frequency.value = hz(m) * 2; g2.gain.value = .12;
+  lfo.frequency.value = 5.2; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(hz(m) * .006, t + .4); lfo.connect(lg); lg.connect(o.frequency);
+  env.gain.setValueAtTime(0, t); env.gain.linearRampToValueAtTime(v, t + .09); env.gain.setValueAtTime(v * .85, t + Math.max(.1, dur - .1)); env.gain.linearRampToValueAtTime(0, t + dur + .25);
+  o.connect(env); o2.connect(g2).connect(env); voiceOut(ac, [music.out, music.rev], env, m);
+  for (const x of [o, o2, lfo]) { x.start(t); x.stop(t + dur + .3); }
 }
 // 피아노 치기: '작은 별' (오른손 멜로디 + 두 박마다 왼손 베이스). 치는 동안 배경음악은 작게
 const STAR = [60, 60, 67, 67, 69, 69, 67, 0, 65, 65, 64, 64, 62, 62, 60, 0, 67, 67, 65, 65, 64, 64, 62, 0, 67, 67, 65, 65, 64, 64, 62, 0];
 const STAR_BASS = [48, 48, 53, 48, 53, 48, 55, 48, 48, 53, 48, 55, 48, 53, 48, 55];
 let pianoStep = 0, pianoNext = 0;
 function playPiano(on) {
-  if (music.out) music.out.gain.value = on ? .04 : .2;
+  if (music.out) music.out.gain.value = on ? .05 : MUSIC_VOL;
   if (!on || !fx || fx.state !== 'running') return;
   if (pianoNext < fx.currentTime) pianoNext = fx.currentTime + .05;
   while (pianoNext < fx.currentTime + .4) {
@@ -1272,14 +1311,18 @@ function playPiano(on) {
     pianoNext += .42;
   }
 }
-function playMusic() {
+function playMusic() { // 한 마디씩 미리 예약: 현악 패드 + 왼손 반주(왈츠는 쿵-짝-짝, 4박은 펼친화음) + 멜로디
   const ac = music.ac, tr = TRACKS[music.track]; if (!tr) return;
-  const per = tr.arp.length, len = per * tr.chords.length;
-  while (music.next < ac.currentTime + .6) {
-    const i = music.step % len, chord = tr.chords[Math.floor(i / per)], t = music.next;
-    pianoNote(chord[tr.arp[i % per]], t, i % per ? .14 : .24, 2.4);
-    if (tr.mel[i % tr.mel.length]) pianoNote(tr.mel[i % tr.mel.length], t, .26, 2.8);
-    music.step++; music.next += tr.beat;
+  const beat = 60 / tr.bpm, barLen = tr.meter * beat;
+  if (music.next < ac.currentTime) music.next = ac.currentTime + .1;
+  while (music.next < ac.currentTime + 1.2) {
+    const [[bass, ...up], mel] = tr.bars[music.step % tr.bars.length], t0 = music.next;
+    strings(up, t0, barLen, .016);
+    if (tr.meter === 3) { pianoNote(bass, t0, .2, 2.8); pianoNote(bass + 12, t0, .1, 2.4); for (const b of [1, 2]) for (const m of up) pianoNote(m, t0 + b * beat, .05, 1.3); }
+    else { const tones = [bass, bass + 12, ...up, up[0] + 12]; [0, 2, 3, 4, 5, 4, 3, 2].forEach((k, i) => pianoNote(tones[k], t0 + i * beat / 2, i ? .06 : .16, 2.4)); }
+    let t = t0;
+    for (const [m, d] of mel) { if (m) tr.lead === 'flute' ? flute(m, t, d * beat, .11) : pianoNote(m, t, .2, Math.max(1.8, d * beat * 1.5)); t += d * beat; }
+    music.step++; music.next += barLen;
   }
 }
 function setMusic(track) {
@@ -1290,10 +1333,11 @@ function setMusic(track) {
   if (on && !document.hidden) {
     if (!music.ac) {
       const ac = music.ac = new AudioContext();
-      music.out = ac.createGain(); music.out.gain.value = .2; music.out.connect(ac.destination);
-      const delay = ac.createDelay(), fb = ac.createGain(), wet = ac.createGain(); // 은은한 울림
-      delay.delayTime.value = .33; fb.gain.value = .32; wet.gain.value = .22;
-      music.echo = delay; delay.connect(fb).connect(delay); delay.connect(wet).connect(music.out);
+      const comp = ac.createDynamicsCompressor(); comp.connect(ac.destination); // 갑자기 커지지 않게
+      music.out = ac.createGain(); music.out.gain.value = MUSIC_VOL; music.out.connect(comp);
+      const rev = ac.createConvolver(), n = ac.sampleRate * 2.8, ir = ac.createBuffer(2, n, ac.sampleRate); // 홀 울림: 점점 사라지는 잡음으로 만든 잔향
+      for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.5; }
+      rev.buffer = ir; music.rev = ac.createGain(); music.rev.gain.value = .32; music.rev.connect(rev); rev.connect(music.out);
       setInterval(() => music.ac.state === 'running' && playMusic(), 150);
     }
     music.ac.resume(); music.next = Math.max(music.next, music.ac.currentTime + .05);
