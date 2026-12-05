@@ -249,7 +249,7 @@ function readJson_(fileFn, cacheKey, empty) {
   const cache = CacheService.getScriptCache(), hit = cache.get(cacheKey);
   if (hit) return JSON.parse(hit);
   // 캐시는 잠금을 쥐고 읽은 내용으로만 채움: 잠금 없이 읽은 옛 내용이 저장 직후 캐시에 들어가면
-  // 6시간 동안 옛 모습이 보임 (꿈집에서 고정한 가구가 풀려 보이던 문제)
+  // 6시간 동안 옛 모습이 보임 (우리집에서 고정한 가구가 풀려 보이던 문제)
   const lock = LockService.getScriptLock(), held = lock.hasLock(), mine = !held && lock.tryLock(5000);
   try {
     const text = fileFn().getBlob().getDataAsString() || empty;
@@ -269,7 +269,7 @@ const loadEvents_ = () => readJson_(eventFile_, 'json:events', '[]');
 const saveProfiles_ = all => writeJson_(profileFile_, 'json:profiles', all);
 const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 
-// 꿈집: 가족이 같이 꾸미는 집 하나. { items: [{ id, t 종류, x, y 바닥 가운데, f 뒤집힘, c 색 번호 }], chars: { 아이디: { x, y } }, rooms: { 방 이름: { wp 벽지, light 조명 } } }
+// 우리집: 가족이 같이 꾸미는 집 하나. { items: [{ id, t 종류, x, y 바닥 가운데, f 뒤집힘, c 색 번호 }], chars: { 아이디: { x, y } }, rooms: { 방 이름: { wp 벽지, light 조명 } } }
 // 종류·방 이름·벽지/조명 개수는 dreamhouse.html 의 ITEMS·ROOMS·WALLPAPERS·LIGHTS 와 같아야 함.
 // 좌표: x 는 캠핑카~마당(-1600~6000), y 는 땅 밑 멀리 그려 둔 캠핑카 안(바닥 20000)까지
 const HOUSE_ITEMS = ['bed', 'sofa', 'armchair', 'table', 'chair', 'desk', 'shelf', 'wardrobe', 'tv', 'lamp', 'desklamp', 'plant', 'flower',
