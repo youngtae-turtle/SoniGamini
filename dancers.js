@@ -208,9 +208,10 @@
     if (L.hat === 'cap') {
       make('path', { d: 'M-11,9 Q-11,-1 0,-1 Q11,-1 11,9 Z', ...paint('#339af0'), 'stroke-width': 1.5 }, body);
       make('path', { d: 'M-13,9 Q0,13 13,9 Q0,6.5 -13,9 Z', fill: '#1971c2', 'stroke-width': 1.5 }, body); // 챙
-    } else if (L.hat === 'helmet') { // 오토바이 탈 때: 흰 헬멧
-      make('path', { d: 'M-14,13 Q-14,-4 0,-4 Q14,-4 14,13 Z', fill: '#ffffff', stroke: '#495057', 'stroke-width': 1.3 }, body);
-      make('path', { d: 'M-14,11 L14,11 L14,14 L-14,14 Z', fill: '#ced4da', stroke: 'none' }, body);
+    } else if (L.hat === 'helmet') { // 오토바이 탈 때: 흰 풀페이스 헬멧 (얼굴은 짙은 바이저 너머)
+      make('path', { d: 'M-15,13 C-15,-5 15,-5 15,13 C15,24 9,27 0,27 C-9,27 -15,24 -15,13 Z', fill: '#ffffff', stroke: '#495057', 'stroke-width': 1.3 }, body);
+      make('path', { d: 'M-12,9 Q0,6 12,9 L11,17 Q0,19 -11,17 Z', fill: '#343a40', stroke: 'none' }, body);
+      make('path', { d: 'M-8,10 Q-3,8.5 1,9', fill: 'none', stroke: '#ffffff', 'stroke-width': 1.2, opacity: .7 }, body);
     } else if (L.hat === 'bow') {
       make('path', { d: 'M7,2 L1,-2 L1,6 Z M7,2 L13,-2 L13,6 Z', fill: '#ff6b6b', 'stroke-width': 1.3 }, body);
       make('circle', { cx: 7, cy: 2, r: 1.8, fill: '#c92a2a', 'stroke-width': 1 }, body);
@@ -403,7 +404,11 @@
       straw: () => { make('ellipse', { cx: 100, cy: 30, rx: 64, ry: 11, ...SO('#f3dba8') }, head); make('path', { d: 'M66,30 C66,-6 134,-6 134,30 Z', ...SO('#f3dba8') }, head); make('path', { d: 'M66,22 Q100,30 134,22 L134,30 Q100,36 66,30 Z', ...SO('#f06595', 2.2) }, head); },
       headband: () => sdFat(head, 'M48,66 Q100,46 152,66', '#fa5252', 9),
       witch: () => { make('ellipse', { cx: 100, cy: 28, rx: 64, ry: 11, ...SO('#3b5bdb') }, head); make('path', { d: 'M66,26 L106,-34 L134,26 Z', ...SO('#3b5bdb') }, head); make('path', { d: 'M68,18 L132,18 L134,26 L66,26 Z', ...SO('#ffd43b', 2.2) }, head); for (const [x, y] of [[96, 2], [112, -10]]) make('circle', { cx: x, cy: y, r: 2, fill: '#ffd43b' }, head); },
-      helmet: () => { make('path', { d: 'M42,82 C42,-24 158,-24 158,82 Z', ...SO('#ffffff') }, head); make('path', { d: 'M42,72 Q100,60 158,72 L158,82 Q100,70 42,82 Z', ...SO('#ced4da', 2.2) }, head); },
+      helmet: () => { // 풀페이스: 머리·턱까지 감싸고, 눈 자리는 짙은 바이저
+        make('path', { d: 'M38,84 C38,-18 162,-18 162,84 C162,130 138,146 100,146 C62,146 38,130 38,84 Z', ...SO('#ffffff') }, head);
+        make('path', { d: 'M50,70 Q100,56 150,70 L146,108 Q100,120 54,108 Z', ...SO('#343a40', 2.6) }, head);
+        sdThin(head, 'M62,76 Q80,68 100,67', 3).setAttribute('stroke', '#ffffff99');
+        for (const x of [88, 100, 112]) sdThin(head, `M${x},126 L${x},136`, 2.2); },
       beret: () => { make('ellipse', { cx: 100, cy: 24, rx: 58, ry: 19, ...SO('#c9a27c') }, head); hp('M98,6 L100,-2 L104,6', head); },
     }[L.hat];
     if (hat) hat();
@@ -472,7 +477,7 @@
                    lh: 5 + 50 * Math.max(0, sin(p)), lk: 0, rh: 5 + 50 * Math.max(0, -sin(p)), rk: 0, bob: 2 * abs(sin(p)), tilt: 6 * sin(p) }),
     clap:  p => ({ ls: 135, le: 22 + 22 * sin(p * 2), rs: 135, re: 22 + 22 * sin(p * 2), // 머리 위에서 짝짝
                    lh: 10, lk: 18 * abs(sin(p)), rh: 10, rk: 18 * abs(sin(p)), bob: 3 * abs(sin(p)), tilt: 0 }),
-    sit:   p => ({ ls: 22, le: -35, rs: 22, re: -35, lh: 72, lk: 78, bob: 0, tilt: 0 }), // 우리집: 무릎을 벌리고 앉아 손은 무릎 쪽에
+    sit:   p => ({ ls: 22, le: -35, rs: 22, re: -35, lh: 72, lk: 78, rh: 72, rk: 78, bob: 0, tilt: 0 }), // 오른다리도 (빠지면 다리가 머리 위에 그려짐) // 우리집: 무릎을 벌리고 앉아 손은 무릎 쪽에
     swim:  p => ({ ls: 70 + 65 * sin(p), le: 15, rs: 70 - 65 * sin(p), re: 15, // 자유형: 팔을 번갈아 크게 돌리기
                    lh: 8 + 6 * sin(p * 2), lk: 12, rh: 8 - 6 * sin(p * 2), rk: 12, bob: 2 * abs(sin(p)), tilt: 5 * sin(p) }),
   };
