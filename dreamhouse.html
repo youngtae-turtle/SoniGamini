@@ -39,6 +39,10 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #closet .row button { flex: none; font-size: 1.05rem; padding: .05rem .7rem; background: #fff8e1; }
 #closet .row button.on { background: #FFD43B; font-weight: 700; }
 #home { position: fixed; top: 3.75rem; left: .75rem; z-index: 50; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.3rem; text-decoration: none; background: #fff; border: 2px solid #4a3b2a; border-radius: 50%; } /* ← (게임 목록) 바로 아래 */
+#map { position: fixed; inset: 0; z-index: 60; background: #b5e3a8; }
+#map[hidden] { display: none; }
+#mapcv { width: 100%; height: 100%; display: block; }
+#mapx { position: absolute; top: .75rem; right: .75rem; width: 2.6rem; height: 2.6rem; font-size: 1.3rem; padding: 0; font-weight: 700; }
 #msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; white-space: nowrap; }
 </style>
 </head>
@@ -46,7 +50,8 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <canvas id="world" aria-label="꿈집: 가구를 끌어다 놓아 집을 꾸며요"></canvas>
 <h1>꿈집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
-<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button></div>
+<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
+<div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button></div>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
 <div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button></div>
@@ -145,6 +150,7 @@ const crayonFill = (x, y, w, h, fill) => { g.fillStyle = fill; g.fillRect(x, y, 
 const star = (x, y, r, fill) => P(`M${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * .45 : r; return `${x + Math.cos(a) * k},${y + Math.sin(a) * k}`; }).join(' L')} Z`, fill);
 
 // ===== 가구 =====
+const TOY = '인형·장난감';
 // 그림 원점은 바닥 가운데 (위쪽이 -y). kind: floor 바닥에 놓임, small 탁자·침대 위에도 올라감, wall 벽에 그대로 붙음, rug 바닥에 깔림
 // top: 위에 물건·캐릭터가 올라설 수 있는 높이. color: 색을 바꿀 수 있음 (c = 고른 색)
 // 종류 이름은 apps-script/Code.gs 의 HOUSE_ITEMS 와 같아야 함
@@ -176,7 +182,18 @@ const ITEMS = {
   frame: { name: '액자', cat: '장식', w: 90, h: 76, kind: 'wall', draw: () => { R(-45, -76, 90, 76, 6, WOOD); R(-36, -67, 72, 58, 3, '#a5d8ff'); P('M-36,-9 L-12,-40 L4,-22 L16,-34 L36,-9 Z', '#51cf66'); O(18, -52, 7, 7, '#ffd43b'); } },
   clock: { name: '시계', cat: '장식', w: 64, h: 64, kind: 'wall', draw: () => { O(0, -32, 30, 30, WHITE); L('M0,-32 L0,-50 M0,-32 L12,-26', 4); } },
   mirror: { name: '거울', cat: '장식', w: 70, h: 100, kind: 'wall', color: 1, draw: c => { O(0, -50, 34, 48, c); O(0, -50, 25, 39, '#e7f5ff'); L('M-12,-66 L2,-80', 4, '#fff'); } },
-  teddy: { name: '곰인형', cat: '장식', w: 56, h: 64, kind: 'small', draw: () => { const b = '#c08457'; O(-16, -58, 9, 9, b); O(16, -58, 9, 9, b); O(0, -16, 22, 16, b); O(0, -46, 20, 18, b); O(0, -40, 8, 6, '#f3d9b1'); O(-7, -50, 2.5, 2.5, INK); O(7, -50, 2.5, 2.5, INK); } },
+  teddy: { name: '곰인형', cat: TOY, w: 56, h: 64, kind: 'small', draw: () => { const b = '#c08457'; O(-16, -58, 9, 9, b); O(16, -58, 9, 9, b); O(0, -16, 22, 16, b); O(0, -46, 20, 18, b); O(0, -40, 8, 6, '#f3d9b1'); O(-7, -50, 2.5, 2.5, INK); O(7, -50, 2.5, 2.5, INK); } },
+  // 인형·장난감: 캐릭터가 만지면 한 번 춤추고 가슴에 안고 다님
+  bunny: { name: '토끼인형', cat: TOY, w: 50, h: 84, kind: 'small', color: 1, draw: c => { for (const x of [-9, 9]) { O(x, -64, 6, 17, WHITE); O(x, -64, 2.5, 11, '#ffc9d9'); } O(0, -16, 18, 16, WHITE); O(0, -42, 17, 15, WHITE); O(-6, -44, 2.2, 2.2, INK); O(6, -44, 2.2, 2.2, INK); O(0, -38, 2.6, 2, '#ff8fab'); P('M0,-28 L-12,-34 L-12,-22 Z M0,-28 L12,-34 L12,-22 Z', c); } },
+  doll: { name: '공주인형', cat: TOY, w: 48, h: 80, kind: 'small', color: 1, draw: c => { P('M-22,0 L22,0 L9,-38 L-9,-38 Z', c); O(0, -50, 16, 15, '#8b5a2b'); O(0, -48, 11, 11, '#ffe3c7'); O(-4, -49, 1.8, 1.8, INK); O(4, -49, 1.8, 1.8, INK); L('M-3,-43 Q0,-41 3,-43', 1.5); star(0, -68, 8, '#ffd43b'); } },
+  dino: { name: '공룡인형', cat: TOY, w: 76, h: 62, kind: 'small', color: 1, draw: c => { const d = mix(c, 0, .18); for (const x of [-6, 8, 22]) P(`M${x - 7},-36 L${x},-48 L${x + 7},-36 Z`, '#ffd43b'); P('M26,-26 Q46,-26 48,-8 Q36,-16 22,-14 Z', c); R(-12, -12, 11, 12, 4, d); R(14, -12, 11, 12, 4, d); O(6, -24, 24, 16, c); O(-22, -46, 15, 12, c); O(-26, -49, 2.2, 2.2, INK); } },
+  ball: { name: '공', cat: TOY, w: 46, h: 46, kind: 'small', color: 1, draw: c => { O(0, -22, 21, 21, c); L('M-21,-22 Q0,-34 21,-22 M-21,-22 Q0,-10 21,-22', 3, WHITE); star(0, -22, 7, '#fff3bf'); } },
+  robot: { name: '로봇', cat: TOY, w: 56, h: 86, kind: 'small', color: 1, draw: c => { L('M0,-70 L0,-80', 3); O(0, -82, 4, 4, '#ff6b6b'); R(-14, -18, 10, 18, 3, '#868e96'); R(4, -18, 10, 18, 3, '#868e96'); R(-28, -44, 9, 22, 4, '#868e96'); R(19, -44, 9, 22, 4, '#868e96'); R(-19, -48, 38, 32, 6, '#adb5bd'); R(-10, -41, 20, 12, 3, c); R(-15, -70, 30, 22, 6, '#ced4da'); O(-6, -60, 3.4, 3.4, '#4dabf7'); O(6, -60, 3.4, 3.4, '#4dabf7'); } },
+  toycar: { name: '장난감 자동차', cat: TOY, w: 78, h: 44, kind: 'small', color: 1, draw: c => { P('M-37,-12 L-35,-24 L-18,-26 L-10,-40 L14,-40 L25,-26 L37,-22 L37,-12 Z', c); P('M-6,-36 L10,-36 L18,-28 L-12,-28 Z', '#e3f1fb'); for (const x of [-20, 20]) { O(x, -10, 9, 9, '#343a40'); O(x, -10, 3.5, 3.5, '#ced4da'); } O(33, -19, 3, 3, '#ffe08a'); } },
+  blocks: { name: '블록 쌓기', cat: TOY, w: 68, h: 66, kind: 'small', draw: () => { [[-33, -22, 0], [-11, -22, 2], [11, -22, 1], [-22, -44, 3], [0, -44, 4]].forEach(([x, y, i]) => R(x, y, 22, 22, 3, COLORS[i])); P('M-11,-44 L11,-44 L0,-64 Z', COLORS[9]); g.font = '700 14px Gaegu, sans-serif'; g.textAlign = 'center'; g.fillStyle = INK; ['가', '나', '다'].forEach((t, i) => g.fillText(t, -22 + i * 22, -6)); g.textAlign = 'start'; } },
+  duck: { name: '고무오리', cat: TOY, w: 58, h: 52, kind: 'small', draw: () => { const y = '#ffd43b'; P('M24,-24 L34,-34 L30,-14 Z', y); O(4, -16, 25, 15, y); O(-12, -36, 13, 12, y); P('M-24,-37 L-35,-32 L-24,-28 Z', '#ff922b'); O(-15, -39, 2.2, 2.2, INK); L('M0,-20 Q10,-12 18,-20', 2.5, '#f59f00'); } },
+  rocket: { name: '장난감 로켓', cat: TOY, w: 48, h: 84, kind: 'small', color: 1, draw: c => { P('M-12,-30 L-23,-6 L-12,-12 Z M12,-30 L23,-6 L12,-12 Z', c); P('M-12,-12 L-12,-56 Q0,-84 12,-56 L12,-12 Z', WHITE); P('M-9,-64 Q0,-84 9,-64 Z', c); O(0, -44, 6, 6, '#74c0fc'); R(-10, -12, 20, 7, 2, '#868e96'); } },
+  drum: { name: '장난감 북', cat: TOY, w: 66, h: 64, kind: 'small', color: 1, draw: c => { L('M12,-46 L28,-62 M-12,-46 L-28,-62', 4, WOODD); O(29, -63, 4, 4, WOODD); O(-29, -63, 4, 4, WOODD); R(-27, -42, 54, 38, 8, c); L('M-25,-36 L-16,-12 L-7,-36 L2,-12 L11,-36 L20,-12 L25,-28', 2.5, WHITE); O(0, -42, 27, 7, '#fff8e1'); } },
   cat: { name: '고양이', cat: '동물', w: 96, h: 70, draw: () => { const o = '#ffa94d'; tail('M34,-16 Q56,-22 50,-54', 7, o); O(10, -18, 32, 18, o); catHead(-26, -40); } },
   dog: { name: '골든 리트리버', cat: '동물', w: 150, h: 112, draw: () => {
     const o = '#e0a458', d = '#c98a42';
@@ -467,7 +484,6 @@ function stairs() {
 function daySky() {
   for (let a = 0; a < 12; a++) L(`M${(5400 + DX) + Math.cos(a / 1.91) * 80},${200 + Math.sin(a / 1.91) * 80} L${(5400 + DX) + Math.cos(a / 1.91) * 104},${200 + Math.sin(a / 1.91) * 104}`, 4, '#f7c948'); // 해님
   g.save(); g.strokeStyle = '#f2b93b'; O((5400 + DX), 200, 62, 62, '#fbe28a'); g.restore();
-  for (const [x, y, k] of [[-900, 220, 1.1], [300, 120, 1.2], [1500, 60, 1], [2600, 150, 1.3], [3700, 300, 1], [4600, 120, 1.1]]) cloud(x, y, k);
 }
 function nightSky(sky) { // 초승달과 별 (늘 같은 자리에 오게 정해진 난수)
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -494,6 +510,34 @@ function drawShootingStar(now) { // 가끔 별똥별: 하늘(지붕 위)에서�
   gr.addColorStop(0, '#ffffff00'); gr.addColorStop(1, '#fffbe6');
   g.save(); g.globalAlpha = Math.sin(Math.PI * k); g.strokeStyle = gr; g.lineWidth = 5 / Math.max(.4, s); g.lineCap = 'round';
   g.beginPath(); g.moveTo(hx - 200, hy - 85); g.lineTo(hx, hy); g.stroke(); g.restore();
+}
+// 하늘: 구름·새 떼·비행기가 저마다 다른 빠르기로 지나감 (화면마다 따로, 저장 안 함). 지붕 위 하늘(y 0~200 근처)로만
+const SKY = { cloud: [7, 14, 40, 20, 130], bird: [3, 80, 160, 30, 190], plane: [1, 240, 400, 10, 80] }; // [몇 개, 초당 가장 느림·빠름, 높이 범위]
+function newFlier(k, anywhere) {
+  const [, v1, v2, y1, y2] = SKY[k], dir = Math.random() < .5 ? 1 : -1, wait = Math.random() * (k === 'plane' ? 6000 : 1500); // 화면 밖에서 조금 기다렸다 들어옴
+  return { k, dir, v: v1 + Math.random() * (v2 - v1), y: y1 + Math.random() * (y2 - y1), sz: .7 + Math.random() * .6, n: 3 + Math.floor(Math.random() * 3), ph: Math.random() * 9,
+    x: anywhere ? WL + Math.random() * (W - WL) : dir > 0 ? WL - 600 - wait : W + 600 + wait };
+}
+const fliers = Object.entries(SKY).flatMap(([k, [n]]) => Array.from({ length: n }, () => newFlier(k, true)));
+let skyT = 0;
+function drawSky(now) {
+  const dt = Math.min(.1, (now - (skyT || now)) / 1000); skyT = now;
+  if (zoomed && zoomed.inside) return;
+  fliers.forEach((f, i) => {
+    f.x += f.v * f.dir * dt;
+    if (f.dir > 0 ? f.x > W + 800 : f.x < WL - 800) f = fliers[i] = newFlier(f.k);
+    if (night && f.k !== 'plane') return; // 밤엔 새는 자고 구름은 안 보임: 불빛 깜빡이는 비행기만
+    g.save(); g.translate(f.x, f.y); g.scale(f.dir * f.sz, f.sz);
+    if (f.k === 'cloud') cloud(-43, 0, 1);
+    else if (f.k === 'bird') for (let j = 0; j < f.n; j++) { const w = 7 * Math.sin(now / 110 + f.ph + j), bx = -j * 34, by = (j % 2 ? -1 : 1) * j * 9; L(`M${bx - 14},${by} Q${bx - 7},${by - 8 - w} ${bx},${by} Q${bx + 7},${by - 8 - w} ${bx + 14},${by}`, 3); }
+    else { // 비행기 (오른쪽이 앞)
+      P('M-64,-8 L-84,-36 L-70,-36 L-44,-10 Z', '#ff8787'); R(-82, -14, 164, 26, 13, WHITE); L('M-78,6 L74,6', 3, '#ff8787');
+      for (let x = -46; x < 50; x += 18) O(x, -3, 3.5, 3.5, '#74c0fc');
+      P('M-6,4 L-32,30 L-18,30 L18,6 Z', '#dee2e6');
+      if (night) O(-80, -36, 5, 5, Math.floor(now / 500) % 2 ? '#ff4d4d' : '#ffe08a');
+    }
+    g.restore();
+  });
 }
 function drawHouse() {
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
@@ -567,7 +611,7 @@ function buildChars(profiles = lastProfiles) {
     const key = charStyle + JSON.stringify(look) + photo.length + photo.slice(-24);
     if (sprites[id] && sprites[id].key === key) return;
     const snap = (move, ph, lk = look) => svgImg(dancerSnapshot(id, lk, move, ph, charStyle, photo));
-    sprites[id] = { key, sit: snap('sit', 0), stand: snap('walk', 0), sleep: snap('walk', 0, { ...look, expr: 'sleep', face: 'drawn' }), walk: [0, 1, 2, 3].map(i => snap('walk', i * Math.PI / 2)), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)) };
+    sprites[id] = { key, sit: snap('sit', 0), stand: snap('walk', 0), sleep: snap('walk', 0, { ...look, expr: 'sleep', face: 'drawn' }), walk: [0, 1, 2, 3].map(i => snap('walk', i * Math.PI / 2)), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)), dance: [0, 1, 2, 3, 4, 5].map(i => snap('twist', i * Math.PI / 3)) };
   });
 }
 // 물건 쓰기: 침대·선베드·욕조엔 눕고, 의자·소파·벤치·변기엔 앉음. [자세, 바닥에서 높이(누우면 몸 가운데)]
@@ -621,17 +665,19 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
   }
   if (u && u.lie) return { x: ch.x, y: ch.y, im: u.it.t === 'bed' ? 'sleep' : 'stand', zz: u.it.t === 'bed', rot: u.it.f ? Math.PI / 2 : -Math.PI / 2, lie: u.it.f ? 1 : -1, use: 1 };
   if (u) return { x: ch.x, y: sitY(ch.y), im: 'sit', use: 1 };
-  const im = drag && drag.obj === ch || falling.has(ch) ? 'drag' : ch.wave > now ? 'wave' : 'stand';
+  const im = drag && drag.obj === ch || falling.has(ch) ? 'drag' : ch.dance > now ? 'dance' : ch.wave > now ? 'wave' : 'stand';
   return { x: ch.x, y: ch.y, im };
 }
 function drawChar(ch, now) {
   const sp = sprites[ch.id]; if (!sp) return;
-  const p = charPose(ch, now), im = p.im === 'wave' ? sp.wave[Math.floor(now / 110) % 6] : p.im === 'walk' ? sp.walk[Math.floor(now / 140) % 4] : sp[p.im];
+  const p = charPose(ch, now), im = p.im === 'wave' || p.im === 'dance' ? sp[p.im][Math.floor(now / 110) % 6] : p.im === 'walk' ? sp.walk[Math.floor(now / 140) % 4] : sp[p.im];
   g.save(); g.translate(p.x, p.y);
   if (!rideOf(ch) && !p.use) { g.fillStyle = '#0002'; g.beginPath(); g.ellipse(0, -2, 30, 7, 0, 0, 7); g.fill(); }
   if (p.rot) g.rotate(p.rot);
   if (im.complete && im.naturalWidth) g.drawImage(im, -40 * CS, -(FOOT + 24) * CS, 80 * CS, 144 * CS);
   g.restore();
+  const toy = ch.hold && items.find(it => it.id === ch.hold && holderOf(it) === ch);
+  if (toy) { drawItem(toy, g); g.lineWidth = 4; g.strokeStyle = INK; } // 안은 장난감은 캐릭터 앞에
   if (p.zz) { // 쿨쿨: Z 가 머리 위로 둥실둥실
     g.font = '700 24px Gaegu, sans-serif'; g.textAlign = 'center';
     for (let i = 0; i < 3; i++) { const k = (now / 1600 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillStyle = '#5c7cfa'; g.font = `700 ${20 + k * 18}px Gaegu, sans-serif`; g.fillText('Z', p.x + p.lie * 90 * CS + k * 40 * -p.lie, p.y - 50 - k * 80); }
@@ -663,13 +709,34 @@ const charBox = (ch, now = performance.now()) => { const p = charPose(ch, now);
 
 // ===== 가구 상태 =====
 let items = [], sel = null, dirty = true;
-const box = it => { const d = ITEMS[it.t]; return { x1: it.x - d.w / 2, x2: it.x + d.w / 2, y1: it.y - d.h, y2: it.y }; };
+const box = it => { const d = ITEMS[it.t], h = holderOf(it);
+  if (h) { const q = heldAt(h); return { x1: q.x - d.w * HOLD / 2, x2: q.x + d.w * HOLD / 2, y1: q.y - d.h * HOLD, y2: q.y }; }
+  return { x1: it.x - d.w / 2, x2: it.x + d.w / 2, y1: it.y - d.h, y2: it.y }; };
+// 안고 다니는 장난감: 캐릭터의 hold 에 장난감 id (서버에 저장되니 다른 가족 화면에서도 안고 있음)
+const isToy = it => ITEMS[it.t] && ITEMS[it.t].cat === TOY, HOLD = .7;
+const holderOf = it => it.id && isToy(it) && !(drag && drag.obj === it) && Object.values(chars).find(c => c.hold === it.id);
+function heldAt(ch) { // 가슴께 (누우면 몸과 같이 기움)
+  const p = charPose(ch, performance.now()), a = p.rot || 0, dx = 14, dy = -16 * CS;
+  return { x: p.x + dx * Math.cos(a) - dy * Math.sin(a), y: p.y + dx * Math.sin(a) + dy * Math.cos(a), a };
+}
+const hits = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
+function pickUp(ch, toy) { // 하나만 안음: 안고 있던 건 옆에 내려놓음
+  const old = ch.hold && ch.hold !== toy.id && items.find(it => it.id === ch.hold);
+  ch.hold = '';
+  if (old) { old.x = ch.x + 60; old.y = ch.y - 40; drop(old, () => saveItem(old)); }
+  falling.delete(toy); if (sel === toy) select(null);
+  ch.hold = toy.id; ch.dance = performance.now() + 2200; saveItem(toy); dirty = true;
+  toast(`${ITEMS[toy.t].name} 꼭 안기 🤗`);
+}
 const sorted = () => items.filter(it => ITEMS[it.t]).sort((a, b) => ORDER[kindOf(a)] - ORDER[kindOf(b)] || a.y - b.y || !!PETS[a.t] - !!PETS[b.t]); // 앞마당에서 앞쪽 것이 위에
 function drawItem(it, gg = g) {
   g = gg; g.save();
   const rider = it.t === 'bike' && it.id && Object.values(chars).find(c => !(drag && drag.obj === c) && (useOf(c) || {}).it === it);
   const q = rider && charPose(rider, performance.now()); // 누가 타면 자전거도 같이 달림
-  if (q) { g.translate(q.x, it.y); g.scale(q.dir, 1); } else { g.translate(it.x, it.y); if (it.f) g.scale(-1, 1); }
+  const h = !q && holderOf(it), hq = h && heldAt(h);
+  if (q) { g.translate(q.x, it.y); g.scale(q.dir, 1); }
+  else if (hq) { g.translate(hq.x, hq.y); g.rotate(hq.a); g.scale(it.f ? -HOLD : HOLD, HOLD); }
+  else { g.translate(it.x, it.y); if (it.f) g.scale(-1, 1); }
   g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   if (q) bikeShape(q.spin, COLORS[it.c] || COLORS[0]);
   else if (kennelOf(it)) { // 문 모양으로 잘라 얼굴만 빼꼼
@@ -706,6 +773,8 @@ function drop(o, done) {
   falling.set(o, { to, vy: 0, done });
 }
 function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으로 들어감
+  const toy = items.find(it => isToy(it) && !it.k && !holderOf(it) && hits(box(it), charBox(ch))); // 장난감을 만지면 춤추고 안음
+  if (toy) pickUp(ch, toy);
   for (const r of Object.values(RIDES)) if (ch.x >= r.box[0] && ch.x <= r.box[1] && ch.y >= r.box[2] && ch.y <= r.box[3]) { ch.x = r.x; ch.y = r.y; return saveMe(); }
   for (const it of [...items, ...BUNKS].reverse()) {
     const u = USE[it.t], b = box(it);
@@ -729,7 +798,7 @@ function send(body) {
     err => { pending--; toast('저장하지 못했어요: ' + err.message); refresh(); });
 }
 function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.id, t: it.t, x: it.x, y: it.y, f: it.f, c: it.c, k: it.k }); it.saved = true; }
-const saveMe = () => send({ op: 'me', x: chars[me()].x, y: chars[me()].y });
+const saveMe = () => send({ op: 'me', x: chars[me()].x, y: chars[me()].y, hold: chars[me()].hold || '' });
 function applyHouse(house) {
   if (!house || drag || pending || falling.size) return; // 내가 움직이는 중이면 다음 번에
   items = (house.items || []).map(it => ({ ...it }));
@@ -803,8 +872,8 @@ function render(now) {
   }
   g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(houseLayer, 0, 0);
   g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
-  g = ctx; drawShootingStar(now);
-  for (const it of sorted()) drawItem(it, ctx);
+  g = ctx; drawShootingStar(now); drawSky(now);
+  for (const it of sorted()) if (!holderOf(it)) drawItem(it, ctx); // 안은 장난감은 drawChar 에서
   g = ctx; g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   drawRides(now);
   Object.values(chars).sort((a, b) => a.y - b.y).forEach(ch => drawChar(ch, now));
@@ -823,8 +892,8 @@ function frame(now) {
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
     if (t === 1) fly = null;
   }
-  const moving = Object.values(chars).some(c => c.wave > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || (night || zoomed && zoomed.inside || items.some(it => it.t === 'campfire')) && (shoot || now - lastTwinkle > 60) || sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
-  if (dirty || falling.size || moving || drag) { render(now); dirty = false; lastTwinkle = now; }
+  const moving = Object.values(chars).some(c => c.wave > now || c.dance > now || rideOf(c) || (p => p.zz || p.anim)(charPose(c, now))) || shoot || now - lastTwinkle > 60 ||sel && sel.openAt && now - sel.openAt < 450 || items.some(it => it.roll > now); // 반짝임·모닥불은 초당 15번쯤, 옷장 문 열기
+  if (mapBox.hidden && (dirty || falling.size || moving || drag)) { render(now); dirty = false; lastTwinkle = now; }
   requestAnimationFrame(frame);
 }
 
@@ -894,17 +963,21 @@ const pointers = new Map();
 let drag = null, pan = null, pinch = null;
 function hitTest(p) {
   const mine = chars[me()], inBox = b => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
+  const held = mine && items.find(it => it.id === mine.hold && holderOf(it) === mine);
+  if (held && inBox(box(held))) return held; // 안은 장난감을 끌거나 누르면 내려놓음
   if (mine && inBox(charBox(mine))) return mine;
-  // 가족 캐릭터가 가구 앞에 있어도 가구를 고를 수 있게, 가구 먼저
-  return sorted().reverse().find(it => inBox(box(it))) || Object.values(chars).find(c => c !== mine && inBox(charBox(c))) || null;
+  // 가족 캐릭터가 가구 앞에 있어도 가구를 고를 수 있게, 가구 먼저 (남이 안은 장난감은 못 뺏음)
+  return sorted().reverse().find(it => !holderOf(it) && inBox(box(it))) || Object.values(chars).find(c => c !== mine && inBox(charBox(c))) || null;
 }
 function release() {
   if (!drag) return;
-  const { obj, moved } = drag; drag = null;
+  const { obj, moved, held } = drag; drag = null;
+  const mine = chars[me()];
   if (!obj.t) { // 캐릭터
     if (!moved) obj.wave = performance.now() + 1800;
     else dropChar(obj);
-  } else if (!moved) select(obj);
+  } else if (!moved && !held) select(obj);
+  else if (moved && isToy(obj) && mine && hits(box(obj), charBox(mine))) { pickUp(mine, obj); saveMe(); } // 장난감을 내 캐릭터에 갖다 대도 안음
   else { select(obj); drop(obj, () => saveItem(obj)); }
   dirty = true;
 }
@@ -917,7 +990,9 @@ cv.addEventListener('pointerdown', e => {
   else if (hit && (hit.t || hit.id === me())) { // 가구는 누구나, 캐릭터는 내 것만 옮김
     falling.delete(hit);
     if (!hit.t) { const q = charPose(hit, performance.now()); hit.x = q.x; hit.y = q.y; } // 타던 것에서 내림
-    drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false };
+    const h = hit.t && holderOf(hit); // 안고 있던 장난감: 품에서 꺼냄
+    if (h) { const q = heldAt(h); hit.x = q.x; hit.y = q.y; h.hold = ''; saveMe(); }
+    drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false, held: !!h };
   } else if (hit) { hit.wave = performance.now() + 1800; }
   else pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
 });
@@ -952,7 +1027,7 @@ document.getElementById('zout').onclick = () => zoomAt(innerWidth / 2, viewH() /
 document.getElementById('zfit').onclick = () => fit(true);
 
 // ===== 가구 가게: 종류별 메뉴, 숨겼다 올렸다. 누르면 지금 보이는 곳 가운데에서 떨어짐 =====
-const CATS = ['가구', '전자제품', '주방·욕실', '장식', '동물', '베란다·마당', '캠핑'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf'), fold = document.getElementById('fold');
+const CATS = ['가구', '전자제품', '주방·욕실', '장식', TOY, '동물', '베란다·마당', '캠핑'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf'), fold = document.getElementById('fold');
 function showCat(cat) {
   for (const b of tabs.children) b.classList.toggle('on', b.textContent === cat);
   for (const b of shelf.children) b.hidden = b.dataset.cat !== cat;
@@ -1047,6 +1122,55 @@ musicBtn.onclick = () => {
 setMusic(music.track);
 addEventListener('pointerdown', e => { if (e.target !== musicBtn && music.track >= 0 && music.ac && music.ac.state !== 'running') setMusic(music.track); }, true); // 첫 터치에 시작
 
+// ===== 동네 지도: 우리 집을 가운데 두고 둘레에 이웃집·가게·학교 (가로 1200 × 세로 900 그림을 화면에 맞춤) =====
+// 길: 세로 x 380~420·780~820, 가로 y 280~320·580~620 → 아홉 구역, 가운데가 우리 집
+const TOWN = [ // [x, y, 너비, 높이, 지붕색, 그림, 이름]
+  [20, 20, 230, 165, '#e26d6d', '🏫', '학교'], [265, 20, 100, 110, '#c3b1f0', '✏️', '문구점'], [265, 145, 100, 120, '#8fc5ef', '🏠', '이웃집'],
+  [435, 25, 100, 105, '#f6b77c', '🏠', '이웃집'], [550, 25, 100, 105, '#86d9c3', '🏠', '이웃집'], [665, 25, 100, 105, '#f7a8bd', '🏠', '이웃집'],
+  [435, 150, 100, 115, '#f28b8b', '💐', '꽃집'], [550, 150, 100, 115, '#dcb0ea', '💇', '미용실'], [665, 150, 100, 115, '#a6dfa0', '🏠', '이웃집'],
+  [835, 20, 200, 165, '#f1f3f5', '🏥', '병원'], [1050, 20, 130, 110, '#a6dfa0', '💊', '약국'], [1050, 145, 130, 120, '#f7d46b', '🏠', '이웃집'],
+  [20, 335, 160, 120, '#51cf66', '🏪', '편의점'], [200, 335, 165, 120, '#f6b77c', '🥐', '빵집'], [20, 470, 160, 100, '#8fc5ef', '🏠', '이웃집'], [200, 470, 165, 100, '#a9805a', '☕', '카페'],
+  [835, 335, 200, 130, '#ff922b', '🍔', '햄버거집'], [1050, 335, 130, 115, '#c3b1f0', '🏠', '이웃집'], [1050, 465, 130, 105, '#f7a8bd', '🍦', '아이스크림'], [835, 480, 200, 90, '#86d9c3', '📚', '서점'],
+  [20, 635, 170, 140, '#4c6ef5', '🚓', '경찰서'], [205, 635, 160, 140, '#fa5252', '🚒', '소방서'], [20, 790, 170, 95, '#f7d46b', '🏠', '이웃집'], [205, 790, 160, 95, '#86d9c3', '🏠', '이웃집'],
+  [835, 635, 220, 140, '#fab005', '🛒', '마트'], [1070, 635, 110, 110, '#f6b77c', '🏠', '이웃집'], [835, 790, 220, 95, '#a6dfa0', '📖', '도서관'], [1070, 760, 110, 125, '#dcb0ea', '🏠', '이웃집'],
+];
+const mapBox = document.getElementById('map'), mapCv = document.getElementById('mapcv');
+function drawMap() {
+  const dpr = devicePixelRatio || 1, k = Math.min(innerWidth / 1240, innerHeight / 940);
+  mapCv.width = innerWidth * dpr; mapCv.height = innerHeight * dpr; g = mapCv.getContext('2d');
+  g.setTransform(dpr * k, 0, 0, dpr * k, dpr * (innerWidth - 1200 * k) / 2, dpr * (innerHeight - 900 * k) / 2);
+  g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
+  crayonFill(-3000, -3000, 7200, 6900, '#b5e3a8');
+  for (const x of [380, 780]) crayonFill(x, -3000, 40, 6900, '#9aa0a6');
+  for (const y of [280, 580]) crayonFill(-3000, y, 7200, 40, '#9aa0a6');
+  g.save(); g.setLineDash([16, 14]); g.lineWidth = 3; g.strokeStyle = '#fff3bf'; g.beginPath();
+  for (const x of [400, 800]) { g.moveTo(x, -3000); g.lineTo(x, 3900); } for (const y of [300, 600]) { g.moveTo(-3000, y); g.lineTo(4200, y); } g.stroke(); g.restore();
+  for (const x of [380, 780]) for (const y of [280, 580]) for (let i = 0; i < 5; i++) { R(x - 34, y + 4 + i * 7, 26, 4, 1, WHITE); R(x + 4 + i * 7, y - 34, 4, 26, 1, WHITE); } // 횡단보도
+  crayonFill(20, 200, 230, 65, '#e9d3a6'); g.font = '26px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('⚽', 135, 232); // 운동장
+  // 공원·놀이터 (우리 집 아래)
+  R(432, 632, 336, 256, 24, '#8ce99a'); O(540, 770, 75, 42, '#a5d8ff'); L('M505,765 Q520,758 535,765 M550,780 Q565,773 580,780', 2.5, '#4dabf7');
+  for (const [x, y] of [[470, 670], [720, 670], [700, 850], [470, 850], [640, 700]]) { R(x - 4, y, 8, 18, 2, WOODD); O(x, y - 6, 20, 18, '#51cf66'); }
+  g.fillText('🛝', 690, 780); g.fillText('🌳', 600, 660);
+  for (const [x, y] of [[372, 60], [372, 520], [828, 230], [828, 850], [412, 880], [1190, 300], [5, 300]]) O(x, y, 9, 9, '#51cf66'); // 길가 나무
+  const label = (t, x, y) => { g.font = '700 22px Gaegu, sans-serif'; g.lineWidth = 5; g.strokeStyle = '#fff'; g.strokeText(t, x, y); g.fillStyle = INK; g.fillText(t, x, y); g.lineWidth = 4; g.strokeStyle = INK; };
+  label('공원·놀이터', 600, 820);
+  for (const [x, y, w, h, roof, icon, name] of TOWN) {
+    R(x, y, w, h, 12, '#fffaf0'); R(x, y, w, 30, 12, roof);
+    g.font = `${Math.min(w, h - 30) * .42}px sans-serif`; g.fillText(icon, x + w / 2, y + 30 + (h - 30) * .42);
+    label(name, x + w / 2, y + h - 16);
+  }
+  // 우리 집: 가운데, 금빛 테두리와 별
+  R(440, 340, 320, 220, 18, STONE); R(440, 340, 320, 46, 18, GOLD); L('M440,386 L760,386', 4, '#a88433');
+  g.font = '72px sans-serif'; g.fillText('🏨', 545, 455); g.font = '40px sans-serif'; g.fillText('🚐', 680, 470); g.fillText('🌳', 690, 415);
+  star(460, 363, 14, '#fff3bf'); star(740, 363, 14, '#fff3bf');
+  label('우리 집', 600, 363); label('곰김중무 호텔', 600, 530);
+  g.textAlign = 'start'; g.textBaseline = 'alphabetic';
+}
+const openMap = open => { mapBox.hidden = !open; if (open) drawMap(); else dirty = true; };
+document.getElementById('zmap').onclick = () => openMap(true);
+document.getElementById('mapx').onclick = () => openMap(false);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !mapBox.hidden) openMap(false); });
+addEventListener('resize', () => { if (!mapBox.hidden) drawMap(); });
 addEventListener('resize', resize);
 document.addEventListener('visibilitychange', () => { refresh(); setMusic(music.track); }); // 다른 앱으로 가면 멈춤
 resize();
