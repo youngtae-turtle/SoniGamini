@@ -414,17 +414,17 @@ function familyNews_() {
     const fresh = readJson_(familyNewsFile_, 'json:familynews', '{}');
     if (fresh[issue] && fresh[issue].v === FAMILY_NEWS_V) return fresh;
     fresh[issue] = buildFamilyIssue_(issue);
-    giveStars_(issue, fresh[issue].stars);
+    giveStars_(issue, fresh[issue].awards);
     Object.keys(fresh).sort().reverse().slice(FAMILY_NEWS_WEEKS).forEach(d => delete fresh[d]);
     return writeJson_(familyNewsFile_, 'json:familynews', fresh);
   });
 }
-// 호의 별 { 아이디: 개수 } → profile.stars. 호마다 한 번만 (정리 방식을 고쳐 같은 호를 다시 만들어도 또 주지 않음: STARS_ISSUE = 마지막으로 별을 준 호)
-function giveStars_(issue, stars) {
+// 호의 별 [{ id, why }] 하나마다 별 1개 → profile.stars, 받은 이유는 profile.starLog [{ d: 호 날짜, why }] (프로필에서 별을 누르면 보임). 호마다 한 번만 (정리 방식을 고쳐 같은 호를 다시 만들어도 또 주지 않음: STARS_ISSUE = 마지막으로 별을 준 호)
+function giveStars_(issue, awards) {
   const props = PropertiesService.getScriptProperties();
   if ((props.getProperty('STARS_ISSUE') || '') >= issue) return;
   const all = loadProfiles_();
-  Object.entries(stars).forEach(([id, n]) => { all[id] = { ...(all[id] || {}), stars: ((all[id] || {}).stars || 0) + n }; });
+  awards.forEach(({ id, why }) => { const p = all[id] || {}; all[id] = { ...p, stars: (p.stars || 0) + 1, starLog: [...(p.starLog || []), { d: issue, why }] }; });
   saveProfiles_(all);
   props.setProperty('STARS_ISSUE', issue);
 }
@@ -464,9 +464,8 @@ function buildFamilyIssue_(issue) {
   const kings = [king('기록왕', '👑', count, n => `기록 ${n}개`), king('업데이트왕', '🛠️', updates, n => `업데이트 ${n}번`),
     king('접속왕', '🏃', visits, n => `접속 ${n}번`), king('도움왕', '🤝', helps, n => `도움·응원 ${n}번`)].filter(Boolean);
   // 이번 호에 줄 별: 왕마다 1개 + 달력 도움 1건마다 1개
-  const stars = {};
-  kings.forEach(k => k.ids.forEach(id => { stars[id] = (stars[id] || 0) + 1; }));
-  helped.forEach(e => { stars[e.who] = (stars[e.who] || 0) + 1; });
+  const awards = kings.flatMap(k => k.ids.map(id => ({ id, why: `${k.emoji} ${k.title} (${k.what})` })))
+    .concat(helped.map(e => ({ id: e.who, why: `🤝 도움: ${e.text}${e.note ? ` (${e.note})` : ''}` })));
   const birthdays = birthdaysIn(from, to);
   const ddays = events.filter(e => e.dday && e.date > to).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2)
     .map(e => ({ text: e.text, who: name(e.who), days: Math.round((new Date(`${e.date}T00:00:00Z`) - new Date(`${issue}T00:00:00Z`)) / 864e5) }));
@@ -474,7 +473,7 @@ function buildFamilyIssue_(issue) {
   return {
     v: FAMILY_NEWS_V, issue, from, to, made: Date.now(),
     headline: articles.length ? articles[0].title : '[조용한 한 주] 기록 없이 지나간 일주일… "이번 주엔 일상을 함께 남겨요"',
-    kings, stars, articles,
+    kings, awards, articles,
     events: weekEvents, posts: weekPosts.map(({ talk, ...p }) => p), trips: weekTrips, birthdays, next, // 댓글 글은 기사로만 (뉴스 파일이 캐시 한 칸을 넘지 않게)
   };
 }
