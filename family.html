@@ -47,12 +47,15 @@ dialog input:not([type=file]) { width: 100%; box-sizing: border-box; font-family
 .moods button[aria-pressed=true] { background: #FFD43B; }
 dialog select { width: 100%; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .3rem .5rem; background: #fff; }
 dialog textarea { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 1.3rem; border: 2px solid #4a3b2a; border-radius: .75rem; padding: .4rem; }
+.house { display: block; width: 8rem; margin: 1rem auto 0; } /* 우리집 들어가기: 집 모양 버튼, 프로필 맨 위 */
+.house svg { display: block; width: 100%; height: auto; }
 dialog .actions { display: flex; gap: .5rem; justify-content: center; margin-top: 1rem; }
 </style>
 </head>
 <body>
 <h1><a href="./" title="처음 화면으로">곰김중무</a></h1>
 <p class="subtitle">우리</p>
+<a class="house" href="dreamhouse.html" aria-label="우리집 들어가기"><svg viewBox="0 0 120 100" aria-hidden="true"><path d="M6 50 L60 6 L114 50 H100 V95 H20 V50 Z" fill="#FFD43B" stroke="#4a3b2a" stroke-width="3" stroke-linejoin="round"/><text x="60" y="80" text-anchor="middle" font-size="24" font-weight="700" fill="#4a3b2a">우리집</text></svg></a>
 <p id="status" role="status">불러오는 중…</p>
 <div class="family"></div>
 <a class="back" href="./">처음으로</a>
