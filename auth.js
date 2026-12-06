@@ -58,10 +58,10 @@ async function cachedApi(action, show) {
   return out;
 }
 
-// 처음 화면 말고 모든 페이지 왼쪽 위에 뒤로가기. 이 사이트에서 왔으면 그 화면으로, 아니면(바로 열었을 때) 윗단계로
-if (!/(^|\/)(index\.html)?$/.test(location.pathname)) {
+// 처음 화면·우리집 말고 모든 페이지 왼쪽 위에 뒤로가기. 이 사이트에서 왔으면 그 화면으로, 아니면(바로 열었을 때) 윗단계로
+if (!/(^|\/)(index\.html)?$/.test(location.pathname) && !/dreamhouse\.html$/.test(location.pathname)) {
   const back = Object.assign(document.createElement('a'), {
-    href: /(ladder|roulette|dreamhouse)\.html$/.test(location.pathname) ? 'games.html' : './',
+    href: /(ladder|roulette)\.html$/.test(location.pathname) ? 'games.html' : './',
     textContent: '←', title: '뒤로가기', ariaLabel: '뒤로가기',
     onclick: e => { if (document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); history.back(); } },
   });

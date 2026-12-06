@@ -43,14 +43,14 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #closet .row span { flex: none; width: 2.4rem; font-weight: 700; }
 #closet .row button { flex: none; font-size: 1.05rem; padding: .05rem .7rem; background: #fff8e1; }
 #closet .row button.on { background: #FFD43B; font-weight: 700; }
-#home { position: fixed; top: 3.75rem; left: .75rem; z-index: 50; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.3rem; text-decoration: none; background: #fff; border: 2px solid #4a3b2a; border-radius: 50%; } /* ← (게임 목록) 바로 아래 */
-#who { position: fixed; top: 7rem; left: .55rem; z-index: 50; display: flex; flex-direction: column; gap: .2rem; align-items: center; } /* 가족 아이콘: 누르면 그 캐릭터로 */
+#home { position: fixed; top: .75rem; left: .75rem; z-index: 50; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.3rem; text-decoration: none; background: #fff; border: 2px solid #4a3b2a; border-radius: 50%; } /* 왼쪽 위 (뒤로가기 없음) */
+#who { position: fixed; top: 4rem; left: .55rem; z-index: 50; display: flex; flex-direction: column; gap: .2rem; align-items: center; } /* 가족 아이콘: 누르면 그 캐릭터로 */
 #who button { width: 2.6rem; height: 2.6rem; padding: 0; overflow: hidden; border-radius: 50%; background: #fff; position: relative; }
 #who span { font: 700 .8rem/1 Gaegu, sans-serif; color: #4a3b2a; text-shadow: 0 0 3px #fff, 0 0 3px #fff; margin-bottom: .2rem; pointer-events: none; }
 #who button.on { border: 3px solid #e8590c; background: #FFE8CC; box-shadow: 0 0 0 3px #ffd8a8; }
 #who img { position: absolute; left: 50%; top: -2.1rem; width: 150%; transform: translateX(-50%); pointer-events: none; }
 /* 👁: 이 버튼만 남기고 화면의 버튼·아이콘을 모두 숨김 */
-body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmenu, #zoom > :not(#zhide), a[title="뒤로가기"]) { display: none !important; }
+body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmenu, #zoom > :not(#zhide)) { display: none !important; }
 #map { position: fixed; inset: 0; z-index: 60; background: #b5e3a8; }
 #map[hidden] { display: none; }
 #mapcv { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -89,7 +89,6 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 // 캠핑카 안은 땅 밑 아주 먼 곳(INT, 바닥 INT_FLOOR)에 따로 그려 두고, 들어갈 때만 카메라가 그리로 날아감 (밀거나 줄여서는 안 보임)
 const DX = 590; // 방을 넓히며 집 오른쪽 것(차고·마당·탈 것)을 민 거리
 const HG = 1180, H = 1560, LAWN = HG + 1600, GROUND = HG, WL = -1600, W = 6000 + DX;
-const FIT_X1 = -1450, FIT_X2 = 3990 + DX; // 처음 화면·⌂: 캠핑카~차고 (마당은 밀어서 보거나 두 번 눌러 들어감)
 const X0 = 224, X1 = 3712; // 집 안쪽 왼쪽·오른쪽 끝 (바깥벽 두께 24)
 const C1 = 840, F2 = 816, C2 = 476, F3 = 452, AT = 120, AX = 1980; // 1층 천장, 2층 바닥·천장, 옥상 바닥, 옥상 별채 천장·왼쪽 끝 (방3·방4 위)
 // 별채 위 삼각 지붕 속 옥탑방: 바닥 ATT_F, 꼭대기 ATT_TOP (가운데 CX). 별채 안 사다리(LADX)로 오르내림
@@ -1031,13 +1030,13 @@ const cv = document.getElementById('world'), ctx = cv.getContext('2d'), shop = d
 let s = 1, ox = 0, oy = 0, zoomed = null, fly = null;
 const viewH = () => innerHeight - shop.offsetHeight;
 const toWorld = (cx, cy) => ({ x: (cx - ox) / s, y: (cy - oy) / s });
-// 세로 화면은 집만 좌우로 꽉 차게 (캠핑카·차고는 밀어서 봄), 가로 화면은 캠핑카~차고
-const fitX = () => innerWidth < viewH() ? [X0 - 24, X1 + 24, 0] : [FIT_X1, FIT_X2, 60];
-const fitS = () => { const [a, b, pad] = fitX(); return Math.min(innerWidth / (b - a + pad), viewH() / (H - FIT_Y1 + 60)); };
+// 처음 화면·⌂: 세로·가로 모두 캠핑카와 차고 사이의 집만 좌우로 꽉 차게 (아주 납작한 화면은 지붕 위·땅 아래가 조금 잘림, 캠핑카·차고·마당은 밀어서 봄)
+const FIT_X1 = X0 - 24, FIT_X2 = X1 + 24;
+const fitS = () => innerWidth / (FIT_X2 - FIT_X1);
 function flyTo(ts, tox, toy, ms = 550) { fly = { from: [s, ox, oy], to: [ts, tox, toy], t0: performance.now(), ms }; dirty = true; }
 function fit(animate) {
   zoomed = null; showRoomTools();
-  const k = fitS(), [a, b] = fitX(), to = [k, (innerWidth - (a + b) * k) / 2, (viewH() - (H + FIT_Y1) * k) / 2];
+  const k = fitS(), to = [k, (innerWidth - (FIT_X2 + FIT_X1) * k) / 2, (viewH() - (H + FIT_Y1) * k) / 2];
   if (animate === true) flyTo(...to); else { fly = null; [s, ox, oy] = to; } dirty = true;
 }
 function clampCam() { // 보는 곳이 화면 밖으로 다 나가지 않게 (캠핑카 안에서는 그 안만)
