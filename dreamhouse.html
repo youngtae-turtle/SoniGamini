@@ -68,7 +68,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 <h1>우리집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
 <div id="who" aria-label="가족 캐릭터 고르기"></div>
-<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zweather" aria-label="날씨 고르기">📡</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
+<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zweather" aria-label="날씨 고르기">📡</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zsfx" aria-pressed="true" aria-label="효과음" title="효과음 켜기·끄기">🔔</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
@@ -1483,7 +1483,13 @@ musicBtn.onclick = () => {
 };
 addEventListener('pointerdown', e => { if (!musicMenu.hidden && !musicMenu.contains(e.target) && e.target !== musicBtn) musicMenu.hidden = true; });
 setMusic(music.track);
-addEventListener('pointerdown', () => { fx ||= new AudioContext(); if (fx.state !== 'running') fx.resume(); }, true); // 효과음은 첫 터치 뒤에만 낼 수 있음
+// 효과음(따르릉·피아노 등)은 모두 fx 로 남: 🔔 로 끄면 fx 를 멈춰 두고 다시 켜지 않음. 이 기기에 기억
+let sfxOn = localStorage.getItem('houseSfx') !== 'off';
+const sfxBtn = document.getElementById('zsfx');
+const showSfx = () => { sfxBtn.ariaPressed = String(sfxOn); sfxBtn.textContent = sfxOn ? '🔔' : '🔕'; };
+sfxBtn.onclick = () => { sfxOn = !sfxOn; localStorage.setItem('houseSfx', sfxOn ? 'on' : 'off'); showSfx(); if (fx) sfxOn ? fx.resume() : fx.suspend(); };
+showSfx();
+addEventListener('pointerdown', () => { if (!sfxOn) return; fx ||= new AudioContext(); if (fx.state !== 'running') fx.resume(); }, true); // 효과음은 첫 터치 뒤에만 낼 수 있음
 addEventListener('pointerdown', e => { if (e.target !== musicBtn && music.track >= 0 && music.ac && music.ac.state !== 'running') setMusic(music.track); }, true); // 첫 터치에 시작
 
 // ===== 동네 지도: 우리 집을 가운데 두고 둘레에 이웃집·가게·학교 (가로 1200 × 세로 900 그림을 화면에 맞춤) =====
