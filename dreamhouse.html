@@ -14,7 +14,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Gaegu', sa
 #world { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 h1 { position: fixed; top: .5rem; left: 0; right: 0; margin: 0; text-align: center; font-size: 2.2rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
 button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px solid #4a3b2a; border-radius: 999px; cursor: pointer; }
-#zoom { position: fixed; top: .75rem; right: .75rem; display: flex; flex-direction: column; gap: .4rem; }
+#zoom { position: fixed; top: .75rem; right: .75rem; display: flex; flex-direction: column; gap: .4rem; overflow-y: auto; scrollbar-width: none; }
+#zoom::-webkit-scrollbar, #who::-webkit-scrollbar { display: none; }
+#zoom > *, #who > * { flex: none; } /* 좁으면 찌그러지지 말고 스크롤 */
 #musicmenu { position: fixed; right: 3.9rem; display: flex; flex-direction: column; gap: .3rem; background: #fffdf6; border: 2px solid #4a3b2a; border-radius: 1rem; padding: .5rem; z-index: 5; }
 #musicmenu[hidden] { display: none; }
 #musicmenu button { background: #fff; font-size: 1.15rem; padding: .3rem .8rem; text-align: left; white-space: nowrap; }
@@ -48,7 +50,7 @@ body.bare #zoom > #zhide { display: block; } /* 숨긴 상태에서도 👁 은 
 #closet .row button { flex: none; font-size: 1.05rem; padding: .05rem .7rem; background: #fff8e1; }
 #closet .row button.on { background: #FFD43B; font-weight: 700; }
 #home { position: fixed; top: .75rem; left: .75rem; z-index: 50; width: 2.6rem; height: 2.6rem; display: grid; place-items: center; font-size: 1.3rem; text-decoration: none; background: #fff; border: 2px solid #4a3b2a; border-radius: 50%; } /* 왼쪽 위 (뒤로가기 없음) */
-#who { position: fixed; top: 4rem; left: .55rem; z-index: 50; display: flex; flex-direction: column; gap: .2rem; align-items: center; } /* 가족 아이콘: 누르면 그 캐릭터로 */
+#who { position: fixed; top: 4rem; left: .55rem; z-index: 50; display: flex; flex-direction: column; gap: .2rem; align-items: center; overflow-y: auto; scrollbar-width: none; } /* 가족 아이콘: 누르면 그 캐릭터로 */
 #who button { width: 2.6rem; height: 2.6rem; padding: 0; overflow: hidden; border-radius: 50%; background: #fff; position: relative; }
 #who span { font: 700 .8rem/1 Gaegu, sans-serif; color: #4a3b2a; text-shadow: 0 0 3px #fff, 0 0 3px #fff; margin-bottom: .2rem; pointer-events: none; }
 #who button.on { border: 3px solid #e8590c; background: #FFE8CC; box-shadow: 0 0 0 3px #ffd8a8; }
@@ -64,7 +66,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 #maruname { position: absolute; top: .6rem; left: 0; right: 0; margin: 0; text-align: center; font-size: 2rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
 #marugo { position: absolute; left: 50%; bottom: 1rem; transform: translateX(-50%); font-size: 1.3rem; padding: .3rem 1.2rem; }
 #mapx, #marux { position: absolute; top: .75rem; right: .75rem; width: 2.6rem; height: 2.6rem; font-size: 1.3rem; padding: 0; font-weight: 700; }
-#msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; white-space: nowrap; }
+#msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; max-width: calc(100vw - 8rem); width: max-content; box-sizing: border-box; text-align: center; } /* 긴 글은 줄바꿈: 양옆 버튼과 안 겹치게 */
 </style>
 </head>
 <body>
@@ -1028,7 +1030,8 @@ function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으�
 // ===== 서버와 맞추기: 바꾼 것 하나씩 차례로 보내고, 그동안은 남의 변경을 덮어쓰지 않음 =====
 let queue = Promise.resolve(), pending = 0;
 const msg = document.getElementById('msg');
-const toast = text => { msg.textContent = text; msg.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => { msg.style.display = 'none'; }, 2500); };
+const toast = text => { // 방 꾸미기 버튼이 있으면 그 아래로
+  const rt = document.getElementById('roomtools'); msg.textContent = text; msg.style.display = 'block'; msg.style.top = rt.classList.contains('on') ? Math.max(rt.getBoundingClientRect().bottom + 8, 102) + 'px' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => { msg.style.display = 'none'; }, 2500); };
 function send(body) {
   pending++; edits++;
   queue = queue.then(() => api({ action: 'house-edit', ...body })).then(
@@ -1131,7 +1134,13 @@ function walkTo(p) { // 도착하면 거기 놓은 것처럼: 의자면 앉고, 
 const stopFollow = () => { const m = pc(); if (m && m.walk) m.walk.follow = false; }; // 화면을 직접 밀면 따라가기 멈춤
 function zoomAt(cx, cy, k) { fly = null; const p = toWorld(cx, cy); s *= k; ox = cx - p.x * s; oy = cy - p.y * s; clampCam(); }
 function resize() { const dpr = devicePixelRatio || 1; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr; placeTools(); if (zoomed) enter(zoomed); else fit(); }
-const placeTools = () => { tools.style.bottom = shop.offsetHeight + 10 + 'px'; document.getElementById('closet').style.bottom = shop.offsetHeight + 64 + 'px'; };
+const placeTools = () => { // 아래에서부터 가게 → ▼숨기기 → 가구 버튼 → 옷장 순으로 겹치지 않게 쌓음
+  const base = shop.offsetHeight + document.getElementById('fold').offsetHeight + 14;
+  const cl = document.getElementById('closet'), above = base + tools.offsetHeight + 8;
+  tools.style.bottom = base + 'px'; cl.style.bottom = above + 'px';
+  document.getElementById('zoom').style.maxHeight = Math.max(96, innerHeight - above - cl.offsetHeight - 20) + 'px'; // ⚙ 펼친 버튼 줄이 아래 버튼들에 닿으면 스크롤
+  document.getElementById('who').style.maxHeight = innerHeight - shop.offsetHeight - 72 + 'px'; // 가족 아이콘도 (폰 가로)
+};
 
 const houseLayer = document.createElement('canvas'), hctx = houseLayer.getContext('2d');
 let houseKey = '';
@@ -1190,6 +1199,7 @@ const rollOver = it => { if (PETS[it.t] && !kennelOf(it)) { it.roll = performanc
 function select(it) { if (it && it.t === 'wardrobe' && it !== sel) it.openAt = performance.now(); if (it && it !== sel) rollOver(it); // 강아지·고양이는 누르면 발라당
   sel = it; showTools(); showCloset(); dirty = true; }
 function showTools() {
+  queueMicrotask(placeTools); // 버튼이 바뀌어 줄 수가 달라지면 옷장 자리도 다시
   tools.classList.toggle('on', !!(sel || picked));
   document.getElementById('tmulti').textContent = picked ? `✕ 그만 고르기 (${picked.length})` : '☑ 여러 개';
   document.getElementById('tall').hidden = !picked;
@@ -1211,7 +1221,7 @@ function showTools() {
 const closet = document.getElementById('closet');
 function showCloset() { // 옷장을 고르면 문이 열리고 옷·모자·신발·가방 메뉴
   const open = !!(sel && sel.t === 'wardrobe' && chars[me()]);
-  closet.hidden = !open; roomtools.style.visibility = open ? 'hidden' : '';
+  queueMicrotask(placeTools); closet.hidden = !open; roomtools.style.visibility = open ? 'hidden' : '';
   if (!open) return;
   const mine = chars[me()], cur = { wear: mine.wear || '', ...mine.acc };
   closet.replaceChildren(Object.assign(document.createElement('b'), { textContent: '👗 옷장' }));
