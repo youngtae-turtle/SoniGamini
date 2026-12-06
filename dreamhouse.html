@@ -19,13 +19,16 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #musicmenu[hidden] { display: none; }
 #musicmenu button { background: #fff; font-size: 1.15rem; padding: .3rem .8rem; text-align: left; white-space: nowrap; }
 #musicmenu button[aria-pressed="true"] { background: #ffd43b; }
+#zoom:not(.open) > .more { display: none; } /* ⚙ 설정: 누르면 아래 버튼들이 펼쳐짐 */
+body.bare #zoom > #zhide { display: block; } /* 숨긴 상태에서도 👁 은 남김 */
 #zoom button { width: 2.6rem; height: 2.6rem; font-size: 1.5rem; line-height: 1; padding: 0; font-weight: 700; }
-#tools, #roomtools { position: fixed; left: 50%; transform: translateX(-50%); display: none; gap: .5rem; }
-#roomtools { top: 3.4rem; }
+#tools, #roomtools { position: fixed; left: 50%; transform: translateX(-50%); display: none; gap: .5rem; width: max-content; max-width: calc(100vw - 1rem); flex-wrap: wrap; justify-content: center; } /* 폰 세로: 줄을 바꿔 모든 버튼이 보이게 */
+#roomtools { top: 3.4rem; max-width: calc(100vw - 7.5rem); } /* 왼쪽 가족·오른쪽 ⚙ 버튼과 겹치지 않게 */
 #tfold { position: fixed; top: .85rem; left: calc(50% + 4.6rem); width: 2rem; height: 2rem; padding: 0; font-size: .9rem; line-height: 1; background: #fff8e1; } /* 방 꾸미기 접기·펼치기: '우리집' 글자 옆 작은 삼각형 */
 #tools.on, #roomtools.on { display: flex; }
 #tools button, #roomtools button { font-size: 1.3rem; padding: .3rem 1rem; white-space: nowrap; }
 #roomtools button { background: #fff8e1; }
+@media (max-width: 600px) { #tools button, #roomtools button { font-size: 1.1rem; padding: .25rem .7rem; } }
 #shop { position: fixed; left: 0; right: 0; bottom: 0; background: #fffc; border-top: 2px solid #4a3b2a; }
 #shop.closed #tabs, #shop.closed #shelf { display: none; }
 #fold { position: absolute; right: .6rem; top: -2.3rem; font-size: 1.15rem; padding: .1rem .9rem; background: #fff; }
@@ -69,7 +72,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 <h1>우리집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
 <div id="who" aria-label="가족 캐릭터 고르기"></div>
-<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zweather" aria-label="날씨 고르기">📡</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zsfx" aria-pressed="true" aria-label="효과음" title="효과음 켜기·끄기">🔔</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
+<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="zset" aria-expanded="false" aria-label="설정" title="설정">⚙</button><button class="more" id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button class="more" id="zweather" aria-label="날씨 고르기">📡</button><button class="more" id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button class="more" id="zsfx" aria-pressed="true" aria-label="효과음" title="효과음 켜기·끄기">🔔</button><button class="more" id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button class="more" id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
@@ -1600,6 +1603,7 @@ function paintMap(now) {
   g.restore();
 }
 const openMap = open => { mapBox.hidden = !open; if (open) drawMap(); else dirty = true; };
+document.getElementById('zset').onclick = e => { e.currentTarget.ariaExpanded = String(document.getElementById('zoom').classList.toggle('open')); musicMenu.hidden = true; };
 document.getElementById('zmap').onclick = () => openMap(true);
 document.getElementById('zhide').onclick = e => { e.currentTarget.ariaPressed = String(document.body.classList.toggle('bare')); };
 document.getElementById('mapx').onclick = () => openMap(false);
