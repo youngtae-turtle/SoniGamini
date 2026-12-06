@@ -34,6 +34,7 @@ function doPost(e) {
   try {
     const body = JSON.parse(e.postData.contents);
     if (!checkUser_(body.user, body.key)) return json_({ ok: false, auth: false, error: '비밀번호가 맞지 않아요' });
+    track_(body.user, body.action);
     if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
     if (body.action === 'set-password') return json_(setPassword_(body));
     if (body.action === 'storage-open') { checkVault_(body.vault); return json_({ ok: true, url: `https://drive.google.com/drive/folders/${FOLDER_ID}` }); }
@@ -70,6 +71,23 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: String(err.message || err) });
   }
+}
+
+// 접속왕·업데이트왕용 기록: 스크립트 속성 ACTIVITY { 'YYYY-MM-DD'(한국): { 아이디: [접속한 시간대 비트, 그날 한 업데이트 종류 비트] } }, 최근 14일
+// 접속 = 하루 중 들어온 시간대 수, 업데이트 = 하루에 한 저장 종류 수 (가구를 백 번 옮겨도 '우리집' 1번)
+const WRITES_ = ['profile', 'mood', 'look', 'say', 'char-style', 'trip-save', 'trip-photo-add', 'trip-receipt-add', 'event-add', 'house-edit', 'daily-add', 'daily-comment'];
+const bits_ = n => n.toString(2).replace(/0/g, '').length;
+function track_(user, action) {
+  try {
+    const props = PropertiesService.getScriptProperties(), k = new Date(Date.now() + 9 * 3600e3), day = k.toISOString().slice(0, 10);
+    const all = JSON.parse(props.getProperty('ACTIVITY') || '{}'), was = (all[day] || {})[user] || [0, 0], w = WRITES_.indexOf(action);
+    const now = [was[0] | 1 << k.getUTCHours(), w < 0 ? was[1] : was[1] | 1 << w];
+    if (now[0] === was[0] && now[1] === was[1]) return; // 바뀐 게 없으면 저장 안 함 (대부분의 요청)
+    (all[day] = all[day] || {})[user] = now;
+    Object.keys(all).forEach(d => { if (d < ymdAdd_(day, -14)) delete all[d]; });
+    // shortcut: 잠금 없이 저장해 두 가족이 같은 순간 처음 들어오면 한쪽 기록이 빠질 수 있음, 정확히 세야 하면 withLock_ 로
+    props.setProperty('ACTIVITY', JSON.stringify(all));
+  } catch (e) {} // 기록을 못 해도 본 요청은 그대로
 }
 
 // 비밀번호는 스크립트 속성 PASSWORDS {아이디: 비밀번호} 에만 둠 (코드·GitHub에 넣지 않음).
@@ -377,7 +395,7 @@ function summarize_(text) {
 
 // 가족 뉴스: 매주 일요일 오전 10시(한국 시간)에 지난 일주일(일~토) 일상·달력·D-Day·여행 기록을 기사로 정리한 '호'가 나옴.
 // 일요일 10시 이후 누군가 처음 열 때 만들어 'SoniGamini' 폴더 JSON 에 보관 { '호 날짜(일요일)': {...} }, 최근 12주치
-const FAMILY_NEWS_WEEKS = 12, FAMILY_NEWS_V = 2, FAMILY_NEWS_HOUR = 10; // V: 정리 방식을 고치면 올림 → 이번 주 호를 다시 만듦
+const FAMILY_NEWS_WEEKS = 12, FAMILY_NEWS_V = 3, FAMILY_NEWS_HOUR = 10; // V: 정리 방식을 고치면 올림 → 이번 주 호를 다시 만듦
 const familyNewsFile_ = () => jsonFile_('FAMILY_NEWS_FILE_ID', '곰김중무-가족뉴스.json', '{}');
 const ymdAdd_ = (ymd, days) => { const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); };
 // 지금 기준으로 가장 최근에 나온 호의 날짜 (오전 10시가 지난 일요일)
@@ -394,9 +412,19 @@ function familyNews_() {
     const fresh = readJson_(familyNewsFile_, 'json:familynews', '{}');
     if (fresh[issue] && fresh[issue].v === FAMILY_NEWS_V) return fresh;
     fresh[issue] = buildFamilyIssue_(issue);
+    giveStars_(issue, fresh[issue].kings);
     Object.keys(fresh).sort().reverse().slice(FAMILY_NEWS_WEEKS).forEach(d => delete fresh[d]);
     return writeJson_(familyNewsFile_, 'json:familynews', fresh);
   });
+}
+// 왕 하나마다 별 1개 → profile.stars. 호마다 한 번만 (정리 방식을 고쳐 같은 호를 다시 만들어도 또 주지 않음: STARS_ISSUE = 마지막으로 별을 준 호)
+function giveStars_(issue, kings) {
+  const props = PropertiesService.getScriptProperties();
+  if ((props.getProperty('STARS_ISSUE') || '') >= issue) return;
+  const all = loadProfiles_();
+  kings.forEach(k => k.ids.forEach(id => { all[id] = { ...(all[id] || {}), stars: ((all[id] || {}).stars || 0) + 1 }; }));
+  saveProfiles_(all);
+  props.setProperty('STARS_ISSUE', issue);
 }
 function buildFamilyIssue_(issue) {
   const from = ymdAdd_(issue, -7), to = ymdAdd_(issue, -1), nextTo = ymdAdd_(issue, 6);
@@ -409,7 +437,7 @@ function buildFamilyIssue_(issue) {
   const weekEvents = events.filter(e => inWeek(e.date)).sort((a, b) => a.date.localeCompare(b.date))
     .map(e => { add(e.who); return { date: e.date, who: name(e.who), text: e.text, dday: !!e.dday }; });
   const weekPosts = posts.filter(p => inWeek(kstDay(p.created))).sort((a, b) => a.created - b.created)
-    .map(p => { add(p.user); (p.comments || []).forEach(c => add(c.user, .5)); return { id: p.id, who: name(p.user), date: kstDay(p.created), caption: p.caption, comments: (p.comments || []).length }; });
+    .map(p => { add(p.user); return { id: p.id, who: name(p.user), date: kstDay(p.created), caption: p.caption, comments: (p.comments || []).length, talk: (p.comments || []).map(c => ({ who: name(c.user), text: c.text })) }; });
   const weekTrips = trips.filter(t => (t.start <= to && t.end >= from) || inWeek(kstDay(t.created)))
     .map(t => { add(t.user); return { id: t.id, title: t.title, place: t.place, start: t.start, end: t.end, photos: t.photos.length, members: t.members.map(name), story: t.story || ((t.days || []).find(d => d.story) || {}).story || '' }; });
   const birthdaysIn = (a, b) => MEMBERS.filter(id => profiles[id] && profiles[id].birth).flatMap(id => {
@@ -421,16 +449,25 @@ function buildFamilyIssue_(issue) {
     birthdays: birthdaysIn(issue, nextTo),
     trips: trips.filter(t => t.start >= issue && t.start <= nextTo).map(t => ({ id: t.id, title: t.title, place: t.place, start: t.start, end: t.end })),
   };
-  const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+  // 이번 주 왕: 기록(일상·달력·여행 수), 업데이트·접속(ACTIVITY), 도움(다른 가족 글에 단 댓글). 같은 수면 함께 왕
+  const visits = {}, updates = {}, helps = {}, activity = JSON.parse(PropertiesService.getScriptProperties().getProperty('ACTIVITY') || '{}');
+  Object.keys(activity).filter(inWeek).forEach(d => Object.entries(activity[d]).forEach(([id, [h, w]]) => { visits[id] = (visits[id] || 0) + bits_(h); updates[id] = (updates[id] || 0) + bits_(w); }));
+  posts.forEach(p => (p.comments || []).forEach(c => { if (c.user !== p.user && inWeek(kstDay(c.created))) helps[c.user] = (helps[c.user] || 0) + 1; }));
+  const king = (title, emoji, tally, what) => {
+    const n = Math.max(0, ...MEMBERS.map(id => tally[id] || 0)), ids = MEMBERS.filter(id => n && tally[id] === n);
+    return ids.length ? { title, emoji, ids, who: ids.map(name), what: what(n) } : null;
+  };
+  const kings = [king('기록왕', '👑', count, n => `기록 ${n}개`), king('업데이트왕', '🛠️', updates, n => `업데이트 ${n}번`),
+    king('접속왕', '🏃', visits, n => `접속 ${n}번`), king('도움왕', '🤝', helps, n => `댓글 응원 ${n}개`)].filter(Boolean);
   const birthdays = birthdaysIn(from, to);
   const ddays = events.filter(e => e.dday && e.date > to).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2)
     .map(e => ({ text: e.text, who: name(e.who), days: Math.round((new Date(`${e.date}T00:00:00Z`) - new Date(`${issue}T00:00:00Z`)) / 864e5) }));
-  const articles = familyArticles_({ posts: weekPosts, events: weekEvents, trips: weekTrips, birthdays, ddays, champion: top ? name(top[0]) : '' });
+  const articles = familyArticles_({ posts: weekPosts, events: weekEvents, trips: weekTrips, birthdays, ddays, kings });
   return {
     v: FAMILY_NEWS_V, issue, from, to, made: Date.now(),
     headline: articles.length ? articles[0].title : '[조용한 한 주] 기록 없이 지나간 일주일… "이번 주엔 일상을 함께 남겨요"',
-    champion: top ? name(top[0]) : '', articles,
-    events: weekEvents, posts: weekPosts, trips: weekTrips, birthdays, next,
+    kings, articles,
+    events: weekEvents, posts: weekPosts.map(({ talk, ...p }) => p), trips: weekTrips, birthdays, next, // 댓글 글은 기사로만 (뉴스 파일이 캐시 한 칸을 넘지 않게)
   };
 }
 // 받침이 있으면 앞 글자, 없으면 뒤 글자 (은/는, 이/가, 을/를, 과/와). 한글이 아니면 뒤 글자
@@ -438,8 +475,20 @@ const josa_ = (w, pair) => { const c = String(w).charCodeAt(String(w).length - 1
 const quote_ = (t, n = 40) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const WEEKDAY_ = ['일', '월', '화', '수', '목', '금', '토'];
 const dayName_ = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}월 ${d}일(${WEEKDAY_[new Date(`${ymd}T00:00:00Z`).getUTCDay()]})`; };
-// 지난주 기록을 살펴 기사로: 중요한 것부터 (여행 → 생일 → D-Day → 일상 → 달력 → 기록왕). 맨 앞 기사 제목이 1면 헤드라인
-function familyArticles_({ posts, events, trips, birthdays, ddays, champion }) {
+// 글·댓글의 목소리: 낱말로 가늠 (한 글이 여러 목소리에 들 수 있음). 분위기 = 일상 글에 쓰는 꾸밈말
+const VOICES_ = [['웃음', /ㅋ|ㅎㅎ|하하|웃겨|웃기|재밌|재미/, '즐거운'], ['칭찬', /최고|멋져|멋지|멋있|예쁘|이쁘|귀여|잘했|대단|훌륭|짱|굿|👍/, '뿌듯한'],
+  ['사랑', /사랑|♥|❤|💕|😍|보고 ?싶/, '따뜻한'], ['응원', /화이팅|파이팅|힘내|응원|할 수 있|홧팅/, '힘찬'],
+  ['부러움', /부럽|나도|가고 ?싶|먹고 ?싶|하고 ?싶/, '설레는'], ['걱정', /괜찮|조심|아프|걱정|힘들|속상|슬퍼/, '마음 쓰이는']];
+const voicesOf_ = t => VOICES_.filter(([, re]) => re.test(String(t || '')));
+const toneOf_ = t => (voicesOf_(t)[0] || [, , '소소한'])[2];
+// 댓글 묶음 → [[목소리, 건수, [댓글…]]] 많은 순
+function tallyVoices_(talk) {
+  const by = {};
+  talk.forEach(c => voicesOf_(c.text).forEach(([v]) => (by[v] = by[v] || []).push(c)));
+  return Object.entries(by).map(([v, cs]) => [v, cs.length, cs]).sort((a, b) => b[1] - a[1]);
+}
+// 지난주 기록을 살펴 기사로: 중요한 것부터 (여행 → 생일 → D-Day → 일상 → 일상 글 → 여론 → 달력 → 이번 주 왕). 맨 앞 기사 제목이 1면 헤드라인
+function familyArticles_({ posts, events, trips, birthdays, ddays, kings }) {
   const out = [], add = (tag, title, body) => out.push({ tag, title, body });
   for (const t of trips) {
     const who = t.members.length > 1 ? `${t.members.join('·')} 등 ${t.members.length}명` : t.members[0] || '가족', where = t.place ? `${t.place}에서` : '';
@@ -460,6 +509,26 @@ function familyArticles_({ posts, events, trips, birthdays, ddays, champion }) {
       `지난주 일상기록에는 모두 ${posts.length}장의 사진이 올라왔다. ${Object.keys(by).length}명의 가족이 일상을 나눴고, 그중 ${josa_(best, '이가')} ${n}장으로 가장 활발하게 기록을 남겼다.` +
       (hot.comments ? ` 특히 ${hot.who}의 "${quote_(hot.caption || '사진', 30)}" 게시물에는 댓글 ${hot.comments}개가 달리며 가장 큰 관심을 모았다.` : hot.caption ? ` ${josa_(hot.who, '은는')} "${quote_(hot.caption, 30)}"라는 글과 함께 사진을 올렸다.` : ''));
   }
+  // 가족이 직접 쓴 일상 글: 댓글 많은 순으로 3개까지, 글 분위기와 댓글 반응을 함께
+  for (const p of posts.filter(p => p.caption).sort((a, b) => b.comments - a.comments).slice(0, 3)) {
+    const tone = toneOf_(p.caption), [top] = tallyVoices_(p.talk), first = p.talk[0];
+    add('일상', `[일상] ${p.who} "${quote_(p.caption, 18)}"… ${tone} 하루 기록`,
+      `${dayName_(p.date)}, ${josa_(p.who, '은는')} 일상기록에 "${quote_(p.caption, 60)}"라고 적었다. 글에서는 ${tone} 분위기가 묻어났다.` +
+      (!p.comments ? ' 아직 댓글이 달리지 않아 가족들의 첫 반응을 기다리고 있다.'
+        : ` 이 글에는 댓글 ${p.comments}개가 달렸으며${top ? ` 주로 ${top[0]} 반응이었다` : ' 소소한 대화가 오갔다'}.` +
+          ` ${josa_((top ? top[2][0] : first).who, '은는')} "${quote_((top ? top[2][0] : first).text, 30)}"라는 댓글을 남겼다.`));
+  }
+  // 여론: 지난주 일상에 달린 댓글 전체에서 어떤 목소리가 많았나
+  const talk = posts.flatMap(p => p.talk);
+  if (talk.length) {
+    const voices = tallyVoices_(talk), [v, n, cs] = voices[0] || [];
+    add('여론', v ? `[여론] 가족 댓글 ${talk.length}개 분석… "${v}" 목소리 가장 커` : `[여론] 가족 댓글 ${talk.length}개… 소소한 대화 이어져`,
+      `지난주 일상기록에 달린 댓글 ${talk.length}개를 살펴봤다. ` +
+      (v ? `${voices.map(([x, k]) => `${x} ${k}건`).join(', ')} 순으로 나타났으며, 가장 많이 들린 목소리는 ${josa_(v, ['으로', '로'])} 전체 댓글의 ${Math.round(n / talk.length * 100)}%를 차지했다. ` +
+          cs.slice(0, 2).map(c => `${josa_(c.who, '은는')} "${quote_(c.text, 30)}"`).join(', ') + `라고 말했다.` +
+          (voices.some(([x]) => x === '걱정') && v !== '걱정' ? ' 한편 걱정하는 목소리도 있어 서로 살피는 마음이 엿보였다.' : '')
+        : `특정한 반응이 두드러지기보다는 "${quote_(talk[0].text, 30)}" 같은 일상 대화가 오갔다.`));
+  }
   const plain = events.filter(e => !e.dday);
   if (plain.length) {
     const per = {}; plain.forEach(e => { per[e.date] = (per[e.date] || 0) + 1; });
@@ -468,7 +537,8 @@ function familyArticles_({ posts, events, trips, birthdays, ddays, champion }) {
       `가족 달력에는 지난 한 주 동안 ${plain.length}건의 일정이 기록됐다. ${plain.slice(0, 3).map(e => `'${quote_(e.text, 16)}'`).join(', ')} 등이 이어졌으며,` +
       (k > 1 ? ` 특히 ${dayName_(busy)}에는 일정이 ${k}건이나 몰려 가장 바쁜 하루를 보냈다.` : ' 하루에 한 건씩 차분하게 일정을 소화했다.'));
   }
-  if (champion && out.length) add('기록왕', `[인물] 이번 주 기록왕은 ${champion}`, `지난주 일상·달력·여행 기록을 가장 많이 남긴 가족은 ${josa_(champion, ['이었다', '였다'])}. 꾸준한 기록 덕분에 가족 신문도 한층 풍성해졌다는 평가다.`);
+  if (kings.length) add('왕', `[인물] 이번 주 ${kings.map(k => k.title).join('·')} 발표… 별 ⭐ 1개씩`,
+    kings.map(k => `${k.title}은 ${k.who.join('·')}(${k.what})`).join(', ') + '. 왕에 오른 가족에게는 왕마다 별 1개씩이 주어졌다. 다음 주에는 누가 왕관을 쓸지 관심이 모인다.');
   return out;
 }
 

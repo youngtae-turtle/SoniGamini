@@ -48,7 +48,7 @@ main { max-width: 720px; margin: .5rem auto 0; }
 .paper .masthead h2 { font-size: 2rem; margin: 0; }
 .paper .masthead p { margin: 0; font-size: 1.15rem; opacity: .8; }
 .paper .headline { font-size: 1.6rem; font-weight: 700; line-height: 1.35; margin: .3rem 0; word-break: keep-all; }
-.paper .champ { display: inline-block; background: #FFE066; border-radius: 999px; padding: .1rem .8rem; font-size: 1.25rem; }
+.paper .champ { display: inline-block; background: #FFE066; border-radius: 999px; padding: .1rem .8rem; font-size: 1.25rem; margin: .15rem .2rem 0 0; }
 .paper section { margin-top: 1rem; }
 .article h4 { font-size: 1.35rem; margin: .6rem 0 .15rem; word-break: keep-all; }
 .article p { font-size: 1.2rem; line-height: 1.5; margin: 0; word-break: keep-all; }
@@ -90,7 +90,7 @@ const DAY = ['일', '월', '화', '수', '목', '금', '토'];
 // 어린이 뉴스(매일 10개) / 가족 뉴스(매주 일요일 아침 한 호). 쪽은 각각 따로, 0쪽 = 가장 최근
 const MODES = {
   kids: { action: 'news', key: 'news', data: {}, page: 0, src: '뉴스 출처: 소년한국일보 · 매일 새 뉴스 10개, 지난 뉴스는 일주일 동안 볼 수 있어요' },
-  family: { action: 'family-news', key: 'issues', data: {}, page: 0, src: '매주 일요일 오전 10시, 지난 일주일 동안 우리 가족이 남긴 일상·달력·D-Day·여행 기록을 기사로 정리해요' },
+  family: { action: 'family-news', key: 'issues', data: {}, page: 0, src: '매주 일요일 오전 10시, 지난 일주일 동안 우리 가족이 남긴 일상·달력·D-Day·여행 기록과 댓글 여론을 기사로 정리하고, 이번 주 왕에게 별 ⭐을 줘요' },
 };
 let mode = localStorage.getItem('newsTab') === 'family' ? 'family' : 'kids';
 
@@ -162,7 +162,8 @@ function renderIssue(i) {
     el('div', { className: 'masthead' }, el('h2', { textContent: '🗞️ 곰김중무 가족 신문' }),
       el('p', { textContent: `${label(i.issue)} 오전 10시 호 · 지난주 ${short(i.from)}(${dow(i.from)}) ~ ${short(i.to)}(${dow(i.to)})` })),
     el('p', { className: 'headline', textContent: i.headline }));
-  if (i.champion) paper.append(el('span', { className: 'champ', textContent: `👑 이번 주 기록왕: ${i.champion}` }));
+  if (i.kings) paper.append(...i.kings.map(k => el('span', { className: 'champ', textContent: `${k.emoji} ${k.title}: ${k.who.join('·')} (${k.what}) ⭐+1` })));
+  else if (i.champion) paper.append(el('span', { className: 'champ', textContent: `👑 이번 주 기록왕: ${i.champion}` }));
   if (i.articles && i.articles.length) paper.append(section('📰 이번 주 기사', ...i.articles.map(a => el('div', { className: 'article' }, el('h4', { textContent: a.title }), el('p', { textContent: a.body })))));
   if (i.birthdays.length) paper.append(section('🎂 생일 축하해요', el('ul', {}, ...i.birthdays.map(b => dayItem(b.date, `${b.who}의 생일이었어요! 🎉`)))));
   if (i.posts.length) paper.append(section(`📷 이번 주 일상 (${i.posts.length}장)`, el('div', { className: 'photos' }, ...i.posts.map(p => {
