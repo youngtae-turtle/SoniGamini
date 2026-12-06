@@ -216,17 +216,17 @@ function saveSay_({ user, say }) {
   });
 }
 
-// 달력 할 일: [{ id, who, date: 'YYYY-MM-DD', text, dday, help, note, created }]  dday 면 홈에 D-Day 로 보임
+// 달력 할 일: [{ id, who, by 적은 사람, date: 'YYYY-MM-DD', text, dday, help, note, created }]  dday 면 홈에 D-Day 로 보임
 // help: 가족을 도운 일 (note = 도움 내용) → 그 주 가족 뉴스가 나올 때 who 에게 별 1개 (그 전에 지우면 없음)
 const MAX_HELP_NOTE = 200;
-function addEvent_({ who, date, text, dday, help, note }) {
+function addEvent_({ user, who, date, text, dday, help, note }) {
   if (!MEMBERS.includes(who)) throw new Error('알 수 없는 가족이에요');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('날짜 형식이 올바르지 않아요');
   text = String(text || '').trim().slice(0, MAX_EVENT_TEXT);
   if (!text) throw new Error('할 일을 적어주세요');
   return withLock_(() => {
     const events = loadEvents_();
-    events.push({ id: Utilities.getUuid(), who, date, text, dday: dday === true, help: help === true, note: help === true ? String(note || '').trim().slice(0, MAX_HELP_NOTE) : '', created: Date.now() });
+    events.push({ id: Utilities.getUuid(), who, by: user, date, text, dday: dday === true, help: help === true, note: help === true ? String(note || '').trim().slice(0, MAX_HELP_NOTE) : '', created: Date.now() });
     saveEvents_(events);
     return events;
   });

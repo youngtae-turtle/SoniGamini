@@ -96,6 +96,18 @@ html.night #center svg { filter: drop-shadow(0 0 14px rgba(255, 224, 102, .35));
 /* 낮·밤 바꾸기 버튼: 오른쪽 위 구석. 낮엔 🌙(밤으로), 밤엔 ☀️(낮으로) */
 #theme { position: absolute; top: .5rem; right: .6rem; z-index: 6; width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.4rem; line-height: 1; cursor: pointer;
   background: #FFF3BF; border: 2.5px solid #4a3b2a; border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; box-shadow: 2px 3px 0 #4a3b2a; }
+/* 🔔 새 소식: 낮·밤 버튼 왼쪽. 남이 새로 올린 일상기록·달력·D-Day 수, 누르면 목록 (누른 뒤로는 다시 0부터) */
+#bell { position: absolute; top: .5rem; right: 3.7rem; z-index: 6; width: 2.6rem; height: 2.6rem; padding: 0; font-size: 1.4rem; line-height: 1; cursor: pointer;
+  background: #FFF3BF; border: 2.5px solid #4a3b2a; border-radius: 50% 45% 55% 48% / 52% 50% 48% 50%; box-shadow: 2px 3px 0 #4a3b2a; }
+#bell b { position: absolute; top: -.5rem; right: -.6rem; min-width: 1.3rem; padding: 0 .25rem; border-radius: 999px; background: #e03131; color: #fff; font: 700 .95rem/1.35 sans-serif; border: 2px solid #fff; }
+#bell b:empty { display: none; }
+#news { font-family: inherit; color: #4a3b2a; border: 2.5px solid #4a3b2a; border-radius: 1.2rem; background: #FFF9DB; width: min(92vw, 26rem); padding: 1rem; }
+#news h2 { margin: 0 0 .5rem; font-size: 1.7rem; }
+#news ul { list-style: none; margin: 0; padding: 0; max-height: 60vh; overflow-y: auto; text-align: left; }
+#news a { display: block; padding: .45rem .3rem; border-bottom: 1.5px dashed #4a3b2a; color: inherit; text-decoration: none; font-size: 1.25rem; }
+#news a small { display: block; font-size: .95rem; opacity: .7; }
+#news p { font-size: 1.2rem; }
+#news button { font: inherit; font-size: 1.2rem; margin-top: .6rem; padding: .2rem 1.2rem; border: 2px solid #4a3b2a; border-radius: 999px; background: #FFD43B; color: #4a3b2a; }
 #theme:active { transform: translate(1px, 2px); box-shadow: 1px 1px 0 #4a3b2a; }
 #theme .to-day, html.night #theme .to-night { display: none; }
 html.night #theme .to-day { display: inline; }
@@ -120,6 +132,8 @@ html.night #moon { display: block; position: absolute; top: clamp(4.5rem, 12vw, 
   <path class="night-shade" d="M-20 175 L130 70 L250 150 L380 45 L520 160 L650 85 L790 165 L910 55 L1050 150 L1220 75 L1220 300 L-20 300 Z" fill="#1b1f3b" opacity=".38"/><!-- 밤: 달빛 아래처럼 살짝 어둡게 -->
   <circle class="fly" cx="120" cy="190" r="4" fill="#FFF3BF"/><circle class="fly" cx="340" cy="150" r="4" fill="#FFF3BF"/><circle class="fly" cx="560" cy="220" r="4" fill="#FFF3BF"/><circle class="fly" cx="740" cy="180" r="4" fill="#FFF3BF"/><circle class="fly" cx="980" cy="205" r="4" fill="#FFF3BF"/><circle class="fly" cx="1100" cy="120" r="4" fill="#FFF3BF"/><circle class="fly" cx="230" cy="250" r="4" fill="#FFF3BF"/><circle class="fly" cx="820" cy="260" r="4" fill="#FFF3BF"/>
 </svg>
+<button type="button" id="bell" aria-label="새 소식"><span aria-hidden="true">🔔</span><b></b></button>
+<dialog id="news"><h2>🔔 새 소식</h2><ul id="news-list"></ul><button type="button" onclick="this.closest('dialog').close()">닫기</button></dialog>
 <button type="button" id="theme" aria-label="낮·밤 화면 바꾸기"><span class="to-night">🌙</span><span class="to-day">☀️</span></button>
 <header><h1><span>곰김중무 가족 연구소</span></h1><p id="me"></p></header>
 <svg id="moon" viewBox="0 0 200 120" aria-hidden="true"><g filter="url(#crayon)" stroke-linecap="round" stroke-linejoin="round">
@@ -252,13 +266,14 @@ unlocked.then(() => {
   p.textContent = memberName(me()); // 누가 들어와 있는지만 보여줌 (나가기 버튼은 없앰)
   showDday();
   // 일상기록 목록도 한가할 때 미리 받아 저장해 둠 → 메뉴를 누르면 바로 최신 목록이 뜸 (실패해도 그만)
-  (window.requestIdleCallback || (f => setTimeout(f, 2000)))(() => api({ action: 'daily-list' }).catch(() => {}));
+  (window.requestIdleCallback || (f => setTimeout(f, 2000)))(() => cachedApi('daily-list', out => { bell.posts = out.posts || []; drawBell(); }).catch(() => {}));
 });
 
 // 다가오는 생일(매년)과 D-Day로 표시한 할 일을 가까운 순서로
 const showDday = () => cachedApi('load', drawDday); // 저장본으로 먼저 그리고, 서버 답이 오면 다시
 function drawDday({ profiles, events, holidays, charStyle }) {
   updateDancers({ profiles, holidays, charStyle }); // 그림체, 캐릭터 얼굴·생일 왕관·평일 가방
+  bell.events = events || []; drawBell();
   const t = new Date(), today = new Date(t.getFullYear(), t.getMonth(), t.getDate());
   const until = d => Math.round((d - today) / 864e5);
   const items = [];
@@ -283,6 +298,32 @@ function drawDday({ profiles, events, holidays, charStyle }) {
     return li;
   }));
 }
+// ---- 🔔 새 소식: 마지막으로 종을 누른 뒤 다른 가족이 올린 일상기록·달력 일정·D-Day (이 기기에 기억, 처음엔 최근 3일) ----
+const bell = { posts: [], events: [] }, seenKey = () => `bellSeen:${me()}`;
+const seenAt = () => +localStorage.getItem(seenKey()) || Date.now() - 3 * 864e5;
+const mdText = ymd => { const [, m, d] = ymd.split('-').map(Number); return `${m}월 ${d}일`; };
+function bellItems() {
+  const since = seenAt(), mine = me();
+  return [
+    ...bell.posts.filter(p => p.created > since && p.user !== mine)
+      .map(p => ({ t: p.created, text: `📷 ${memberName(p.user)}: ${p.caption || '새 사진'}`, kind: '일상기록', href: `daily.html#${encodeURIComponent(p.id)}` })),
+    ...bell.events.filter(e => e.created > since && (e.by || e.who) !== mine) // by 가 없는 예전 일정은 대상(who)으로 가늠
+      .map(e => ({ t: e.created, text: `${e.dday ? '📌' : '📅'} ${e.text}`, kind: `${e.dday ? 'D-Day' : '달력'} · ${mdText(e.date)} · ${memberName(e.by || e.who)}`,
+        href: e.dday ? `dday.html#${encodeURIComponent(e.id)}` : `calendar.html#${e.date}` })),
+  ].sort((a, b) => b.t - a.t);
+}
+function drawBell() { const n = bellItems().length; document.querySelector('#bell b').textContent = n ? (n > 99 ? '99+' : n) : ''; document.getElementById('bell').ariaLabel = `새 소식 ${n}개`; }
+document.getElementById('bell').onclick = () => {
+  const list = bellItems();
+  document.getElementById('news-list').replaceChildren(...list.map(it => {
+    const li = document.createElement('li'), a = Object.assign(document.createElement('a'), { href: it.href, textContent: it.text });
+    a.append(Object.assign(document.createElement('small'), { textContent: it.kind }));
+    li.append(a); return li;
+  }));
+  if (!list.length) document.getElementById('news-list').innerHTML = '<li><p>새 소식이 없어요.</p></li>';
+  localStorage.setItem(seenKey(), Date.now()); drawBell(); // 본 것으로
+  document.getElementById('news').showModal();
+};
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>

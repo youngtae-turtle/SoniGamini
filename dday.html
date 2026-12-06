@@ -106,6 +106,7 @@ function render() {
   $('list').replaceChildren(...list.map(it => {
     const li = document.createElement('li');
     li.className = 'card' + (it.bday ? ' bday' : '') + (it.days === 0 ? ' today' : it.days <= 7 ? ' soon' : '');
+    if (it.ev) li.id = `e-${it.ev.id}`;
     const d = Object.assign(document.createElement('div'), { className: 'd', textContent: it.days === 0 ? 'D-Day' : `D-${it.days}` });
     const info = document.createElement('div');
     info.append(Object.assign(document.createElement('div'), { className: 'what', textContent: it.what }),
@@ -149,7 +150,14 @@ $('form').onsubmit = async e => {
   }
 };
 
-cachedApi('load', out => { profiles = out.profiles || {}; events = out.events || []; render(); $('status').textContent = ''; })
+// 메인 🔔 에서 온 경우 (dday.html#일정 id): 그 D-Day 로 내려가 잠깐 반짝. 찾으면 # 은 지움
+function goHash() {
+  const li = location.hash.length > 1 && $(`e-${decodeURIComponent(location.hash.slice(1))}`);
+  if (!li) return;
+  li.scrollIntoView({ block: 'center' }); li.animate([{ outline: '4px solid #e8590c' }, { outline: '4px solid transparent' }], 2500);
+  history.replaceState(null, '', location.pathname);
+}
+cachedApi('load', out => { profiles = out.profiles || {}; events = out.events || []; render(); $('status').textContent = ''; goHash(); })
   .catch(() => { $('status').textContent = 'D-Day를 불러오지 못했어요.'; });
 </script>
 </body>

@@ -10,7 +10,7 @@
 <meta name="theme-color" content="#FFD43B">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <style>
-body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 .75rem 2rem; }
+body { text-align: center; font-family: 'Gaegu', sans-serif; color: #4a3b2a; margin: 0 .75rem 2rem; background: #FFF8E7; }
 h1 { font-size: 4rem; margin: 0; padding-top: 1.5rem; }
 h1 a { color: inherit; text-decoration: none; }
 .subtitle { font-size: 2rem; margin: 0; }
@@ -158,7 +158,7 @@ function render() {
       e.preventDefault();
       if (await send({ action: 'daily-comment', id: post.id, text: input.value.trim() }, btn)) input.value = '';
     };
-    const article = el('article', { className: 'post' }, head, pic);
+    const article = el('article', { className: 'post', id: `p-${post.id}` }, head, pic);
     if (post.caption) article.append(el('p', { className: 'caption', textContent: post.caption }));
     article.append(comments, form);
     return article;
@@ -230,12 +230,21 @@ $('form').onsubmit = async e => {
   }
 };
 $('more').onclick = () => { shown += PAGE; render(); };
+// 메인 🔔 에서 온 경우 (daily.html#글 id): 그 글까지 펼쳐 보여 주고 잠깐 반짝. 찾으면 주소의 # 은 지움 (서버 답으로 다시 그려도 또 움직이지 않게)
+function goHash() {
+  const id = decodeURIComponent(location.hash.slice(1)), i = posts.findIndex(p => p.id === id);
+  if (!id || i < 0) return;
+  if (i >= shown) { shown = i + 1; render(); }
+  const a = $(`p-${id}`); a.scrollIntoView({ block: 'start' }); a.animate([{ outline: '4px solid #ffd43b' }, { outline: '4px solid transparent' }], 2500);
+  history.replaceState(null, '', location.pathname);
+}
 
 cachedApi('daily-list', out => {
     posts = out.posts; profiles = out.profiles;
     for (const id in NAME) NAME[id] = (profiles[id] || {}).name || NAME[id];
     $('status').textContent = '';
     render();
+    goHash();
   })
   .catch(() => { $('status').textContent = '일상기록을 불러오지 못했어요.'; });
 </script>
