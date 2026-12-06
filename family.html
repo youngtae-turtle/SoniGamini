@@ -117,8 +117,9 @@ function openStars(name, p) {
   $('star-title').textContent = `⭐ ${name}의 별 ${p.stars || 0}개`;
   const li = (why, when) => { const x = document.createElement('li'); x.append(why, Object.assign(document.createElement('small'), { textContent: when })); return x; };
   $('star-list').replaceChildren(...log.map(s => li(s.why, `${s.d.replace(/^\d+-0?(\d+)-0?(\d+)$/, '$1월 $2일')} 가족 뉴스`)),
-    ...(old > 0 ? [li(`👑 이번 주 왕 별 ${old}개`, '12월 6일 가족 뉴스 (이유 기록 전)')] : []),
-    ...(p.stars ? [] : [li('아직 받은 별이 없어요', '가족 뉴스의 왕이 되거나 달력에 도움을 적으면 별을 받아요')]));
+    ...(old > 0 ? [li(`👑 이번 주 왕 별 ${old}개`, '가족 뉴스 (이유 기록 전)')] : []),
+    ...(p.stars ? [] : [li('아직 받은 별이 없어요', '')]),
+    li('⭐ 별 받는 법', '매주 일요일 오전 10시 가족 뉴스에서 기록왕·업데이트왕·접속왕·도움왕이 되면 왕마다 1개, 달력에 🤝 도움을 적으면 1건마다 1개'));
   $('star-dlg').showModal();
 }
 

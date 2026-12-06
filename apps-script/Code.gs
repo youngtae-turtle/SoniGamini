@@ -38,7 +38,7 @@ function doPost(e) {
     if (body.action === 'ping') return json_({ ok: true, admin: ADMINS.includes(body.user) });
     if (body.action === 'set-password') return json_(setPassword_(body));
     if (body.action === 'storage-open') { checkVault_(body.vault); return json_({ ok: true, url: `https://drive.google.com/drive/folders/${FOLDER_ID}` }); }
-    if (body.action === 'load') return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_(), charStyle: charStyle_() });
+    if (body.action === 'load') { backfillStarLog_(); return json_({ ok: true, profiles: loadProfiles_(), events: loadEvents_(), holidays: loadHolidays_(), trips: tripSummaries_(), charStyle: charStyle_() }); }
     if (body.action === 'profile') return json_({ ok: true, profiles: saveProfile_(body) });
     if (body.action === 'mood') return json_({ ok: true, profiles: saveMood_(body) });
     if (body.action === 'look') return json_({ ok: true, profiles: saveLook_(body) });
@@ -420,6 +420,25 @@ function familyNews_() {
   });
 }
 // 호의 별 [{ id, why }] 하나마다 별 1개 → profile.stars, 받은 이유는 profile.starLog [{ d: 호 날짜, why }] (프로필에서 별을 누르면 보임). 호마다 한 번만 (정리 방식을 고쳐 같은 호를 다시 만들어도 또 주지 않음: STARS_ISSUE = 마지막으로 별을 준 호)
+// 별 받은 이유 설명 (왕마다 무엇을 세었는지)
+const KING_HOW_ = { 기록왕: '지난주 일상·달력·여행 기록을 가장 많이 남겼어요', 업데이트왕: '지난주 프로필·기분·우리집·여행 등을 가장 여러 가지 고치고 꾸몄어요',
+  접속왕: '지난주 가장 여러 시간대에 들어왔어요', 도움왕: '지난주 가족 글에 댓글로 응원하고 달력에 도움을 가장 많이 적었어요' };
+const kingWhy_ = k => `${k.emoji} ${k.title}: ${KING_HOW_[k.title] || ''} (${k.what}${k.ids.length > 1 ? `, ${k.who.join('·')} 공동` : ''}) → 별 1개`;
+// 이유를 남기기 전에 준 별(12월 6일 호)은 보관된 그 호의 왕 기록으로 한 번 채워 넣음
+function backfillStarLog_() {
+  const props = PropertiesService.getScriptProperties();
+  if (props.getProperty('STARLOG_DONE')) return;
+  withLock_(() => {
+    if (props.getProperty('STARLOG_DONE')) return;
+    const given = props.getProperty('STARS_ISSUE') || '', issues = readJson_(familyNewsFile_, 'json:familynews', '{}'), all = loadProfiles_();
+    Object.keys(issues).sort().reverse().filter(d => d <= given && issues[d].kings && !issues[d].awards).forEach(d => issues[d].kings.forEach(k => k.ids.forEach(id => {
+      const p = all[id] || {}, log = p.starLog || [];
+      if (log.length < (p.stars || 0)) all[id] = { ...p, starLog: [{ d, why: kingWhy_(k) }, ...log] }; // 앞에 붙임: 목록은 오래된 것부터
+    })));
+    saveProfiles_(all);
+    props.setProperty('STARLOG_DONE', '1');
+  });
+}
 function giveStars_(issue, awards) {
   const props = PropertiesService.getScriptProperties();
   if ((props.getProperty('STARS_ISSUE') || '') >= issue) return;
@@ -464,8 +483,8 @@ function buildFamilyIssue_(issue) {
   const kings = [king('기록왕', '👑', count, n => `기록 ${n}개`), king('업데이트왕', '🛠️', updates, n => `업데이트 ${n}번`),
     king('접속왕', '🏃', visits, n => `접속 ${n}번`), king('도움왕', '🤝', helps, n => `도움·응원 ${n}번`)].filter(Boolean);
   // 이번 호에 줄 별: 왕마다 1개 + 달력 도움 1건마다 1개
-  const awards = kings.flatMap(k => k.ids.map(id => ({ id, why: `${k.emoji} ${k.title} (${k.what})` })))
-    .concat(helped.map(e => ({ id: e.who, why: `🤝 도움: ${e.text}${e.note ? ` (${e.note})` : ''}` })));
+  const awards = kings.flatMap(k => k.ids.map(id => ({ id, why: kingWhy_(k) })))
+    .concat(helped.map(e => ({ id: e.who, why: `🤝 달력에 적은 도움 '${e.text}'${e.note ? ` (${e.note})` : ''} 1건으로 별 1개` })));
   const birthdays = birthdaysIn(from, to);
   const ddays = events.filter(e => e.dday && e.date > to).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2)
     .map(e => ({ text: e.text, who: name(e.who), days: Math.round((new Date(`${e.date}T00:00:00Z`) - new Date(`${issue}T00:00:00Z`)) / 864e5) }));
