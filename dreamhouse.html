@@ -33,6 +33,8 @@ body.bare #zoom > #zhide { display: block; } /* 숨긴 상태에서도 👁 은 
 @media (max-width: 600px) { #tools button, #roomtools button { font-size: 1.1rem; padding: .25rem .7rem; } }
 #shop { position: fixed; left: 0; right: 0; bottom: 0; background: #fffc; border-top: 2px solid #4a3b2a; }
 #shop.closed #tabs, #shop.closed #shelf { display: none; }
+#undo { position: absolute; left: .6rem; top: -2.3rem; font-size: 1.15rem; padding: .1rem .9rem; background: #fff; } /* 놓는 중에만: 방금 놓은 것부터 하나씩 거두기 */
+#undo[hidden] { display: none; }
 #fold { position: absolute; right: .6rem; top: -2.3rem; font-size: 1.15rem; padding: .1rem .9rem; background: #fff; }
 #tabs { display: flex; gap: .3rem; overflow-x: auto; padding: .4rem .5rem 0; touch-action: pan-x; }
 #tabs button { flex: none; font-size: 1.15rem; padding: .1rem .8rem; background: #fff; }
@@ -81,9 +83,9 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 <button id="tfold" aria-expanded="true">▲</button>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
-<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button><button id="tall" hidden>☑ 전체</button><button id="tmulti">☑ 여러 개</button></div>
+<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button><button id="tmulti">☑ 여러 개</button></div>
 <div id="msg" role="status"></div>
-<div id="shop"><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
+<div id="shop"><button id="undo" hidden>↶ 되돌리기</button><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script>window.DANCERS_PREVIEW_ONLY = true;</script>
@@ -987,6 +989,9 @@ function drawItem(it, gg = g) {
 
 // 떨어지기: 놓은 자리 바로 아래 바닥(작은 물건·캐릭터는 탁자·침대 위도)에 닿을 때까지
 const falling = new Map();
+// 집 앞 잔디 마당은 촘촘한 격자: 물건 가운데는 세로선에, 바닥은 가로선에 맞춰 섬. 캐릭터는 그대로
+const CELL = 25, ROWS = Math.floor((LAWN - 20 - GROUND) / CELL), inYard = o => o.y > GROUND + 14 && o.y < INT.top;
+const snapYard = o => { o.x = Math.round(o.x / CELL) * CELL; o.y = GROUND + Math.max(1, Math.min(ROWS, Math.round((o.y - GROUND) / CELL))) * CELL; };
 function landY(o, onTops) {
   if (o.y > GROUND + 14 && o.y < INT.top) return Math.round(Math.min(o.y, LAWN - 20)); // 집 아래 잔디 마당: 놓은 깊이 그대로
   let best = Infinity;
@@ -1004,6 +1009,7 @@ function drop(o, done) {
   if (kind === 'wall') { o.y = Math.max(60, Math.min(landY(o, false) - 10, o.y)); return done(); }
   const kennel = PETS[o.t] && items.find(h => h.t === 'doghouse' && Math.abs(o.x - h.x) < 75 && o.y > h.y - 170 && o.y < h.y + 30);
   if (kennel) { o.x = kennel.x; o.y = kennel.y; return done(); } // 개집에 놓으면 들어감
+  if (!isChar && inYard(o)) snapYard(o);
   const to = landY(o, isChar || kind === 'small');
   if (o.y >= to) { o.y = to; return done(); }
   falling.set(o, { to, vy: 0, done });
@@ -1153,6 +1159,13 @@ function render(now) {
   g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(houseLayer, 0, 0);
   g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
   g = ctx; drawShootingStar(now); drawSky(now);
+  if (armed && !(zoomed && zoomed.inside) || drag && drag.moved && drag.obj.t && inYard(drag.obj)) { // 놓는 중·끄는 중: 마당 격자
+    const x1 = Math.max(WL, Math.floor(-ox / s / CELL) * CELL), x2 = Math.min(W, -ox / s + innerWidth / s), y2 = GROUND + ROWS * CELL;
+    g.save(); g.lineWidth = 1 / s; g.strokeStyle = '#ffffff80'; g.beginPath();
+    for (let x = x1; x <= x2; x += CELL) { g.moveTo(x, GROUND); g.lineTo(x, y2); }
+    for (let y = GROUND; y <= y2; y += CELL) { g.moveTo(x1, y); g.lineTo(x2, y); }
+    g.stroke(); g.restore();
+  }
   for (const it of sorted()) if (!holderOf(it)) drawItem(it, ctx); // 안은 장난감은 drawChar 에서
   g = ctx; g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   drawRides(now);
@@ -1202,7 +1215,6 @@ function showTools() {
   queueMicrotask(placeTools); // 버튼이 바뀌어 줄 수가 달라지면 옷장 자리도 다시
   tools.classList.toggle('on', !!(sel || picked));
   document.getElementById('tmulti').textContent = picked ? `✕ 그만 고르기 (${picked.length})` : '☑ 여러 개';
-  document.getElementById('tall').hidden = !picked;
   if (picked) { // 여러 개: 한꺼번에 고정·해제·치우기만
     for (const b of ['tcolor', 'tpet', 'tflip']) document.getElementById(b).style.display = 'none';
     const all = picked.length && picked.every(it => it.k);
@@ -1246,7 +1258,6 @@ document.getElementById('tcolor').onclick = () => { if (!sel) return; sel.c = (s
 document.getElementById('tflip').onclick = () => { if (!sel) return; sel.f = !sel.f; saveItem(sel); dirty = true; };
 const pick = it => { picked = picked.includes(it) ? picked.filter(p => p !== it) : [...picked, it]; showTools(); dirty = true; }; // 여러 개 고르기: 누를 때마다 넣었다 뺐다
 document.getElementById('tmulti').onclick = () => { picked = picked ? null : sel ? [sel] : []; sel = null; showTools(); showCloset(); dirty = true; if (picked) toast('물건을 누를 때마다 골라져요'); };
-document.getElementById('tall').onclick = () => { picked = items.filter(it => !holderOf(it)); showTools(); dirty = true; };
 document.getElementById('tlock').onclick = () => {
   if (picked) { const k = !picked.every(it => it.k); for (const it of picked) if (it.k !== k) { it.k = k; saveItem(it); } showTools(); return toast(k ? `${picked.length}개를 고정했어요` : `${picked.length}개 고정을 풀었어요`); }
   if (!sel) return; sel.k = !sel.k; saveItem(sel); showTools(); toast(sel.k ? '고정했어요. 이제 안 움직여요' : '고정을 풀었어요'); };
@@ -1350,17 +1361,22 @@ document.getElementById('zout').onclick = () => zoomAt(innerWidth / 2, viewH() /
 document.getElementById('zfit').onclick = () => fit(true);
 
 // ===== 가구 가게: 종류별 메뉴, 숨겼다 올렸다. 물건을 누르면 골라지고, 그다음 집에서 누르는 자리마다 하나씩 놓임 (여러 개). 그 물건을 한 번 더 누르면 해제 =====
-let armed = null;
+let armed = null, placedNow = []; // placedNow: 이번에 골라 놓은 것들 (되돌리기용)
+const undoBtn = document.getElementById('undo'), showUndo = () => { undoBtn.hidden = !(armed && placedNow.length); };
 function armShelf(t) {
-  armed = t;
+  armed = t; placedNow = []; showUndo(); dirty = true;
   for (const b of shelf.children) { b.classList.toggle('armed', b.dataset.t === t); b.setAttribute('aria-pressed', String(b.dataset.t === t)); }
   if (t) toast(`${ITEMS[t].name}: 놓을 자리를 누르세요 (한 번 더 누르면 그만)`);
 }
 function placeAt(t, p) {
   const it = { id: Math.random().toString(36).slice(2, 10).padEnd(8, '0'), t, x: p.x, y: p.y, f: false, c: Math.floor(Math.random() * COLORS.length), saved: false };
-  items.push(it); dirty = true;
+  items.push(it); dirty = true; placedNow.push(it); showUndo();
   drop(it, () => saveItem(it)); // 누른 자리 바로 아래 바닥으로 (마당은 누른 깊이 그대로)
 }
+undoBtn.onclick = () => {
+  const it = placedNow.pop(); showUndo(); if (!it || !items.includes(it)) return;
+  items = items.filter(i => i !== it); falling.delete(it); send({ op: 'remove', id: it.id }); if (sel === it) select(null); dirty = true;
+};
 const CATS = ['가구', '전자제품', '주방·욕실', '장식', TOY, '동물', '베란다·마당', '화단', '캠핑'], tabs = document.getElementById('tabs'), shelf = document.getElementById('shelf'), fold = document.getElementById('fold');
 function showCat(cat) {
   for (const b of tabs.children) b.classList.toggle('on', b.textContent === cat);
