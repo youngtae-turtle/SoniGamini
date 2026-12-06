@@ -840,6 +840,10 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
     const k = (ph - 6.1) / .9; // 다시 폴짝 올라가 누움
     return { x: ch.x + 30 * (1 - k), y: ground + (ch.y - ground) * k - 90 * Math.sin(Math.PI * k), im: 'drag', rot: (base + (it.f ? .5 : -.5)) * (1 - k) + base * k, lie, use: 1, anim: 1 };
   }
+  if (u && u.it.t === 'bathtub') { // 욕조: 몸을 담가 목까지 잠기고 얼굴만 (물 높이 = 욕조 가장자리), 머리 위로 거품 보글보글
+    const level = (FOOT - (charStyle === 'sd' ? 73.3 : 32) + 3) * CS; // 발에서 어깨 바로 위까지
+    return { x: u.it.x + (ch.x - u.it.x) * .5, y: u.it.y - 76 + level + 1.5 * Math.sin(now / 500 + ch.seed), im: 'stand', water: level, use: 1, anim: 1, bubble: 1 };
+  }
   if (u && u.lie) return { x: ch.x, y: ch.y, im: u.it.t === 'bed' ? 'sleep' : 'stand', zz: u.it.t === 'bed', rot: u.it.f ? Math.PI / 2 : -Math.PI / 2, lie: u.it.f ? 1 : -1, use: 1 };
   if (u && u.play) return { x: ch.x, y: sitY(ch.y) + 1.5 * Math.sin(now / 160 + ch.seed), rot: .04 * Math.sin(now / 420 + ch.seed), im: 'sit', use: 1, anim: 1, play: 1 }; // 피아노: 몸을 살랑살랑
   if (u && u.dig) return { x: ch.x, y: sitY(ch.y) - 3 * Math.abs(Math.sin(now / 260 + ch.seed)), rot: .1 * Math.sin(now / 330 + ch.seed), im: 'sit', use: 1, anim: 1, dig: 1 }; // 모래놀이: 앉아서 꼼지락, 모래가 폴폴
@@ -868,6 +872,11 @@ function drawChar(ch, now) {
     g.globalAlpha = 1;
   }
   if (p.dig) { g.fillStyle = '#e9c46a'; for (let i = 0; i < 6; i++) { const k = (now / 700 + i / 6) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc(p.x + (i - 2.5) * 16 + 30 * k * (i % 2 ? 1 : -1), p.y - 20 - 60 * Math.sin(Math.PI * k), 5, 0, 7); g.fill(); } g.globalAlpha = 1; } // 모래 폴폴
+  if (p.bubble) { // 목욕 거품: 머리 위로 크고 작은 방울이 보글보글 올라가다 사라짐
+    g.lineWidth = 2.5; g.strokeStyle = '#74c0fc'; g.fillStyle = '#f1f9ffcc';
+    for (let i = 0; i < 7; i++) { const k = (now / 1800 + i / 7) % 1; g.globalAlpha = 1 - k; g.beginPath(); g.arc(p.x + 22 * Math.sin(k * 6 + i * 2.3), p.y - FOOT * CS - 8 - k * 120, 4 + (i % 3) * 3 + 5 * k, 0, 7); g.fill(); g.stroke(); }
+    g.globalAlpha = 1;
+  }
   if (p.zz) { // 쿨쿨: Z 가 머리 위로 둥실둥실
     g.font = '700 24px Gaegu, sans-serif'; g.textAlign = 'center';
     for (let i = 0; i < 3; i++) { const k = (now / 1600 + i / 3) % 1; g.globalAlpha = 1 - k; g.fillStyle = '#5c7cfa'; g.font = `700 ${20 + k * 18}px Gaegu, sans-serif`; g.fillText('Z', p.x + p.lie * 90 * CS + k * 40 * -p.lie, p.y - 50 - k * 80); }
