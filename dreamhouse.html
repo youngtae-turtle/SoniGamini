@@ -150,7 +150,7 @@ const isNight = () => {
   try { const o = JSON.parse(localStorage.getItem(themeKey())); if (o && Date.now() < o.until) return o.night; } catch {}
   const h = new Date().getHours(); return h < 7 || h >= 19;
 };
-let night = isNight(), shoot = null, nextShoot = 0; // shoot: 지금 떨어지는 별똥별
+let night = isNight(), shoot = null, nextShoot = 0; // shoot: 지금 떨어지는 별똥별들
 const mix = (hex, to, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + to * t).toString(16).padStart(2, '0')).join('');
 
 // ===== 그리기 도구 (g: 지금 그리는 캔버스) =====
@@ -563,19 +563,22 @@ function nightSky(sky) { // 초승달과 별 (늘 같은 자리에 오게 정해
   g.save(); g.shadowColor = '#fff3b0'; g.shadowBlur = 40; g.fillStyle = '#fff3b0'; g.beginPath(); g.arc(mx, my, 70, 0, 7); g.fill(); g.restore();
   g.fillStyle = sky; g.beginPath(); g.arc(mx + 30, my - 18, 62, 0, 7); g.fill();
 }
-function drawShootingStar(now) { // 가끔 별똥별: 하늘(지붕 위)에서만, 0.9초 동안 비스듬히
+function drawShootingStar(now) { // 가끔 별똥별: 화면 왼쪽·가운데·오른쪽 세 군데에서 조금씩 엇갈려 떨어짐. 하늘(지붕 위)에서만, 하나당 0.9초 동안 비스듬히
   if (!night || zoomed && zoomed.inside) { shoot = null; return; }
   if (!shoot && now > nextShoot) {
     nextShoot = now + 4000 + Math.random() * 9000;
-    const x = -ox / s + Math.random() * innerWidth / s * .7, y = Math.max(-200, -oy / s) + Math.random() * 200;
-    if (y < 300) shoot = { t0: now, x, y };
+    const top = Math.max(-200, -oy / s);
+    shoot = [0, 1, 2].map(i => ({ t0: now + i * 300 + Math.random() * 250, x: -ox / s + (i / 3 + Math.random() * .12) * innerWidth / s - 100, y: top + Math.random() * 200 })).filter(st => st.y < 300);
   }
   if (!shoot) return;
-  const k = (now - shoot.t0) / 900; if (k > 1) { shoot = null; return; }
-  const hx = shoot.x + 520 * k, hy = shoot.y + 220 * k, gr = g.createLinearGradient(hx - 200, hy - 85, hx, hy);
-  gr.addColorStop(0, '#ffffff00'); gr.addColorStop(1, '#fffbe6');
-  g.save(); g.globalAlpha = Math.sin(Math.PI * k); g.strokeStyle = gr; g.lineWidth = 5 / Math.max(.4, s); g.lineCap = 'round';
-  g.beginPath(); g.moveTo(hx - 200, hy - 85); g.lineTo(hx, hy); g.stroke(); g.restore();
+  if (shoot.every(st => now - st.t0 > 900)) { shoot = null; return; }
+  for (const st of shoot) {
+    const k = (now - st.t0) / 900; if (k < 0 || k > 1) continue;
+    const hx = st.x + 520 * k, hy = st.y + 220 * k, gr = g.createLinearGradient(hx - 200, hy - 85, hx, hy);
+    gr.addColorStop(0, '#ffffff00'); gr.addColorStop(1, '#fffbe6');
+    g.save(); g.globalAlpha = Math.sin(Math.PI * k); g.strokeStyle = gr; g.lineWidth = 5 / Math.max(.4, s); g.lineCap = 'round';
+    g.beginPath(); g.moveTo(hx - 200, hy - 85); g.lineTo(hx, hy); g.stroke(); g.restore();
+  }
 }
 // 하늘: 구름·새 떼·비행기, 가끔 UFO·헬리콥터가 저마다 다른 빠르기로 지나감 (화면마다 따로, 저장 안 함). 별채 지붕 위 하늘로만
 // [몇 개, 초당 가장 느림·빠름, 높이 범위, 화면 밖에서 기다리는 거리(클수록 드물게), 크기 범위]. 구름은 세로 화면의 넓은 하늘까지 여러 크기로
