@@ -49,6 +49,8 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 #who span { font: 700 .8rem/1 Gaegu, sans-serif; color: #4a3b2a; text-shadow: 0 0 3px #fff, 0 0 3px #fff; margin-bottom: .2rem; pointer-events: none; }
 #who button.on { border: 3px solid #e8590c; background: #FFE8CC; box-shadow: 0 0 0 3px #ffd8a8; }
 #who img { position: absolute; left: 50%; top: -2.1rem; width: 150%; transform: translateX(-50%); pointer-events: none; }
+/* 👁: 이 버튼만 남기고 화면의 버튼·아이콘을 모두 숨김 */
+body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmenu, #zoom > :not(#zhide), a[title="뒤로가기"]) { display: none !important; }
 #map { position: fixed; inset: 0; z-index: 60; background: #b5e3a8; }
 #map[hidden] { display: none; }
 #mapcv { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -66,7 +68,7 @@ button { font-family: inherit; color: #4a3b2a; background: #FFD43B; border: 2px 
 <h1>우리집</h1>
 <a id="home" href="./" title="메인으로" aria-label="메인으로">🏠</a>
 <div id="who" aria-label="가족 캐릭터 고르기"></div>
-<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zweather" aria-label="날씨 고르기">📡</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button></div>
+<div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button id="zweather" aria-label="날씨 고르기">📡</button><button id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
@@ -1029,11 +1031,13 @@ const cv = document.getElementById('world'), ctx = cv.getContext('2d'), shop = d
 let s = 1, ox = 0, oy = 0, zoomed = null, fly = null;
 const viewH = () => innerHeight - shop.offsetHeight;
 const toWorld = (cx, cy) => ({ x: (cx - ox) / s, y: (cy - oy) / s });
-const fitS = () => Math.min(innerWidth / (FIT_X2 - FIT_X1 + 60), viewH() / (H - FIT_Y1 + 60));
+// 세로 화면은 집만 좌우로 꽉 차게 (캠핑카·차고는 밀어서 봄), 가로 화면은 캠핑카~차고
+const fitX = () => innerWidth < viewH() ? [X0 - 24, X1 + 24, 0] : [FIT_X1, FIT_X2, 60];
+const fitS = () => { const [a, b, pad] = fitX(); return Math.min(innerWidth / (b - a + pad), viewH() / (H - FIT_Y1 + 60)); };
 function flyTo(ts, tox, toy, ms = 550) { fly = { from: [s, ox, oy], to: [ts, tox, toy], t0: performance.now(), ms }; dirty = true; }
 function fit(animate) {
   zoomed = null; showRoomTools();
-  const k = fitS(), to = [k, (innerWidth - (FIT_X2 + FIT_X1) * k) / 2, (viewH() - (H + FIT_Y1) * k) / 2];
+  const k = fitS(), [a, b] = fitX(), to = [k, (innerWidth - (a + b) * k) / 2, (viewH() - (H + FIT_Y1) * k) / 2];
   if (animate === true) flyTo(...to); else { fly = null; [s, ox, oy] = to; } dirty = true;
 }
 function clampCam() { // 보는 곳이 화면 밖으로 다 나가지 않게 (캠핑카 안에서는 그 안만)
@@ -1549,6 +1553,7 @@ function paintMap(now) {
 }
 const openMap = open => { mapBox.hidden = !open; if (open) drawMap(); else dirty = true; };
 document.getElementById('zmap').onclick = () => openMap(true);
+document.getElementById('zhide').onclick = e => { e.currentTarget.ariaPressed = String(document.body.classList.toggle('bare')); };
 document.getElementById('mapx').onclick = () => openMap(false);
 mapCv.addEventListener('click', e => { // 두 번 누르면 자전거로 거기까지, 마루 자리를 누르면 마을로
   const x = (e.clientX - mapT.ox) / mapT.k, y = (e.clientY - mapT.oy) / mapT.k;
