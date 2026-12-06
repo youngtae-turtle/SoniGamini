@@ -1167,6 +1167,7 @@ function render(now) {
     g.stroke(); g.restore();
   }
   for (const it of sorted()) if (!holderOf(it)) drawItem(it, ctx); // 안은 장난감은 drawChar 에서
+  if (lasso) { g.save(); g.lineWidth = 3 / s; g.setLineDash([12 / s, 8 / s]); g.strokeStyle = '#e8590c'; g.fillStyle = '#ffd43b33'; const w = lasso.x2 - lasso.x1, h = lasso.y2 - lasso.y1; g.fillRect(lasso.x1, lasso.y1, w, h); g.strokeRect(lasso.x1, lasso.y1, w, h); g.restore(); }
   g = ctx; g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   drawRides(now);
   Object.values(chars).sort((a, b) => a.y - b.y).forEach(ch => drawChar(ch, now));
@@ -1304,7 +1305,7 @@ document.getElementById('tfold').onclick = () => { roomFold = !roomFold; localSt
 
 // ===== 끌기·밀기·두 손가락 확대 =====
 const pointers = new Map();
-let drag = null, pan = null, pinch = null;
+let drag = null, pan = null, pinch = null, lasso = null; // lasso: 빈 곳을 꾹 누르면 끌어서 여러 물건을 한 번에 고르는 네모
 function hitTest(p) {
   const mine = pc(), inBox = b => p.x >= b.x1 && p.x <= b.x2 && p.y >= b.y1 && p.y <= b.y2;
   const held = mine && items.find(it => it.id === mine.hold && holderOf(it) === mine);
@@ -1333,7 +1334,7 @@ function release() {
 cv.addEventListener('pointerdown', e => {
   cv.setPointerCapture(e.pointerId);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-  if (pointers.size === 2) { release(); pan = null; const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s }; return; }
+  if (pointers.size === 2) { release(); pan = lasso = null; const [a, b] = [...pointers.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), s }; return; }
   const p = toWorld(e.clientX, e.clientY), hit = hitTest(p);
   if (hit && hit.k) pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false, it: hit }; // 고정한 가구: 끌면 화면이 움직이고, 누르면 고르기
   else if (hit) { // 가구도 가족 캐릭터도 누구나 옮김
@@ -1344,14 +1345,24 @@ cv.addEventListener('pointerdown', e => {
     const group = hit.g ? items.filter(o => o !== hit && o.g === hit.g && !o.k && !holderOf(o)).map(o => (falling.delete(o), [o, o.x - hit.x, o.y - hit.y])) : []; // 그룹: 같은 간격으로 따라옴 (고정한 것은 그대로)
     drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false, held: !!h, group };
   }
-  else pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+  else {
+    pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
+    const start = pan; setTimeout(() => { // 0.5초 동안 그대로 누르고 있으면 고르기 네모
+      if (pan !== start || start.moved || pinch) return;
+      pan = null; lasso = { x1: p.x, y1: p.y, x2: p.x, y2: p.y }; dirty = true;
+      if (navigator.vibrate) navigator.vibrate(30); toast('끌어서 물건들을 네모 안에 넣으세요');
+    }, 500);
+  }
 });
+cv.addEventListener('contextmenu', e => e.preventDefault()); // 꾹 누를 때 휴대폰 메뉴가 뜨지 않게
 cv.addEventListener('pointermove', e => {
   if (!pointers.has(e.pointerId)) return;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch && pointers.size === 2) {
     const [a, b] = [...pointers.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
     stopFollow(); zoomAt(mx, my, pinch.s * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d / s);
+  } else if (lasso) {
+    const p = toWorld(e.clientX, e.clientY); lasso.x2 = p.x; lasso.y2 = p.y; dirty = true;
   } else if (drag) {
     const p = toWorld(e.clientX, e.clientY);
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
@@ -1364,6 +1375,13 @@ cv.addEventListener('pointermove', e => {
 const up = e => {
   pointers.delete(e.pointerId);
   if (pinch) { if (pointers.size < 2) pinch = null; return; }
+  if (lasso) { // 네모에 걸친 물건들을 '여러 개'로 고름: 바로 🔗 그룹 묶기 가능
+    const r = { x1: Math.min(lasso.x1, lasso.x2), x2: Math.max(lasso.x1, lasso.x2), y1: Math.min(lasso.y1, lasso.y2), y2: Math.max(lasso.y1, lasso.y2) }; lasso = null; dirty = true;
+    const got = items.filter(it => !holderOf(it) && hits(box(it), r));
+    if (!got.length) return toast('네모 안에 물건이 없어요');
+    picked = [...(picked || []), ...got.filter(it => !(picked || []).includes(it))]; sel = null; showTools(); showCloset();
+    return toast(`${picked.length}개를 골랐어요` + (picked.length >= 2 ? '. 🔗 그룹 묶기를 누르면 묶여요' : ''));
+  }
   if (armed && (drag && !drag.moved || pan && !pan.moved)) { drag = pan = null; return placeAt(armed, toWorld(e.clientX, e.clientY)); } // 가게에서 고른 물건: 누른 자리에 놓기
   if (drag && !drag.moved || pan && !pan.moved) tapped(e);
   if (drag) release();
