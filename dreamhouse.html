@@ -577,11 +577,14 @@ function drawShootingStar(now) { // 가끔 별똥별: 하늘(지붕 위)에서�
   g.save(); g.globalAlpha = Math.sin(Math.PI * k); g.strokeStyle = gr; g.lineWidth = 5 / Math.max(.4, s); g.lineCap = 'round';
   g.beginPath(); g.moveTo(hx - 200, hy - 85); g.lineTo(hx, hy); g.stroke(); g.restore();
 }
-// 하늘: 구름·새 떼·비행기가 저마다 다른 빠르기로 지나감 (화면마다 따로, 저장 안 함). 별채 지붕 위 하늘로만
-const SKY = { cloud: [7, 14, 40, ATT_TOP - 60, ATT_TOP - 10], bird: [3, 80, 160, ATT_TOP - 40, ATT_TOP + 20], plane: [1, 240, 400, ATT_TOP - 70, ATT_TOP - 40] }; // [몇 개, 초당 가장 느림·빠름, 높이 범위]
+// 하늘: 구름·새 떼·비행기, 가끔 UFO·헬리콥터가 저마다 다른 빠르기로 지나감 (화면마다 따로, 저장 안 함). 별채 지붕 위 하늘로만
+// [몇 개, 초당 가장 느림·빠름, 높이 범위, 화면 밖에서 기다리는 거리(클수록 드물게), 크기 범위]. 구름은 세로 화면의 넓은 하늘까지 여러 크기로
+const SKY = { cloud: [16, 10, 45, ATT_TOP - 700, ATT_TOP - 30, 1500, .35, 2.2], bird: [3, 80, 160, ATT_TOP - 40, ATT_TOP + 20, 1500, .7, 1.3], plane: [1, 240, 400, ATT_TOP - 70, ATT_TOP - 40, 6000, .7, 1.3],
+  ufo: [1, 160, 280, ATT_TOP - 400, ATT_TOP - 80, 40000, .7, 1.2], heli: [1, 110, 190, ATT_TOP - 300, ATT_TOP - 60, 25000, .8, 1.2] };
 function newFlier(k, anywhere) {
-  const [, v1, v2, y1, y2] = SKY[k], dir = Math.random() < .5 ? 1 : -1, wait = Math.random() * (k === 'plane' ? 6000 : 1500); // 화면 밖에서 조금 기다렸다 들어옴
-  return { k, dir, v: v1 + Math.random() * (v2 - v1), y: y1 + Math.random() * (y2 - y1), sz: .7 + Math.random() * .6, n: 3 + Math.floor(Math.random() * 3), ph: Math.random() * 9,
+  const [, v1, v2, y1, y2, far, z1, z2] = SKY[k], dir = Math.random() < .5 ? 1 : -1, wait = Math.random() * far; // 화면 밖에서 조금 기다렸다 들어옴
+  anywhere = anywhere && far < 10000; // UFO·헬리콥터는 처음부터 하늘에 있지 않고 가끔 날아옴
+  return { k, dir, v: v1 + Math.random() * (v2 - v1), y: y1 + Math.random() * (y2 - y1), sz: z1 + Math.random() * (z2 - z1), n: 3 + Math.floor(Math.random() * 3), ph: Math.random() * 9,
     x: anywhere ? WL + Math.random() * (W - WL) : dir > 0 ? WL - 600 - wait : W + 600 + wait };
 }
 const fliers = Object.entries(SKY).flatMap(([k, [n]]) => Array.from({ length: n }, () => newFlier(k, true)));
@@ -592,11 +595,21 @@ function drawSky(now) {
   fliers.forEach((f, i) => {
     f.x += f.v * f.dir * dt;
     if (f.dir > 0 ? f.x > W + 800 : f.x < WL - 800) f = fliers[i] = newFlier(f.k);
-    if (night && f.k !== 'plane') return; // 밤엔 새는 자고 구름은 안 보임: 불빛 깜빡이는 비행기만
-    g.save(); g.translate(f.x, f.y); g.scale(f.dir * f.sz, f.sz);
+    if (night && (f.k === 'cloud' || f.k === 'bird')) return; // 밤엔 새는 자고 구름은 안 보임: 불빛 깜빡이는 것만
+    g.save(); g.translate(f.x, f.y + (f.k === 'ufo' ? Math.sin(now / 300 + f.ph) * 12 : 0)); g.scale(f.dir * f.sz, f.sz); // UFO 는 둥실둥실
     if (f.k === 'cloud') cloud(-43, 0, 1);
     else if (f.k === 'bird') for (let j = 0; j < f.n; j++) { const w = 7 * Math.sin(now / 110 + f.ph + j), bx = -j * 34, by = (j % 2 ? -1 : 1) * j * 9; L(`M${bx - 14},${by} Q${bx - 7},${by - 8 - w} ${bx},${by} Q${bx + 7},${by - 8 - w} ${bx + 14},${by}`, 3); }
-    else { // 비행기 (오른쪽이 앞)
+    else if (f.k === 'ufo') {
+      O(0, -12, 26, 22, '#c5f6fa'); O(0, 0, 72, 18, '#ced4da'); O(0, -4, 50, 8, '#e9ecef');
+      for (let j = -2; j <= 2; j++) O(j * 24, 4, 5, 5, (Math.floor(now / 250) + j) % 3 ? '#ffe066' : '#69db7c'); // 돌아가며 깜빡이는 불빛
+    } else if (f.k === 'heli') { // 헬리콥터 (오른쪽이 앞), 날개가 빙글빙글
+      const w = 95 * Math.cos(now / 45), t = 16 * Math.cos(now / 25);
+      R(-104, -10, 70, 11, 5, '#ffd43b'); L(`M-100,${-8 - t} L-100,${-8 + t}`, 3);
+      R(-42, -24, 84, 44, 22, '#ffd43b'); O(22, -8, 15, 12, '#74c0fc');
+      L('M0,-24 L0,-34', 4); L(`M${-w},-34 L${w},-34`, 4);
+      L('M-18,20 L-18,30 M18,20 L18,30 M-34,30 L36,30', 3);
+      if (night) O(-104, -6, 5, 5, Math.floor(now / 500) % 2 ? '#ff4d4d' : '#ffe08a');
+    } else { // 비행기 (오른쪽이 앞)
       P('M-64,-8 L-84,-36 L-70,-36 L-44,-10 Z', '#ff8787'); R(-82, -14, 164, 26, 13, WHITE); L('M-78,6 L74,6', 3, '#ff8787');
       for (let x = -46; x < 50; x += 18) O(x, -3, 3.5, 3.5, '#74c0fc');
       P('M-6,4 L-32,30 L-18,30 L18,6 Z', '#dee2e6');
