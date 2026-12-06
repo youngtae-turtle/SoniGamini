@@ -279,6 +279,7 @@ const ITEMS = {
   flowerbed: { name: '화단', cat: '화단', w: 240, h: 80, draw: () => { R(-115, -34, 230, 34, 6, '#c0684f'); for (const x of [-58, 0, 58]) L(`M${x},-34 L${x},0`, 2, '#9e4f3a'); L('M-115,-17 L115,-17', 2, '#9e4f3a');
     O(0, -36, 108, 11, '#8d5a3b'); [-84, -42, 0, 42, 84].forEach((x, i) => { stem(16, x, -36); bloom(x, -56, 7, ['#f783ac', '#ffd43b', '#ff922b', '#b197fc', '#ff6b6b'][i]); }); } },
   bush: { name: '덤불', cat: '화단', w: 150, h: 95, draw: () => { O(-42, -34, 40, 34, '#51cf66'); O(42, -34, 40, 34, '#51cf66'); O(0, -54, 52, 44, '#69c46b'); for (const [x, y] of [[-30, -50], [14, -70], [36, -36], [-6, -30]]) O(x, y, 5, 5, '#ff6b6b'); } },
+  pathstone: { name: '돌 바닥', cat: '화단', w: 100, h: 100, kind: 'rug', draw: () => { R(-50, -100, 100, 100, 6, '#cfc6b4'); for (const [x, y, w, h] of [[-44, -94, 40, 40], [2, -94, 42, 30], [2, -58, 42, 52], [-44, -48, 40, 42]]) R(x, y, w, h, 10, '#e9e3d6'); } }, // 잔디 격자 한 칸: 이어 놓으면 길
   stones: { name: '디딤돌', cat: '화단', w: 200, h: 24, kind: 'rug', draw: () => { for (const [x, r] of [[-70, 26], [0, 30], [72, 24]]) O(x, -8, r, r * .4, '#ced4da'); } },
   laptop: { name: '노트북', cat: '전자제품', w: 62, h: 42, kind: 'small', draw: () => { P('M-22,-6 L-14,-42 L24,-42 L18,-6 Z', '#adb5bd'); P('M-17,-11 L-11,-36 L19,-36 L14,-11 Z', '#74c0fc'); R(-31, -7, 62, 7, 3, '#ced4da'); } },
 };
@@ -980,6 +981,9 @@ function drawItem(it, gg = g) {
 
 // 떨어지기: 놓은 자리 바로 아래 바닥(작은 물건·캐릭터는 탁자·침대 위도)에 닿을 때까지
 const falling = new Map();
+// 집 앞 잔디 마당은 격자: 물건을 놓으면 칸에 맞춰 섬 (가운데 = 칸 가운데, 바닥 = 칸 아래 선). 캐릭터는 그대로
+const CELL = 100, ROWS = Math.floor((LAWN - 20 - GROUND) / CELL), inYard = o => o.y > GROUND + 14 && o.y < INT.top;
+const snapYard = o => { o.x = (Math.floor(o.x / CELL) + .5) * CELL; o.y = GROUND + Math.max(1, Math.min(ROWS, Math.round((o.y - GROUND) / CELL))) * CELL; };
 function landY(o, onTops) {
   if (o.y > GROUND + 14 && o.y < INT.top) return Math.round(Math.min(o.y, LAWN - 20)); // 집 아래 잔디 마당: 놓은 깊이 그대로
   let best = Infinity;
@@ -997,6 +1001,7 @@ function drop(o, done) {
   if (kind === 'wall') { o.y = Math.max(60, Math.min(landY(o, false) - 10, o.y)); return done(); }
   const kennel = PETS[o.t] && items.find(h => h.t === 'doghouse' && Math.abs(o.x - h.x) < 75 && o.y > h.y - 170 && o.y < h.y + 30);
   if (kennel) { o.x = kennel.x; o.y = kennel.y; return done(); } // 개집에 놓으면 들어감
+  if (!isChar && inYard(o)) snapYard(o);
   const to = landY(o, isChar || kind === 'small');
   if (o.y >= to) { o.y = to; return done(); }
   falling.set(o, { to, vy: 0, done });
@@ -1139,6 +1144,15 @@ function render(now) {
   g = ctx; g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(houseLayer, 0, 0);
   g.setTransform(dpr * s, 0, 0, dpr * s, dpr * ox, dpr * oy);
   g = ctx; drawShootingStar(now); drawSky(now);
+  if (drag && drag.moved && drag.obj.t && inYard(drag.obj)) { // 물건을 마당으로 끄는 중: 격자와 놓일 칸을 보여 줌
+    const x1 = Math.max(WL, Math.floor(-ox / s / CELL) * CELL), x2 = Math.min(W, -ox / s + innerWidth / s), y2 = GROUND + ROWS * CELL;
+    g.save(); g.lineWidth = 2; g.strokeStyle = '#ffffff99'; g.beginPath();
+    for (let x = x1; x <= x2; x += CELL) { g.moveTo(x, GROUND); g.lineTo(x, y2); }
+    for (let y = GROUND; y <= y2; y += CELL) { g.moveTo(x1, y); g.lineTo(x2, y); }
+    g.stroke();
+    const c = { x: drag.obj.x, y: drag.obj.y }; snapYard(c); g.fillStyle = '#ffd43b55'; g.fillRect(c.x - CELL / 2, c.y - CELL, CELL, CELL);
+    g.restore();
+  }
   for (const it of sorted()) if (!holderOf(it)) drawItem(it, ctx); // 안은 장난감은 drawChar 에서
   g = ctx; g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   drawRides(now);

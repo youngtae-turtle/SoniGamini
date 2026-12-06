@@ -305,10 +305,10 @@ const saveEvents_ = events => writeJson_(eventFile_, 'json:events', events);
 // 좌표: x 는 캠핑카~마당(-1600~6000), y 는 땅 밑 멀리 그려 둔 캠핑카 안(바닥 20000)까지
 const HOUSE_ITEMS = ['bed', 'sofa', 'armchair', 'table', 'chair', 'desk', 'shelf', 'wardrobe', 'tv', 'lamp', 'desklamp', 'plant', 'flower',
   'fridge', 'stove', 'counter', 'bathtub', 'toilet', 'basin', 'rug', 'frame', 'clock', 'mirror', 'teddy', 'cat', 'dog', 'piano', 'lounger', 'parasol', 'cake', 'laptop', 'slide', 'sandbox', 'bench', 'doghouse',
-  'tent', 'campfire', 'hammock', 'campchair', 'lantern', 'cooler', 'firewood', 'grill', 'bike', 'roundtree', 'pine', 'yflower', 'oflower', 'tulip', 'sunflower', 'grass', 'flowerbed', 'bush', 'stones', 'pool',
+  'tent', 'campfire', 'hammock', 'campchair', 'lantern', 'cooler', 'firewood', 'grill', 'bike', 'roundtree', 'pine', 'yflower', 'oflower', 'tulip', 'sunflower', 'grass', 'flowerbed', 'bush', 'stones', 'pathstone', 'pool',
   'bunny', 'doll', 'dino', 'ball', 'robot', 'toycar', 'blocks', 'duck', 'rocket', 'drum'];
 const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '방4', '별채', '옥탑방', '캠핑카 안'], HOUSE_WALLPAPERS = 10, HOUSE_LIGHTS = 10, HOUSE_CURTAINS = 5;
-const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 300;
+const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 600; // 돌 바닥을 칸마다 깔아 길을 만들 수 있게 넉넉히
 const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
 const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
 function editHouse_({ user, who, op, id, t, x, y, f, c, k, room, wp, light, curtain, wear, hat, shoe, bag, hold }) {
