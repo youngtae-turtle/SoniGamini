@@ -216,15 +216,17 @@ function saveSay_({ user, say }) {
   });
 }
 
-// 달력 할 일: [{ id, who, date: 'YYYY-MM-DD', text, dday, created }]  dday 면 홈에 D-Day 로 보임
-function addEvent_({ who, date, text, dday }) {
+// 달력 할 일: [{ id, who, date: 'YYYY-MM-DD', text, dday, help, note, created }]  dday 면 홈에 D-Day 로 보임
+// help: 가족을 도운 일 (note = 도움 내용) → 그 주 가족 뉴스가 나올 때 who 에게 별 1개 (그 전에 지우면 없음)
+const MAX_HELP_NOTE = 200;
+function addEvent_({ who, date, text, dday, help, note }) {
   if (!MEMBERS.includes(who)) throw new Error('알 수 없는 가족이에요');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date))) throw new Error('날짜 형식이 올바르지 않아요');
   text = String(text || '').trim().slice(0, MAX_EVENT_TEXT);
   if (!text) throw new Error('할 일을 적어주세요');
   return withLock_(() => {
     const events = loadEvents_();
-    events.push({ id: Utilities.getUuid(), who, date, text, dday: dday === true, created: Date.now() });
+    events.push({ id: Utilities.getUuid(), who, date, text, dday: dday === true, help: help === true, note: help === true ? String(note || '').trim().slice(0, MAX_HELP_NOTE) : '', created: Date.now() });
     saveEvents_(events);
     return events;
   });
@@ -412,17 +414,17 @@ function familyNews_() {
     const fresh = readJson_(familyNewsFile_, 'json:familynews', '{}');
     if (fresh[issue] && fresh[issue].v === FAMILY_NEWS_V) return fresh;
     fresh[issue] = buildFamilyIssue_(issue);
-    giveStars_(issue, fresh[issue].kings);
+    giveStars_(issue, fresh[issue].stars);
     Object.keys(fresh).sort().reverse().slice(FAMILY_NEWS_WEEKS).forEach(d => delete fresh[d]);
     return writeJson_(familyNewsFile_, 'json:familynews', fresh);
   });
 }
-// 왕 하나마다 별 1개 → profile.stars. 호마다 한 번만 (정리 방식을 고쳐 같은 호를 다시 만들어도 또 주지 않음: STARS_ISSUE = 마지막으로 별을 준 호)
-function giveStars_(issue, kings) {
+// 호의 별 { 아이디: 개수 } → profile.stars. 호마다 한 번만 (정리 방식을 고쳐 같은 호를 다시 만들어도 또 주지 않음: STARS_ISSUE = 마지막으로 별을 준 호)
+function giveStars_(issue, stars) {
   const props = PropertiesService.getScriptProperties();
   if ((props.getProperty('STARS_ISSUE') || '') >= issue) return;
   const all = loadProfiles_();
-  kings.forEach(k => k.ids.forEach(id => { all[id] = { ...(all[id] || {}), stars: ((all[id] || {}).stars || 0) + 1 }; }));
+  Object.entries(stars).forEach(([id, n]) => { all[id] = { ...(all[id] || {}), stars: ((all[id] || {}).stars || 0) + n }; });
   saveProfiles_(all);
   props.setProperty('STARS_ISSUE', issue);
 }
@@ -435,7 +437,7 @@ function buildFamilyIssue_(issue) {
   const count = {}; const add = (id, n = 1) => { count[id] = (count[id] || 0) + n; };
 
   const weekEvents = events.filter(e => inWeek(e.date)).sort((a, b) => a.date.localeCompare(b.date))
-    .map(e => { add(e.who); return { date: e.date, who: name(e.who), text: e.text, dday: !!e.dday }; });
+    .map(e => { add(e.who); return { date: e.date, who: name(e.who), text: e.text, dday: !!e.dday, help: !!e.help, note: e.note || '' }; });
   const weekPosts = posts.filter(p => inWeek(kstDay(p.created))).sort((a, b) => a.created - b.created)
     .map(p => { add(p.user); return { id: p.id, who: name(p.user), date: kstDay(p.created), caption: p.caption, comments: (p.comments || []).length, talk: (p.comments || []).map(c => ({ who: name(c.user), text: c.text })) }; });
   const weekTrips = trips.filter(t => (t.start <= to && t.end >= from) || inWeek(kstDay(t.created)))
@@ -453,12 +455,18 @@ function buildFamilyIssue_(issue) {
   const visits = {}, updates = {}, helps = {}, activity = JSON.parse(PropertiesService.getScriptProperties().getProperty('ACTIVITY') || '{}');
   Object.keys(activity).filter(inWeek).forEach(d => Object.entries(activity[d]).forEach(([id, [h, w]]) => { visits[id] = (visits[id] || 0) + bits_(h); updates[id] = (updates[id] || 0) + bits_(w); }));
   posts.forEach(p => (p.comments || []).forEach(c => { if (c.user !== p.user && inWeek(kstDay(c.created))) helps[c.user] = (helps[c.user] || 0) + 1; }));
+  const helped = events.filter(e => e.help && inWeek(e.date));
+  helped.forEach(e => { helps[e.who] = (helps[e.who] || 0) + 1; }); // 달력에 적은 도움도 도움왕에 셈
   const king = (title, emoji, tally, what) => {
     const n = Math.max(0, ...MEMBERS.map(id => tally[id] || 0)), ids = MEMBERS.filter(id => n && tally[id] === n);
     return ids.length ? { title, emoji, ids, who: ids.map(name), what: what(n) } : null;
   };
   const kings = [king('기록왕', '👑', count, n => `기록 ${n}개`), king('업데이트왕', '🛠️', updates, n => `업데이트 ${n}번`),
-    king('접속왕', '🏃', visits, n => `접속 ${n}번`), king('도움왕', '🤝', helps, n => `댓글 응원 ${n}개`)].filter(Boolean);
+    king('접속왕', '🏃', visits, n => `접속 ${n}번`), king('도움왕', '🤝', helps, n => `도움·응원 ${n}번`)].filter(Boolean);
+  // 이번 호에 줄 별: 왕마다 1개 + 달력 도움 1건마다 1개
+  const stars = {};
+  kings.forEach(k => k.ids.forEach(id => { stars[id] = (stars[id] || 0) + 1; }));
+  helped.forEach(e => { stars[e.who] = (stars[e.who] || 0) + 1; });
   const birthdays = birthdaysIn(from, to);
   const ddays = events.filter(e => e.dday && e.date > to).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 2)
     .map(e => ({ text: e.text, who: name(e.who), days: Math.round((new Date(`${e.date}T00:00:00Z`) - new Date(`${issue}T00:00:00Z`)) / 864e5) }));
@@ -466,7 +474,7 @@ function buildFamilyIssue_(issue) {
   return {
     v: FAMILY_NEWS_V, issue, from, to, made: Date.now(),
     headline: articles.length ? articles[0].title : '[조용한 한 주] 기록 없이 지나간 일주일… "이번 주엔 일상을 함께 남겨요"',
-    kings, articles,
+    kings, stars, articles,
     events: weekEvents, posts: weekPosts.map(({ talk, ...p }) => p), trips: weekTrips, birthdays, next, // 댓글 글은 기사로만 (뉴스 파일이 캐시 한 칸을 넘지 않게)
   };
 }
@@ -529,6 +537,10 @@ function familyArticles_({ posts, events, trips, birthdays, ddays, kings }) {
           (voices.some(([x]) => x === '걱정') && v !== '걱정' ? ' 한편 걱정하는 목소리도 있어 서로 살피는 마음이 엿보였다.' : '')
         : `특정한 반응이 두드러지기보다는 "${quote_(talk[0].text, 30)}" 같은 일상 대화가 오갔다.`));
   }
+  const helped = events.filter(e => e.help);
+  if (helped.length) add('도움', `[미담] 지난주 가족 도움 ${helped.length}건… "고마워요" 별 ⭐ 선물`,
+    helped.slice(0, 4).map(e => `${dayName_(e.date)} ${josa_(e.who, '은는')} '${quote_(e.text, 20)}'${e.note ? `(${quote_(e.note, 40)})` : ''}로 가족을 도왔다.`).join(' ') +
+    ` 도움을 준 가족에게는 한 건마다 별 1개씩이 주어졌다.`);
   const plain = events.filter(e => !e.dday);
   if (plain.length) {
     const per = {}; plain.forEach(e => { per[e.date] = (per[e.date] || 0) + 1; });

@@ -172,7 +172,7 @@ function renderIssue(i) {
     seen.observe(ph);
     return el('figure', {}, el('a', { href: 'daily.html' }, ph), el('figcaption', { textContent: `${p.who}: ${p.caption || '(글 없음)'}${p.comments ? ` 💬${p.comments}` : ''}` }));
   }))));
-  if (i.events.length) paper.append(section(`📅 지난주 할 일 (${i.events.length}개)`, el('ul', {}, ...i.events.map(e => dayItem(e.date, `${e.dday ? '📌 ' : ''}${e.text}`, el('small', { textContent: ` · ${e.who}` }))))));
+  if (i.events.length) paper.append(section(`📅 지난주 할 일 (${i.events.length}개)`, el('ul', {}, ...i.events.map(e => dayItem(e.date, `${e.dday ? '📌 ' : ''}${e.help ? '🤝 ' : ''}${e.text}${e.note ? ` (${e.note})` : ''}`, el('small', { textContent: ` · ${e.who}` }))))));
   if (i.trips.length) paper.append(section('✈️ 여행 소식', el('ul', {}, ...i.trips.map(t => el('li', {},
     el('a', { href: `travel.html#${encodeURIComponent(t.id)}`, textContent: t.title }),
     ` ${t.place ? `· ${t.place} ` : ''}· ${short(t.start)}${t.end !== t.start ? `~${short(t.end)}` : ''}${t.photos ? ` · 사진 ${t.photos}장` : ''}`)))));
