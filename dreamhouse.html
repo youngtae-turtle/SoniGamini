@@ -83,7 +83,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 <button id="tfold" aria-expanded="true">▲</button>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
 <div id="closet" hidden><b>👗 옷장</b></div>
-<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button><button id="tmulti">☑ 여러 개</button></div>
+<div id="tools"><button id="tpet">🐾 발라당</button><button id="tcolor">🎨 색 바꾸기</button><button id="tflip">↔ 뒤집기</button><button id="tlock">📌 고정</button><button id="tdel">🗑 치우기</button><button id="tgroup">🔗 그룹 묶기</button><button id="tmulti">☑ 여러 개</button></div>
 <div id="msg" role="status"></div>
 <div id="shop"><button id="undo" hidden>↶ 되돌리기</button><button id="fold" aria-expanded="true">▼ 숨기기</button><div id="tabs" role="tablist" aria-label="가구 종류"></div><div id="shelf" aria-label="가구"></div></div>
 <script src="config.js"></script>
@@ -1044,7 +1044,7 @@ function send(body) {
     out => { pending--; applyHouse(out.house); },
     err => { pending--; toast('저장하지 못했어요: ' + err.message); refresh(); });
 }
-function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.id, t: it.t, x: it.x, y: it.y, f: it.f, c: it.c, k: it.k }); it.saved = true; }
+function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.id, t: it.t, x: it.x, y: it.y, f: it.f, c: it.c, k: it.k, g: it.g || '' }); it.saved = true; }
 const saveMe = (ch = chars[me()]) => { send({ op: 'me', who: ch.id, x: ch.x, y: ch.y, hold: ch.hold || '' }); showRoomTools(); }; // 가족 누구의 캐릭터든
 function applyHouse(house) {
   if (!house || drag || pending || falling.size) return; // 내가 움직이는 중이면 다음 번에
@@ -1195,7 +1195,7 @@ function frame(now) {
     if (w.follow && !fly) { ox += (innerWidth / 2 - p.x * s - ox) * .12; oy += (viewH() / 2 - (p.y - 80) * s - oy) * .12; clampCam(); } // 캐릭터를 화면 가운데로
     if (!walkAt(w, now)) { Object.assign(mine, w.pts[w.pts.length - 1]); delete mine.walk; dropChar(mine); }
   }
-  for (const [o, f] of falling) { f.vy += 1.8; o.y += f.vy; if (o.y >= f.to) { o.y = f.to; falling.delete(o); f.done(); } }
+  for (const [o, f] of falling) { f.vy += 1.8; o.y += f.vy; if (o.y >= f.to) o.y = f.to; follow(o, f.group); if (o.y === f.to) { falling.delete(o); f.done(); } }
   if (fly) { // 부드럽게 (처음·끝은 천천히)
     const t = Math.min(1, (now - fly.t0) / fly.ms), e = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
     [s, ox, oy] = fly.from.map((a, i) => a + (fly.to[i] - a) * e); dirty = true;
@@ -1221,8 +1221,11 @@ function showTools() {
     document.getElementById('tlock').textContent = all ? '🔓 모두 해제' : '📌 모두 고정';
     document.getElementById('tdel').style.display = picked.some(it => !it.k) ? '' : 'none'; // 고정한 것은 치우지 않음
     document.getElementById('tdel').textContent = '🗑 모두 치우기';
+    const tg = document.getElementById('tgroup'), same = sameGroup();
+    tg.textContent = same ? '✂ 그룹 풀기' : '🔗 그룹 묶기'; tg.style.display = same || picked.length >= 2 ? '' : 'none';
     return;
   }
+  document.getElementById('tgroup').style.display = 'none';
   document.getElementById('tdel').textContent = '🗑 치우기'; document.getElementById('tflip').style.display = '';
   if (!sel) return;
   document.getElementById('tcolor').style.display = ITEMS[sel.t].color ? '' : 'none';
@@ -1256,7 +1259,15 @@ function dressUp(k, v, name) {
 document.getElementById('tpet').onclick = () => sel && rollOver(sel);
 document.getElementById('tcolor').onclick = () => { if (!sel) return; sel.c = (sel.c + 1) % COLORS.length; saveItem(sel); dirty = true; };
 document.getElementById('tflip').onclick = () => { if (!sel) return; sel.f = !sel.f; saveItem(sel); dirty = true; };
-const pick = it => { picked = picked.includes(it) ? picked.filter(p => p !== it) : [...picked, it]; showTools(); dirty = true; }; // 여러 개 고르기: 누를 때마다 넣었다 뺐다
+const pick = it => { // 여러 개 고르기: 누를 때마다 넣었다 뺐다 (그룹이면 그룹째)
+  const all = it.g ? items.filter(o => o.g === it.g) : [it];
+  picked = picked.includes(it) ? picked.filter(p => !all.includes(p)) : [...picked, ...all.filter(o => !picked.includes(o))]; showTools(); dirty = true; };
+const sameGroup = () => picked.length && picked[0].g && picked.every(it => it.g === picked[0].g) && items.filter(o => o.g === picked[0].g).length === picked.length;
+document.getElementById('tgroup').onclick = () => { // 고른 것들을 한 묶음으로: 하나를 끌면 같이 움직임
+  const g = sameGroup() ? '' : Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+  for (const it of picked) { it.g = g; saveItem(it); }
+  toast(g ? `${picked.length}개를 그룹으로 묶었어요. 하나를 끌면 같이 움직여요` : '그룹을 풀었어요'); showTools();
+};
 document.getElementById('tmulti').onclick = () => { picked = picked ? null : sel ? [sel] : []; sel = null; showTools(); showCloset(); dirty = true; if (picked) toast('물건을 누를 때마다 골라져요'); };
 document.getElementById('tlock').onclick = () => {
   if (picked) { const k = !picked.every(it => it.k); for (const it of picked) if (it.k !== k) { it.k = k; saveItem(it); } showTools(); return toast(k ? `${picked.length}개를 고정했어요` : `${picked.length}개 고정을 풀었어요`); }
@@ -1302,16 +1313,21 @@ function hitTest(p) {
   // 가족 캐릭터가 가구 앞에 있어도 가구를 고를 수 있게, 가구 먼저 (남이 안은 장난감은 못 뺏음)
   return sorted().reverse().find(it => !holderOf(it) && inBox(box(it))) || Object.values(chars).find(c => c !== mine && inBox(charBox(c))) || null;
 }
+const follow = (o, group) => { for (const [m, dx, dy] of group || []) { m.x = o.x + dx; m.y = o.y + dy; } };
 function release() {
   if (!drag) return;
-  const { obj, moved, held } = drag; drag = null;
+  const { obj, moved, held, group } = drag; drag = null;
   const mine = pc();
   if (!obj.t) { // 캐릭터: 누르면 손 흔들고 그 캐릭터를 조종
     if (!moved) obj.wave = performance.now() + 1800;
     else dropChar(obj);
   } else if (!moved && !held) picked ? pick(obj) : select(obj);
   else if (moved && isToy(obj) && mine && hits(box(obj), charBox(mine))) { pickUp(mine, obj); saveMe(mine); } // 장난감을 조종하는 캐릭터에 갖다 대도 안음
-  else { if (!picked) select(obj); drop(obj, () => saveItem(obj)); }
+  else {
+    if (!picked) select(obj);
+    drop(obj, () => { saveItem(obj); follow(obj, group); for (const [o] of group || []) saveItem(o); });
+    const f = falling.get(obj); if (f) f.group = group; // 떨어지는 동안에도 같이
+  }
   dirty = true;
 }
 cv.addEventListener('pointerdown', e => {
@@ -1325,7 +1341,8 @@ cv.addEventListener('pointerdown', e => {
     if (!hit.t) { const q = charPose(hit, performance.now()); hit.x = q.x; hit.y = q.y; delete hit.walk; } // 타던 것·걷던 것에서 내림
     const h = hit.t && holderOf(hit); // 안고 있던 장난감: 품에서 꺼냄
     if (h) { const q = heldAt(h); hit.x = q.x; hit.y = q.y; h.hold = ''; saveMe(h); }
-    drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false, held: !!h };
+    const group = hit.g ? items.filter(o => o !== hit && o.g === hit.g && !o.k && !holderOf(o)).map(o => (falling.delete(o), [o, o.x - hit.x, o.y - hit.y])) : []; // 그룹: 같은 간격으로 따라옴 (고정한 것은 그대로)
+    drag = { obj: hit, dx: p.x - hit.x, dy: p.y - hit.y, sx: e.clientX, sy: e.clientY, moved: false, held: !!h, group };
   }
   else pan = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: false };
 });
@@ -1338,7 +1355,7 @@ cv.addEventListener('pointermove', e => {
   } else if (drag) {
     const p = toWorld(e.clientX, e.clientY);
     if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 6) drag.moved = true;
-    if (drag.moved) { drag.obj.x = p.x - drag.dx; drag.obj.y = p.y - drag.dy; dirty = true; }
+    if (drag.moved) { drag.obj.x = p.x - drag.dx; drag.obj.y = p.y - drag.dy; follow(drag.obj, drag.group); dirty = true; }
   } else if (pan) {
     if (Math.hypot(e.clientX - pan.sx, e.clientY - pan.sy) > 6) pan.moved = true;
     fly = null; if (pan.moved) stopFollow(); ox += e.clientX - pan.x; oy += e.clientY - pan.y; pan.x = e.clientX; pan.y = e.clientY; clampCam();
