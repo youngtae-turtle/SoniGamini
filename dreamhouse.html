@@ -57,6 +57,8 @@ body.bare #zoom > #zhide { display: block; } /* 숨긴 상태에서도 👁 은 
 #who span { font: 700 .8rem/1 Gaegu, sans-serif; color: #4a3b2a; text-shadow: 0 0 3px #fff, 0 0 3px #fff; margin-bottom: .2rem; pointer-events: none; }
 #who button.on { border: 3px solid #e8590c; background: #FFE8CC; box-shadow: 0 0 0 3px #ffd8a8; }
 #who img { position: absolute; left: 50%; top: -2.1rem; width: 150%; transform: translateX(-50%); pointer-events: none; }
+#who.flat img { top: -1.85rem; width: 6.6rem; } /* 졸라맨: 머리가 작고 위쪽이라 얼굴만 크게 */
+#who:not(.open) button:not(.on), #who:not(.open) button:not(.on) + span { display: none; } /* 평소엔 지금 조종하는 사람 하나만, 누르면 가족 모두 */
 /* 👁: 이 버튼만 남기고 화면의 버튼·아이콘을 모두 숨김 */
 body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmenu, #zoom > :not(#zhide)) { display: none !important; }
 #map { position: fixed; inset: 0; z-index: 60; background: #b5e3a8; }
@@ -760,9 +762,10 @@ const PJ = { top: charStyle => charStyle === 'sd' ? 'tshirt' : 'longsleeve', top
 const SWIMSUIT = { dad: '#1c7ed6', mom: '#e64980', daughter1: '#ff6b6b', daughter2: '#fab005' };
 const whoBox = document.getElementById('who');
 function showWho() { // 가족 아이콘: 캐릭터 얼굴 그림, 조종 중이면 주황 테두리
+  whoBox.classList.toggle('flat', charStyle !== 'sd');
   for (const [id] of MEMBERS) {
     let b = whoBox.querySelector(`[data-id="${id}"]`);
-    if (!b) { b = Object.assign(document.createElement('button'), { title: memberName(id), ariaLabel: `${memberName(id)} 캐릭터로 가기` }); b.dataset.id = id; b.append(document.createElement('img')); b.onclick = () => goTo(id); whoBox.append(b, Object.assign(document.createElement('span'), { textContent: memberName(id) })); }
+    if (!b) { b = Object.assign(document.createElement('button'), { title: memberName(id), ariaLabel: `${memberName(id)} 캐릭터로 가기` }); b.dataset.id = id; b.append(document.createElement('img')); b.onclick = () => { if (id === ctrl) whoBox.classList.toggle('open'); else { whoBox.classList.remove('open'); goTo(id); } }; whoBox.append(b, Object.assign(document.createElement('span'), { textContent: memberName(id) })); }
     const src = sprites[id] && sprites[id].stand.src;
     if (src && b.firstChild.src !== src) b.firstChild.src = src;
     b.classList.toggle('on', id === ctrl);
