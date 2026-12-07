@@ -311,13 +311,19 @@ const HOUSE_ROOMS = ['부엌', '거실', '화장실', '방1', '방2', '방3', '�
 const HOUSE_EMPTY = '{"items":[],"chars":{}}', HOUSE_MAX = 600; // 돌 바닥을 칸마다 깔아 길을 만들 수 있게 넉넉히
 const houseFile_ = () => jsonFile_('HOUSE_FILE_ID', '곰김중무-꿈집.json', HOUSE_EMPTY);
 const loadHouse_ = () => readJson_(houseFile_, 'json:house', HOUSE_EMPTY);
+// 2026-12 방 높이 340 → 400: 집 안(x 200~3740)에서 예전 높이대로 위층일수록 더 올림 (옥탑방 -180, 옥상·별채 -120, 2층 -60). house.rh 로 한 번만
+function roomHeight_(house) {
+  const up = o => { if (!o || o.x < 200 || o.x > 3740 || o.y > 840) return; o.y -= o.y <= 100 ? 180 : o.y <= 476 ? 120 : 60; };
+  (house.items || []).forEach(up); Object.values(house.chars || {}).forEach(up);
+}
 function editHouse_({ user, who, op, id, t, x, y, f, c, k, g, room, wp, light, curtain, wear, hat, shoe, bag, hold }) {
-  const pos = { x: Math.max(-1600, Math.min(7000, Math.round(+x || 0))), y: Math.max(0, Math.min(20100, Math.round(+y || 0))) };
+  const pos = { x: Math.max(-1600, Math.min(7000, Math.round(+x || 0))), y: Math.max(-1000, Math.min(20100, Math.round(+y || 0))) }; // 옥탑방은 0 위(음수)
   const pick = (v, n) => Math.max(0, Math.min(n - 1, Math.round(+v || 0)));
   const look = { f: !!f, c: Math.max(0, Math.min(9, Math.round(+c || 0))), k: !!k, g: /^[a-z0-9]{4,16}$/.test(String(g || '')) ? String(g) : '' }; // k: 고정(못 옮김), g: 그룹(같이 움직임)
   return withLock_(() => {
     // 고칠 때는 캐시 말고 파일에서: 동시에 읽던 요청이 옛 내용을 캐시에 넣어 두면, 치운 가구가 다음 저장 때 되살아남
     const house = JSON.parse(houseFile_().getBlob().getDataAsString() || HOUSE_EMPTY);
+    if (!house.rh) { roomHeight_(house); house.rh = 1; }
     const mover = MEMBERS.includes(who) ? who : user; // 위치는 가족 누구의 캐릭터든 옮길 수 있음 (옷은 자기 것만)
     if (op === 'me') house.chars[mover] = { ...house.chars[mover], ...pos, hold: /^[a-z0-9]{4,16}$/.test(String(hold)) ? String(hold) : '' }; // 입은 옷(wear)은 그대로, hold: 안고 다니는 장난감 id
     else if (op === 'acc') { // 옷장 소품: 모자·가방은 종류 이름, 신발은 색 ('' = 프로필 그대로)
@@ -329,6 +335,7 @@ function editHouse_({ user, who, op, id, t, x, y, f, c, k, g, room, wp, light, c
       if (!HOUSE_ROOMS.includes(room)) throw new Error('없는 방이에요');
       house.rooms = { ...house.rooms, [room]: { wp: pick(wp, HOUSE_WALLPAPERS), light: pick(light, HOUSE_LIGHTS), curtain: pick(curtain, HOUSE_CURTAINS) } };
     }
+    else if (op === 'migrate') {} // roomHeight_ 만 하고 저장
     else if (!/^[a-z0-9]{4,16}$/.test(String(id))) throw new Error('잘못된 가구예요');
     else if (op === 'add') {
       if (!HOUSE_ITEMS.includes(t)) throw new Error('없는 가구예요');

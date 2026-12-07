@@ -100,7 +100,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 const DX = 590; // 방을 넓히며 집 오른쪽 것(차고·마당·탈 것)을 민 거리
 const HG = 1180, H = 1560, LAWN = HG + 1600, GROUND = HG, WL = -1600, W = 6000 + DX;
 const X0 = 224, X1 = 3712; // 집 안쪽 왼쪽·오른쪽 끝 (바깥벽 두께 24)
-const C1 = 840, F2 = 816, C2 = 476, F3 = 452, AT = 120, AX = 1980; // 1층 천장, 2층 바닥·천장, 옥상 바닥, 옥상 별채 천장·왼쪽 끝 (방3·방4 위)
+const C1 = 780, F2 = 756, C2 = 356, F3 = 332, AT = -60, AX = 1980; // 층마다 높이 400 (예전 340: 위층 물건은 서버가 한 번 옮겨 줌, Code.gs roomHeight_). 1층 천장, 2층 바닥·천장, 옥상 바닥, 옥상 별채 천장·왼쪽 끝 (방3·방4 위)
 // 별채 위 삼각 지붕 속 옥탑방: 바닥 ATT_F, 꼭대기 ATT_TOP (가운데 CX). 별채 안 사다리(LADX)로 오르내림
 const ATT_F = AT - 34, ATT_TOP = ATT_F - 400, CX = (AX + X1) / 2, LADX = 3230;
 const ATTIC = new Path2D(`M${AX},${ATT_F} L${CX},${ATT_TOP} L${X1},${ATT_F} Z`), FIT_Y1 = ATT_TOP - 70; // 처음 화면 위쪽 끝: 지붕 꼭대기까지
@@ -126,7 +126,7 @@ const ROOMS = [
   { n: '옥탑방', x1: AX, x2: X1, top: ATT_TOP + 80, bot: ATT_F, wp: 9, light: 2, lx: CX, wins: [CX - 140], attic: 1, at: [AX + 330, ATT_F - 30] }, // 삼각 지붕 속 (꼭대기는 지붕): 큰 창 하나
 ];
 const PLACES = [...ROOMS, // 두 번 눌러 들어가는 곳
-  { n: '베란다', x1: X0, x2: AX - 24, top: 120, bot: F3, at: [X0 + 30, 300] },
+  { n: '베란다', x1: X0, x2: AX - 24, top: AT, bot: F3, at: [X0 + 30, F3 - 152] },
   { n: '차고', x1: 3196 + DX, x2: 4004 + DX, top: HG - 520, bot: H },
   { n: '마당', x1: 4040 + DX, x2: 5900 + DX, top: 560, bot: H, at: [4080 + DX, 1000] },
   { n: '캠핑카', x1: -1450, x2: -250, top: HG - 470, bot: H, camper: 1 }, INT];
@@ -579,7 +579,7 @@ function drawShootingStar(now) { // 가끔 별똥별: 화면 왼쪽·가운데·
   if (!shoot && now > nextShoot) {
     nextShoot = now + 4000 + Math.random() * 9000;
     const top = Math.max(-200, -oy / s);
-    shoot = [0, 1, 2].map(i => ({ t0: now + i * 300 + Math.random() * 250, x: -ox / s + (i / 3 + Math.random() * .12) * innerWidth / s - 100, y: top + Math.random() * 200 })).filter(st => st.y < 300);
+    shoot = [0, 1, 2].map(i => ({ t0: now + i * 300 + Math.random() * 250, x: -ox / s + (i / 3 + Math.random() * .12) * innerWidth / s - 100, y: top + Math.random() * 200 })).filter(st => st.y < AT + 180);
   }
   if (!shoot) return;
   if (shoot.every(st => now - st.t0 > 900)) { shoot = null; return; }
@@ -726,8 +726,8 @@ function drawHouse() {
   for (const dx of [-30, 30]) R(LADX + dx - 6, ATT_F - 70, 12, F3 - ATT_F + 70, 4, WOODD);
   for (let y = F3 - 34; y > ATT_F - 70; y -= 40) R(LADX - 30, y, 60, 9, 3, WOOD);
   // 옥상 테라스: 꼬마전구 줄
-  for (let x = X0 + 60; x < AX - 24; x += 480) R(x - 4, 200, 8, F3 - 200, 3, '#4f535d'); // 별채 왼쪽 테라스에만
-  for (let x = X0 + 60; x + 480 < AX; x += 480) { L(`M${x},${210} Q${x + 240},${290} ${x + 480},${210}`, 2, '#6b6f7a'); for (let t = .1; t < 1; t += .16) O(x + 480 * t, 210 + 80 * 2 * t * (1 - t) + 6, 5, 7, '#ffe08a'); }
+  for (let x = X0 + 60; x < AX - 24; x += 480) R(x - 4, AT + 80, 8, F3 - AT - 80, 3, '#4f535d'); // 별채 왼쪽 테라스에만
+  for (let x = X0 + 60; x + 480 < AX; x += 480) { L(`M${x},${AT + 90} Q${x + 240},${AT + 170} ${x + 480},${AT + 90}`, 2, '#6b6f7a'); for (let t = .1; t < 1; t += .16) O(x + 480 * t, AT + 90 + 80 * 2 * t * (1 - t) + 6, 5, 7, '#ffe08a'); }
   g.font = '700 38px Gaegu, sans-serif'; g.fillStyle = '#5b463688';
   for (const r of PLACES) if (!r.camper && !r.inside && r.n !== '차고') g.fillText(r.n, ...(r.at || [r.x1 + 26, r.top + 60]));
   if (weather === 'snow') { // 지붕·옥상·차고 위에 쌓인 눈
@@ -1009,7 +1009,7 @@ const inRect = (p, r) => p.x >= r.x1 && p.x <= r.x2 && p.y >= r.top && p.y <= r.
 function drop(o, done) {
   const isChar = !o.t, kind = isChar ? 'char' : kindOf(o);
   o.x = Math.max(WL + 20, Math.min(W - 20, o.x));
-  if (kind === 'wall') { o.y = Math.max(60, Math.min(landY(o, false) - 10, o.y)); return done(); }
+  if (kind === 'wall') { o.y = Math.max(AT - 60, Math.min(landY(o, false) - 10, o.y)); return done(); }
   const kennel = PETS[o.t] && items.find(h => h.t === 'doghouse' && Math.abs(o.x - h.x) < 75 && o.y > h.y - 170 && o.y < h.y + 30);
   if (kennel) { o.x = kennel.x; o.y = kennel.y; return done(); } // 개집에 놓으면 들어감
   if (!isChar && inYard(o)) snapYard(o);
@@ -1051,6 +1051,7 @@ function saveItem(it) { send({ op: it.saved === false ? 'add' : 'move', id: it.i
 const saveMe = (ch = chars[me()]) => { send({ op: 'me', who: ch.id, x: ch.x, y: ch.y, hold: ch.hold || '' }); showRoomTools(); }; // 가족 누구의 캐릭터든
 function applyHouse(house) {
   if (!house || drag || pending || falling.size) return; // 내가 움직이는 중이면 다음 번에
+  if (!house.rh && !applyHouse.rh) { applyHouse.rh = 1; send({ op: 'migrate' }); } // 방을 높인 뒤 처음: 서버가 위층 물건을 한 번 올려 줌
   items = (house.items || []).map(it => ({ ...it }));
   if (sel) { const was = sel; sel = items.find(it => it.id === sel.id) || null; if (sel) sel.openAt = was.openAt; showTools(); showCloset(); }
   if (picked) { picked = picked.map(p => items.find(it => it.id === p.id)).filter(Boolean); showTools(); }
