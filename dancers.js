@@ -477,6 +477,10 @@
                    lh: 5 + 50 * Math.max(0, sin(p)), lk: 0, rh: 5 + 50 * Math.max(0, -sin(p)), rk: 0, bob: 2 * abs(sin(p)), tilt: 6 * sin(p) }),
     clap:  p => ({ ls: 135, le: 22 + 22 * sin(p * 2), rs: 135, re: 22 + 22 * sin(p * 2), // 머리 위에서 짝짝
                    lh: 10, lk: 18 * abs(sin(p)), rh: 10, rk: 18 * abs(sin(p)), bob: 3 * abs(sin(p)), tilt: 0 }),
+    // 우리집: 핸들 잡기. 화면 왼쪽이 앞(+ 각도 팔이 왼쪽으로 감): 한 팔은 앞으로, 한 팔은 몸 앞을 가로질러. 졸라맨은 팔이 길고 어깨가 높아 더 아래로
+    ride:  p => ({ ls: STYLE === 'sd' ? 80 : 22, le: 10, rs: STYLE === 'sd' ? -70 : -16, re: -10, lh: 20, lk: 25, rh: 6, rk: 10, bob: 0, tilt: 6 }), // 자전거: 서서 페달
+    moto:  p => ({ ls: STYLE === 'sd' ? 85 : 60, le: 5, rs: STYLE === 'sd' ? -75 : -50, re: -5, lh: 72, lk: 78, rh: 72, rk: 78, bob: 0, tilt: 8 }), // 오토바이: 앉아서
+    pour:  p => ({ ls: 75, le: 15, rs: 15, re: 15, lh: 6, lk: 0, rh: 6, rk: 0, bob: 0, tilt: 0 }), // 물뿌리개를 앞(왼쪽)으로 내밀기
     sit:   p => ({ ls: 22, le: -35, rs: 22, re: -35, lh: 72, lk: 78, rh: 72, rk: 78, bob: 0, tilt: 0 }), // 오른다리도 (빠지면 다리가 머리 위에 그려짐) // 우리집: 무릎을 벌리고 앉아 손은 무릎 쪽에
     swim:  p => ({ ls: 70 + 65 * sin(p), le: 15, rs: 70 - 65 * sin(p), re: 15, // 자유형: 팔을 번갈아 크게 돌리기
                    lh: 8 + 6 * sin(p * 2), lk: 12, rh: 8 - 6 * sin(p * 2), rk: 12, bob: 2 * abs(sin(p)), tilt: 5 * sin(p) }),
