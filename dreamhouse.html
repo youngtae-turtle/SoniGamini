@@ -1097,7 +1097,7 @@ const cv = document.getElementById('world'), ctx = cv.getContext('2d'), shop = d
 let s = 1, ox = 0, oy = 0, zoomed = null, fly = null;
 const viewH = () => innerHeight - shop.offsetHeight;
 const toWorld = (cx, cy) => ({ x: (cx - ox) / s, y: (cy - oy) / s });
-// 처음 화면·⌂: 세로·가로 모두 캠핑카와 차고 사이의 집만 좌우로 꽉 차게 (아주 납작한 화면은 지붕 위·땅 아래가 조금 잘림, 캠핑카·차고·마당은 밀어서 봄)
+// 처음 화면·⌂: 집만 좌우로 꽉 차게. 가장 작게 줄이면 캠핑카 ~ 놀이터 (clampCam)
 const FIT_X1 = X0 - 24, FIT_X2 = X1 + 24;
 const fitS = () => innerWidth / (FIT_X2 - FIT_X1);
 function flyTo(ts, tox, toy, ms = 550) { fly = { from: [s, ox, oy], to: [ts, tox, toy], t0: performance.now(), ms }; dirty = true; }
@@ -1897,6 +1897,50 @@ const SHOPS = {
     E('🛒', 780, FY + 80, 140);
   },
 };
+// 가게 주인: 가게마다 나이·성별·얼굴이 다름. 들어가면 손 흔들며 인사하고, 3초쯤마다 다른 말
+const SHOP_KEEPERS = {
+  편의점: { x: 600, h: 330, skin: '#f3d2b5', hair: '#6b4a2b', style: 'short', shirt: '#51cf66', pants: '#495057', lines: ['어서오세요!', '24시간 문 열어요', '삼각김밥 방금 들어왔어요', '어묵 국물 따뜻해요~'] }, // 20대 형
+  빵집: { x: 660, h: 295, skin: '#f6dcc4', hair: '#dee2e6', style: 'bun', shirt: '#f7a8bd', skirt: '#a9805a', apron: WHITE, glasses: 1, old: 1, lines: ['어서 오렴~', '방금 구운 크루아상이란다', '따끈할 때 먹으렴', '천천히 골라 보렴'] }, // 할머니
+  카페: { x: 590, h: 320, skin: '#e8b98f', hair: '#2b1d14', style: 'long', shirt: '#f1f3f5', apron: '#5c3d2e', pants: '#343a40', lines: ['어서오세요~', '주문 도와드릴게요', '오늘은 라떼가 맛있어요', '케이크도 같이 드실래요?'] }, // 30대 언니
+  햄버거집: { x: 990, h: 345, skin: '#d9a273', hair: '#3b2a20', style: 'short', mustache: 1, cap: '#e03131', shirt: '#ffd43b', pants: '#e03131', lines: ['어서옵쇼!', '햄버거 크게 만들어 줄까?', '감자튀김은 덤이야!', '맛있게 먹고 가~'] }, // 40대 아저씨
+  아이스크림: { x: 1060, h: 265, skin: '#fbe3d0', hair: '#c0602a', style: 'twin', shirt: '#f7a8bd', skirt: '#8fc5ef', freckles: 1, lines: ['안녕하세요!', '엄마 가게 도와드리고 있어요', '딸기 맛이 제일 인기예요', '콘? 컵? 골라 주세요!'] }, // 10대 소녀
+  꽃집: { x: 560, h: 315, skin: '#c98d62', hair: '#7a3e2a', style: 'perm', shirt: '#a6dfa0', apron: '#f6e7c1', skirt: '#868e96', lines: ['어서 오세요~', '오늘 튤립이 참 예뻐요', '선물하실 거예요?', '리본도 예쁘게 묶어 줄게요'] }, // 50대 아주머니
+  마트: { x: 480, h: 315, skin: '#efc9a8', hair: '#f1f3f5', style: 'bald', beard: 1, glasses: 1, old: 1, shirt: '#4c6ef5', apron: '#fab005', pants: '#7a5230', lines: ['어서 오시게~', '사과가 아주 달다네', '카트는 저기 있다네', '천천히 둘러보시게'] }, // 할아버지
+};
+function shopKeeper(now, th) {
+  const kp = SHOP_KEEPERS[maru.shop]; if (!kp) return;
+  const { x, h } = kp, FB = FY + 150, hy = FB - h + 55, age = now - maru.shopT0;
+  const lines = th.xmas ? [kp.lines[0], '메리 크리스마스!', ...kp.lines.slice(1)] : kp.lines, n = Math.floor(age / 3200), say = lines[n % lines.length], talk = age % 3200 < 1400 && Math.sin(now / 80) > 0;
+  O(x, FB, 70, 12, 'rgba(0,0,0,.12)'); // 그림자
+  if (kp.skirt) { R(x - 28, FB - 110, 18, 106, 8, kp.skin); R(x + 10, FB - 110, 18, 106, 8, kp.skin); P(`M${x - 50},${FB - 125} L${x + 50},${FB - 125} L${x + 66},${FB - 60} L${x - 66},${FB - 60} Z`, kp.skirt); }
+  else { R(x - 34, FB - 125, 30, 121, 10, kp.pants); R(x + 4, FB - 125, 30, 121, 10, kp.pants); }
+  O(x - 22, FB - 4, 24, 10, '#5c3d2e'); O(x + 22, FB - 4, 24, 10, '#5c3d2e'); // 신발
+  if (kp.style === 'long') R(x - 56, hy - 40, 112, 150, 44, kp.hair); // 뒷머리
+  if (kp.style === 'pony') O(x + 54, hy + 10, 16, 46, kp.hair);
+  if (kp.style === 'twin') { O(x - 60, hy + 34, 18, 42, kp.hair); O(x + 60, hy + 34, 18, 42, kp.hair); }
+  if (kp.style === 'bun') O(x, hy - 60, 26, 22, kp.hair);
+  R(x - 52, hy + 50, 104, FB - 105 - hy - 50, 30, kp.shirt); // 몸
+  if (kp.apron) R(x - 38, hy + 82, 76, FB - 110 - hy - 82, 14, kp.apron);
+  L(`M${x - 46},${hy + 72} L${x - 62},${hy + 168}`, 22, kp.shirt); O(x - 63, hy + 178, 13, 13, kp.skin); // 왼팔은 내림
+  const a = age < 3200 ? -.95 + .4 * Math.sin(now / 140) : 1.35, hx = x + 46 + Math.cos(a) * 92, hy2 = hy + 72 + Math.sin(a) * 92; // 처음엔 손 흔들기
+  L(`M${x + 46},${hy + 72} L${hx},${hy2}`, 22, kp.shirt); O(hx, hy2, 14, 14, kp.skin);
+  O(x - 46, hy + 6, 8, 11, kp.skin); O(x + 46, hy + 6, 8, 11, kp.skin); O(x, hy, 46, 52, kp.skin); // 귀·얼굴
+  if (kp.old) { L(`M${x - 25},${hy + 2} Q${x - 17},${hy - 6} ${x - 9},${hy + 2} M${x + 9},${hy + 2} Q${x + 17},${hy - 6} ${x + 25},${hy + 2}`, 3); L(`M${x - 34},${hy - 4} L${x - 40},${hy - 8} M${x - 34},${hy + 4} L${x - 40},${hy + 6} M${x + 34},${hy - 4} L${x + 40},${hy - 8} M${x + 34},${hy + 4} L${x + 40},${hy + 6}`, 2); } // 웃는 눈·주름
+  else { O(x - 17, hy, 4.5, 6, INK); O(x + 17, hy, 4.5, 6, INK); }
+  g.globalAlpha = .45; O(x - 28, hy + 18, 9, 6, '#ff8fa3'); O(x + 28, hy + 18, 9, 6, '#ff8fa3'); g.globalAlpha = 1; // 볼
+  if (kp.freckles) for (const d of [-1, 1]) for (const [ex, ey] of [[22, 10], [30, 14], [26, 20]]) O(x + d * ex, hy + ey, 1.6, 1.6, '#c0602a');
+  if (talk) O(x, hy + 26, 9, 7, '#c0504d'); else L(`M${x - 11},${hy + 22} Q${x},${hy + 32} ${x + 11},${hy + 22}`, 3);
+  if (kp.mustache) P(`M${x - 22},${hy + 20} Q${x - 10},${hy + 8} ${x},${hy + 16} Q${x + 10},${hy + 8} ${x + 22},${hy + 20} Q${x},${hy + 18} ${x - 22},${hy + 20} Z`, kp.hair);
+  if (kp.beard) P(`M${x - 40},${hy + 12} Q${x - 38},${hy + 76} ${x},${hy + 80} Q${x + 38},${hy + 76} ${x + 40},${hy + 12} Q${x + 20},${hy + 38} ${x},${hy + 36} Q${x - 20},${hy + 38} ${x - 40},${hy + 12} Z`, kp.hair);
+  if (kp.style === 'bald') { O(x - 44, hy - 4, 10, 18, kp.hair); O(x + 44, hy - 4, 10, 18, kp.hair); }
+  else if (kp.style === 'perm') for (let i = 0; i <= 8; i++) { const t = Math.PI + i * Math.PI / 8; O(x + Math.cos(t) * 46, hy - 6 + Math.sin(t) * 50, 17, 17, kp.hair); }
+  else P(`M${x - 48},${hy - 2} Q${x - 52},${hy - 60} ${x},${hy - 58} Q${x + 52},${hy - 60} ${x + 48},${hy - 2} Q${x + 30},${hy - 34} ${x - 8},${hy - 30} Q${x - 34},${hy - 28} ${x - 48},${hy - 2} Z`, kp.hair); // 앞머리
+  if (kp.cap) { P(`M${x - 50},${hy - 18} Q${x},${hy - 92} ${x + 50},${hy - 18} Z`, kp.cap); R(x - 4, hy - 26, 76, 12, 6, kp.cap); }
+  if (kp.glasses) L(`M${x - 31},${hy} a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 M${x + 3},${hy} a14,14 0 1,0 28,0 a14,14 0 1,0 -28,0 M${x - 3},${hy} L${x + 3},${hy}`, 3);
+  g.font = '700 30px Gaegu, sans-serif'; const bw = g.measureText(say).width + 44, bx = Math.max(bw / 2 + 10, Math.min(IW - bw / 2 - 10, x)), by = FB - h - 30; // 말풍선
+  P(`M${x - 14},${by - 2} L${x + 4},${by + 22} L${x + 16},${by - 2} Z`, WHITE); R(bx - bw / 2, by - 58, bw, 58, 20, WHITE); g.fillStyle = WHITE; g.fillRect(x - 12, by - 6, 26, 8);
+  T(say, bx, by - 29, 30);
+}
 function shopStatic(name, th) {
   const dpr = devicePixelRatio || 1, k = Math.min(innerWidth / IW, innerHeight / MH);
   maruLayer.width = maruCv.width; maruLayer.height = maruCv.height; g = maruLayer.getContext('2d');
@@ -1910,7 +1954,7 @@ function drawMaru(now) {
   const key = [maruCv.width, maruCv.height, maru.pan, night, maru.shop].join();
   if (key !== maru.key) { maru.key = key; maru.shop ? shopStatic(maru.shop, th) : maruStatic(th); }
   g = maruCv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(maruLayer, 0, 0);
-  if (maru.shop) return;
+  if (maru.shop) { const ks = Math.min(innerWidth / IW, innerHeight / MH); g.setTransform(dpr * ks, 0, 0, dpr * ks, dpr * (innerWidth - IW * ks) / 2, dpr * (innerHeight - MH * ks) / 2); g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round'; shopKeeper(now, th); return; }
   g.setTransform(dpr * k, 0, 0, dpr * k, -dpr * k * maru.pan, 0); g.lineWidth = 4; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round';
   MARU_ROW.forEach((b, i) => { // 굴뚝 연기 모락모락
     if (!b[8]) return;
@@ -1957,7 +2001,7 @@ function openMaru(open) {
 }
 // 손가락·마우스로 옆으로 밀어 마을 구경
 function enterShop(name) { // name 이 없으면 가게에서 마을로 나감
-  maru.shop = name || null; maru.key = '';
+  maru.shop = name || null; maru.key = ''; maru.shopT0 = performance.now();
   const b = MARU_ROW.find(r => r[6] === name);
   document.getElementById('maruname').textContent = b ? `${b[5]} ${name}` : `마루 · ${maruTheme().name}`;
 }
