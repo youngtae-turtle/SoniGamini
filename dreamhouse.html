@@ -8,6 +8,7 @@
 <link rel="icon" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#FFD43B">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&display=swap">
 <style>
 html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Gaegu', sans-serif; color: #4a3b2a; background: #d0ebff; user-select: none; -webkit-user-select: none; touch-action: manipulation; } /* 아이폰: 버튼을 두 번 눌러도 화면이 커지지 않게 */
@@ -72,7 +73,11 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 #garden3d { position: fixed; inset: 0; z-index: 62; background: #a9d8f5; }
 #garden3d[hidden] { display: none; }
 #garden3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-#gardenhelp { position: absolute; left: 0; right: 0; bottom: 1rem; margin: 0; text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
+#gardenhelp { position: absolute; left: 0; right: 0; top: 3.4rem; transition: opacity 1s; margin: 0; text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
+#gjoy { position: absolute; left: 1.2rem; bottom: 1.2rem; width: 7.5rem; height: 7.5rem; border-radius: 50%; background: #ffffff55; border: 2px solid #ffffffaa; touch-action: none; }
+#gjoy i { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; border-radius: 50%; background: #fffc; border: 2px solid #4a3b2a; pointer-events: none; }
+#gemote { position: absolute; right: .8rem; bottom: 1.2rem; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; max-width: calc(100vw - 10rem); }
+#gemote button { font-size: 1.2rem; padding: .2rem .75rem; background: #fffdf6; white-space: nowrap; }
 #mapx, #marux, #gardenx { position: absolute; top: .75rem; right: .75rem; width: 2.6rem; height: 2.6rem; font-size: 1.3rem; padding: 0; font-weight: 700; }
 #msg { position: fixed; top: 6.4rem; left: 50%; transform: translateX(-50%); font-size: 1.2rem; background: #fff; border: 2px solid #4a3b2a; border-radius: 999px; padding: .1rem .9rem; display: none; max-width: calc(100vw - 8rem); width: max-content; box-sizing: border-box; text-align: center; } /* 긴 글은 줄바꿈: 양옆 버튼과 안 겹치게 */
 </style>
@@ -85,7 +90,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="zset" aria-expanded="false" aria-label="설정" title="설정">⚙</button><button class="more" id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button class="more" id="zweather" aria-label="날씨 고르기">📡</button><button class="more" id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button class="more" id="zsfx" aria-pressed="true" aria-label="효과음" title="효과음 켜기·끄기">🔔</button><button class="more" id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button class="more" id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
-<div id="garden3d" hidden><h2 id="gardenname">🌷 비밀 정원</h2><button id="gardenx" aria-label="정원에서 나가기">✕</button><p id="gardenhelp">땅을 누르면 걸어가요 · 밀면 둘러봐요 · 아치 문으로 나가요</p></div>
+<div id="garden3d" hidden><h2 id="gardenname">🌷 비밀 정원</h2><button id="gardenx" aria-label="정원에서 나가기">✕</button><p id="gardenhelp">땅을 누르면 걸어가요 · 밀면 둘러봐요 · 벤치를 누르면 앉아요 · 아치 문으로 나가요</p><div id="gjoy" aria-label="걷기 조이스틱"><i></i></div><div id="gemote" aria-label="인사·말풍선"></div></div>
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
 <button id="tfold" aria-expanded="true">▲</button>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
@@ -2048,127 +2053,8 @@ document.getElementById('zweather').onclick = () => {
   const ks = Object.keys(WEATHER_MODES); weatherMode = ks[(ks.indexOf(weatherMode) + 1) % ks.length];
   localStorage.setItem('house:weather', weatherMode); setWeather(); toast(`${WEATHER_MODES[weatherMode][0]} ${WEATHER_MODES[weatherMode][1]}`);
 };
-// ===== 3D 비밀 정원: 하단 잔디 아치 문으로 들어가는 곳. three.js 는 처음 들어갈 때만 불러옴 =====
-// 땅을 누르면 조종하는 캐릭터가 걸어가고, 밀면 카메라가 돌고, 방향키·WASD 로도 걸음. 아치 문(남쪽)으로 나가면 우리집
-// shortcut: 다른 가족은 정원 안을 혼자 거니는 모습만 (서버로 서로 위치를 맞추지 않음), 같이 노는 기능이 필요해지면 house-edit 에 자리 저장
-const gardenBox = document.getElementById('garden3d'), GR = 37; // GR: 생울타리 안쪽 반지름
-const gd = { raf: 0, keys: new Set(), yaw: 0, dist: 9, people: {} };
-async function openGarden(open) {
-  gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear();
-  if (!open) { dirty = true; return; }
-  try { gd.T ||= await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'); }
-  catch { gardenBox.hidden = true; return toast('정원을 불러오지 못했어요'); }
-  if (!gd.scene) gardenBuild();
-  gd.scene.background.set(night ? '#1b2550' : '#a9d8f5'); gd.scene.fog.color.copy(gd.scene.background);
-  gd.hemi.intensity = night ? .55 : 1.6; gd.sun.intensity = night ? .3 : 1.8;
-  gardenPeople(); gd.yaw = 0; gd.last = 0; gd.raf = requestAnimationFrame(gardenFrame);
-}
-function gardenBuild() {
-  const T = gd.T, scene = gd.scene = new T.Scene(), ren = gd.ren = new T.WebGLRenderer({ antialias: true });
-  scene.background = new T.Color(); scene.fog = new T.Fog('#a9d8f5', 40, 90);
-  ren.setPixelRatio(Math.min(2, devicePixelRatio || 1)); gardenBox.prepend(ren.domElement);
-  gd.cam = new T.PerspectiveCamera(55, 1, .1, 200);
-  scene.add(gd.hemi = new T.HemisphereLight('#ffffff', '#6aa85c', 1.6)); gd.sun = new T.DirectionalLight('#fff3d6', 1.8); gd.sun.position.set(20, 30, 10); scene.add(gd.sun);
-  const mats = {}, mat = c => mats[c] ||= new T.MeshLambertMaterial({ color: c });
-  const add = (geo, c, x, y, z, flat) => { const m = new T.Mesh(geo, mat(c)); m.position.set(x, y, z); if (flat) m.rotation.x = -Math.PI / 2; scene.add(m); return m; };
-  gd.ground = add(new T.CircleGeometry(80, 48), '#8fd17f', 0, 0, 0, 1);
-  add(new T.PlaneGeometry(3, 2 * GR), '#e9e1d3', 0, .02, 0, 1); add(new T.PlaneGeometry(2 * GR, 3), '#e9e1d3', 0, .02, 0, 1); // 십자 돌길
-  add(new T.RingGeometry(4.5, 7, 40), '#e9e1d3', 0, .03, 0, 1); // 분수 둘레 길
-  // 생울타리: 남쪽(+z) 입구만 비움
-  const hedge = new T.BoxGeometry(4.4, 2.2, 1.6);
-  for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; if (Math.abs(Math.sin(a) - 1) < .006) continue; const m = add(hedge, '#4f9a4a', Math.cos(a) * (GR + 1.5), 1.1, Math.sin(a) * (GR + 1.5)); m.rotation.y = -a + Math.PI / 2; }
-  // 입구 장미 아치
-  const arc = add(new T.TorusGeometry(2.2, .16, 8, 28, Math.PI), '#fbf6ec', 0, 3, GR + 1.5);
-  for (const sd of [-1, 1]) add(new T.CylinderGeometry(.16, .16, 3, 8), '#fbf6ec', sd * 2.2, 1.5, GR + 1.5);
-  const rose = new T.SphereGeometry(.22, 8, 6), roses = ['#f06595', '#ff8787', '#fcc2d7', '#e64980'];
-  for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI; add(rose, roses[i % 4], Math.cos(a) * 2.2, 3 + Math.sin(a) * 2.2, GR + 1.5 + (i % 2 ? .2 : -.2)); }
-  // 분수
-  add(new T.CylinderGeometry(3.4, 3.6, .9, 32), '#efe4d2', 0, .45, 0); add(new T.CylinderGeometry(3, 3, .1, 32), '#74c0fc', 0, .86, 0);
-  add(new T.CylinderGeometry(.4, .5, 2.2, 12), '#efe4d2', 0, 1.6, 0); add(new T.CylinderGeometry(1.3, .5, .5, 24), '#efe4d2', 0, 2.8, 0);
-  gd.spray = add(new T.ConeGeometry(.9, 1.6, 16, 1, true), '#bfe3f5', 0, 3.6, 0); gd.spray.material = new T.MeshLambertMaterial({ color: '#d0ebff', transparent: true, opacity: .6 });
-  // 꽃밭 네 칸: 꽃은 InstancedMesh 하나로
-  const fl = new T.InstancedMesh(new T.SphereGeometry(.28, 8, 6), new T.MeshLambertMaterial(), 4 * 90), m4 = new T.Matrix4(), col = new T.Color();
-  const petals = ['#f06595', '#ffd43b', '#b197fc', '#ff6b6b', '#ffffff', '#ffa94d'];
-  let n = 0;
-  for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    add(new T.CircleGeometry(6, 28), '#8a6a4f', sx * 13, .04, sz * 13, 1);
-    for (let i = 0; i < 90; i++, n++) { const a = i * 2.4, r = Math.sqrt(i / 90) * 5.6; m4.makeTranslation(sx * 13 + Math.cos(a) * r, .35 + (i % 3) * .12, sz * 13 + Math.sin(a) * r); fl.setMatrixAt(n, m4); fl.setColorAt(n, col.set(petals[(i + sx + 2 * sz + 9) % 6])); }
-  }
-  scene.add(fl);
-  // 나무
-  const trunk = new T.CylinderGeometry(.3, .4, 2.4, 8), leaf = new T.SphereGeometry(2, 12, 10);
-  gd.blocks = [[0, 0, 4.2]]; // 못 지나가는 곳 [x, z, 반지름]
-  for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, x = Math.cos(a) * 28, z = Math.sin(a) * 28; if (z > 20 && Math.abs(x) < 6) continue; add(trunk, '#a9805a', x, 1.2, z); add(leaf, i % 3 ? '#69b45f' : '#86c27f', x, 3.6, z).scale.y = 1.15; gd.blocks.push([x, z, 1]); }
-  // 벤치 넷 (분수를 보고)
-  for (const a of [.25, 1.82, 3.39, 4.96]) { const b = add(new T.BoxGeometry(2.6, .2, .8), '#d8b48a', Math.cos(a) * 8, .7, Math.sin(a) * 8); b.rotation.y = -a + Math.PI / 2; const k = add(new T.BoxGeometry(2.6, .7, .15), '#d8b48a', Math.cos(a) * 8.45, 1.15, Math.sin(a) * 8.45); k.rotation.y = b.rotation.y; }
-  // 북쪽 정자
-  for (const [x, z] of [[-2.5, -2.5], [2.5, -2.5], [-2.5, 2.5], [2.5, 2.5]]) add(new T.CylinderGeometry(.18, .18, 3.2, 8), '#fbf6ec', x, 1.6, z - 30);
-  add(new T.CylinderGeometry(4, 4, .3, 6), '#efe4d2', 0, .15, -30); add(new T.ConeGeometry(4.4, 2, 6), '#c0684f', 0, 4.2, -30); gd.blocks.push([0, -30, .6]);
-  // 동쪽 연못과 연잎
-  add(new T.CircleGeometry(5, 32), '#4dabf7', 28, .05, 0, 1); gd.blocks.push([28, 0, 5.3]);
-  for (let i = 0; i < 6; i++) add(new T.CircleGeometry(.6, 12), '#40c057', 28 + Math.cos(i * 1.1) * 3, .07, Math.sin(i * 1.1) * 3, 1);
-  // 나비
-  gd.flies = Array.from({ length: 6 }, (_, i) => {
-    const grp = new T.Group(), wing = new T.MeshLambertMaterial({ color: petals[i], side: T.DoubleSide }), w = new T.PlaneGeometry(.4, .3);
-    for (const sd of [-1, 1]) { const piv = new T.Group(), m = new T.Mesh(w, wing); m.position.x = sd * .2; piv.add(m); grp.add(piv); }
-    scene.add(grp); return { grp, ph: i * 1.7, cx: [13, -13, 13, -13, 0, 28][i], cz: [13, 13, -13, -13, -30, 0][i] };
-  });
-  const cv3 = ren.domElement;
-  cv3.addEventListener('pointerdown', e => { gd.down = { x: e.clientX, y: e.clientY, moved: false }; cv3.setPointerCapture(e.pointerId); });
-  cv3.addEventListener('pointermove', e => { const d = gd.down; if (!d) return; if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 8) d.moved = true; if (d.moved) { gd.yaw -= (e.clientX - (d.lx ?? d.x)) * .008; d.lx = e.clientX; } });
-  cv3.addEventListener('pointerup', e => { // 밀지 않고 누르면 그 땅으로 걸어감
-    const d = gd.down; gd.down = null; if (!d || d.moved) return;
-    const rc = new T.Raycaster(), r = cv3.getBoundingClientRect();
-    rc.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), gd.cam);
-    const hit = rc.intersectObject(gd.ground)[0], me3 = gd.people[ctrl]; if (!hit || !me3) return;
-    me3.tx = hit.point.x; me3.tz = hit.point.z; me3.exit = hit.point.z > GR - 1 && Math.abs(hit.point.x) < 2.2; // 아치 문을 누르면 걸어 나감
-  });
-  cv3.addEventListener('pointercancel', () => { gd.down = null; });
-  cv3.addEventListener('wheel', e => { e.preventDefault(); gd.dist = Math.max(4, Math.min(18, gd.dist + e.deltaY * .01)); }, { passive: false });
-  addEventListener('keydown', e => { if (!gardenBox.hidden) gd.keys.add(e.key.toLowerCase()); });
-  addEventListener('keyup', e => gd.keys.delete(e.key.toLowerCase()));
-  document.getElementById('gardenx').onclick = () => openGarden(false);
-}
-function gardenPeople() { // 가족마다 그림판(캐릭터 그림) 하나씩: 조종하는 사람은 입구에, 다른 가족은 정원 여기저기
-  const T = gd.T;
-  MEMBERS.forEach(([id], i) => {
-    let p = gd.people[id];
-    if (!p) {
-      const c = Object.assign(document.createElement('canvas'), { width: 160, height: 288 }), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, alphaTest: .4 })); spr.center.set(.5, 10 / 144); spr.scale.set(1.4, 2.52); // 그림 아래 10/144 가 발바닥
-      const shadow = new T.Mesh(new T.CircleGeometry(.45, 16), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .18 })); shadow.rotation.x = -Math.PI / 2;
-      gd.scene.add(spr, shadow); p = gd.people[id] = { c, tex, spr, shadow };
-    }
-    const a = i * 1.9 + 1;
-    Object.assign(p, id === ctrl ? { x: 0, z: GR - 9 } : { x: Math.cos(a) * 16, z: Math.sin(a) * 16 }, { im: null, exit: false, next: 0 }); p.tx = p.x; p.tz = p.z;
-  });
-}
-function gardenFrame(now) {
-  if (gardenBox.hidden) return;
-  gd.raf = requestAnimationFrame(gardenFrame);
-  const { ren, cam, scene } = gd, dt = Math.min(.05, (now - (gd.last || now)) / 1000); gd.last = now;
-  const w = innerWidth, h = innerHeight; if (gd.w !== w || gd.h !== h) { gd.w = w; gd.h = h; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
-  const k = gd.keys, fwd = (k.has('arrowup') || k.has('w')) - (k.has('arrowdown') || k.has('s')), side = (k.has('arrowright') || k.has('d')) - (k.has('arrowleft') || k.has('a'));
-  for (const [id] of MEMBERS) {
-    const p = gd.people[id], sp = sprites[id]; if (!p) continue;
-    if (id === ctrl && (fwd || side)) { p.tx = p.x - Math.sin(gd.yaw) * fwd + Math.cos(gd.yaw) * side; p.tz = p.z - Math.cos(gd.yaw) * fwd - Math.sin(gd.yaw) * side; p.exit = p.z > GR - 1.5 && Math.abs(p.x) < 2.2 && p.tz > p.z; } // 문 앞에서 문 쪽으로 걸으면 나감
-    if (id !== ctrl && now > p.next) { const a = Math.random() * 7, r = 6 + Math.random() * 26; p.tx = Math.cos(a) * r; p.tz = Math.sin(a) * r; p.next = now + 5000 + Math.random() * 6000; } // 다른 가족: 가끔 다른 데로
-    const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), step = Math.min(d, (id === ctrl ? 5 : 2.2) * dt), moving = d > .05;
-    if (moving) { p.x += dx / d * step; p.z += dz / d * step; }
-    for (const [bx, bz, br] of gd.blocks) { const ex = p.x - bx, ez = p.z - bz, e = Math.hypot(ex, ez); if (e < br + .4) { p.x = bx + ex / (e || 1) * (br + .4); p.z = bz + ez / (e || 1) * (br + .4); } } // 분수·나무·연못은 돌아감
-    const r = Math.hypot(p.x, p.z); if (r > GR) { if (id === ctrl && p.exit) return openGarden(false); p.x *= GR / r; p.z *= GR / r; } // 울타리 밖으로는 못 감 (아치 문만)
-    if (id === ctrl && p.exit && !moving) return openGarden(false);
-    const im = sp && (moving ? sp.walk[Math.floor(now / 140) % 4] : sp.stand);
-    if (im && im !== p.im && im.complete && im.naturalWidth) { p.im = im; const g2 = p.c.getContext('2d'); g2.clearRect(0, 0, 160, 288); g2.drawImage(im, 0, 0, 160, 288); p.tex.needsUpdate = true; }
-    p.spr.position.set(p.x, 0, p.z); p.shadow.position.set(p.x, .05, p.z);
-  }
-  const me3 = gd.people[ctrl] || { x: 0, z: 0 };
-  cam.position.set(me3.x + Math.sin(gd.yaw) * gd.dist, 2 + gd.dist * .45, me3.z + Math.cos(gd.yaw) * gd.dist); cam.lookAt(me3.x, 1.3, me3.z);
-  const t = now / 1000; gd.spray.scale.set(1 + Math.sin(t * 6) * .06, 1 + Math.sin(t * 4) * .1, 1 + Math.cos(t * 6) * .06);
-  for (const f of gd.flies) { const a = t * .6 + f.ph; f.grp.position.set(f.cx + Math.cos(a) * 3, 1.4 + Math.sin(t * 2 + f.ph) * .4, f.cz + Math.sin(a) * 3); f.grp.rotation.y = -a; f.grp.children.forEach((wg, j) => { wg.rotation.z = (j ? -1 : 1) * Math.sin(t * 18 + f.ph) * .9; }); }
-  ren.render(scene, cam);
-}
 requestAnimationFrame(frame);
 </script>
+<script src="garden3d.js"></script>
 </body>
 </html>
