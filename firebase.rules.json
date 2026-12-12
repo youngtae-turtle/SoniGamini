@@ -5,7 +5,9 @@
       "$uid": {
         ".write": "auth != null && auth.token.family === true && auth.uid === $uid && $uid.matches(/^(dad|mom|daughter1|daughter2)$/)",
         ".validate": "!newData.exists() || (newData.child('as').val().matches(/^(dad|mom|daughter1|daughter2)$/) && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('seat').isNumber() && newData.child('wave').isNumber() && newData.child('sayAt').isNumber() && newData.child('say').isString() && newData.child('say').val().length <= 40 && newData.child('t').val() === now)",
-        "$other": { ".validate": "$other.matches(/^(as|x|z|seat|wave|say|sayAt|t)$/)" }
+        "$other": {
+          ".validate": "$other.matches(/^(as|x|z|seat|wave|say|sayAt|t)$/)"
+        }
       }
     },
     "gardenWorld": {
@@ -14,14 +16,54 @@
         "$id": {
           ".write": "auth != null && auth.token.family === true && (newData.exists() || data.child('by').val() === auth.uid)",
           ".validate": "newData.child('k').isNumber() && newData.child('k').val() >= 0 && newData.child('k').val() <= 4 && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('n').isNumber() && newData.child('n').val() <= 999 && newData.child('d').isString() && newData.child('d').val().length <= 10 && newData.child('at').isNumber() && newData.child('by').val() === (data.exists() ? data.child('by').val() : auth.uid)",
-          "$other": { ".validate": "$other.matches(/^(k|x|z|n|d|at|by)$/)" }
+          "$other": {
+            ".validate": "$other.matches(/^(k|x|z|n|d|at|by)$/)"
+          }
         }
       },
       "decor": {
         "$id": {
           ".write": "auth != null && auth.token.family === true && (newData.exists() ? !data.exists() : data.child('by').val() === auth.uid)",
           ".validate": "newData.child('k').isNumber() && newData.child('k').val() >= 0 && newData.child('k').val() <= 7 && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('r').isNumber() && newData.child('at').isNumber() && newData.child('by').val() === auth.uid",
-          "$other": { ".validate": "$other.matches(/^(k|x|z|r|at|by)$/)" }
+          "$other": {
+            ".validate": "$other.matches(/^(k|x|z|r|at|by)$/)"
+          }
+        }
+      },
+      "wishes": {
+        "$id": {
+          ".write": "auth != null && auth.token.family === true && (newData.exists() ? !data.exists() : data.child('by').val() === auth.uid)",
+          ".validate": "newData.child('by').val() === auth.uid && newData.child('text').isString() && newData.child('text').val().length >= 1 && newData.child('text').val().length <= 40 && newData.child('at').isNumber()",
+          "$other": {
+            ".validate": "$other.matches(/^(by|text|at)$/)"
+          }
+        }
+      },
+      "gifts": {
+        "$to": {
+          "$id": {
+            ".write": "auth != null && auth.token.family === true && $to.matches(/^(dad|mom|daughter1|daughter2)$/) && (newData.exists() ? !data.exists() : $to === auth.uid)",
+            ".validate": "newData.child('from').val() === auth.uid && newData.child('item').isString() && newData.child('item').val().length <= 10 && newData.child('at').isNumber()",
+            "$other": {
+              ".validate": "$other.matches(/^(from|item|at)$/)"
+            }
+          }
+        }
+      },
+      "ducks": {
+        ".write": "auth != null && auth.token.family === true",
+        ".validate": "newData.child('n').isNumber() && newData.child('n').val() >= 0 && newData.child('n').val() <= 100000",
+        "$other": {
+          ".validate": "$other === 'n'"
+        }
+      },
+      "builds": {
+        "$id": {
+          ".write": "auth != null && auth.token.family === true && (newData.exists() || data.child('by').val() === auth.uid)",
+          ".validate": "newData.child('k').isNumber() && newData.child('k').val() >= 0 && newData.child('k').val() <= 1 && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('r').isNumber() && newData.child('n').isNumber() && newData.child('n').val() >= 1 && newData.child('n').val() <= 5 && newData.child('m').isString() && newData.child('m').val().length <= 7 && newData.child('at').isNumber() && newData.child('by').val() === (data.exists() ? data.child('by').val() : auth.uid)",
+          "$other": {
+            ".validate": "$other.matches(/^(k|x|z|r|n|m|at|by)$/)"
+          }
         }
       }
     },
@@ -29,6 +71,14 @@
       ".read": "auth != null && auth.token.family === true",
       "$uid": {
         ".write": "auth != null && auth.token.family === true && auth.uid === $uid && $uid.matches(/^(dad|mom|daughter1|daughter2)$/)"
+      }
+    },
+    "gardenBall": {
+      ".read": "auth != null && auth.token.family === true",
+      ".write": "auth != null && auth.token.family === true",
+      ".validate": "newData.child('by').val() === auth.uid && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('vx').isNumber() && newData.child('vz').isNumber() && newData.child('vy').isNumber() && newData.child('t').isNumber()",
+      "$other": {
+        ".validate": "$other.matches(/^(x|z|vx|vz|vy|t|by)$/)"
       }
     }
   }

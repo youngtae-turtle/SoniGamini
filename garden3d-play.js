@@ -16,7 +16,7 @@ const kstDay = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slic
 const gp = { hold: null, toys: [], plants: {}, decor: {}, dex: null, unsub: [], geos: {}, mats: {}, glow: [], spin: [], fish: null, ctxKey: '', gems: [], samples: [], board: null };
 const $g = id => document.getElementById(id);
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); }; // 붕어를 / 잉어를 · 장화를
-const emptyDex = () => ({ fish: {}, bug: {}, gem: {}, found: {} });
+const emptyDex = () => ({ fish: {}, bug: {}, gem: {}, found: {}, gift: {} });
 
 // ----- 만들기 -----
 function gardenPlayBuild() {
@@ -42,6 +42,7 @@ function gardenPlayBuild() {
   for (const [key, label, aria] of [['seed', '🌱', '씨앗 심기'], ['decor', '🪴', '정원 꾸미기'], ['photo', '📷', '사진 찍기'], ['dex', '📖', '도감'], ['q', '⚡', '화질']]) {
     const b = Object.assign(document.createElement('button'), { textContent: label, title: aria, ariaLabel: aria }); b.dataset.t = key; tools.append(b);
   }
+  gardenFunBuild();
   tools.onclick = e => { const b = e.target.closest('button'); if (!b) return; ({ seed: seedMenu, decor: decorMenu, photo: takePhoto, dex: showDex, q: cycleQuality })[b.dataset.t](); };
   $g('gctx').onclick = e => { const b = e.target.closest('button'); if (b && gp.ctxActs) gp.ctxActs[+b.dataset.i](); };
 }
@@ -66,11 +67,13 @@ function gardenPlayOpen() {
   const mode = localStorage.getItem('garden:q') || 'auto';
   setQuality(mode === 'auto' ? +(localStorage.getItem('garden:autoq') || 2) : +mode);
   if (!gp.boardLoaded) { gp.boardLoaded = true; loadBoard(); }
+  gardenFunOpen();
 }
 function gardenPlayLive(on) {
   for (const off of gp.unsub) off(); gp.unsub = [];
   if (!on || !gd.db) return;
   gp.unsub.push(gd.db.on('gardenWorld', v => syncWorld(v || {})));
+  gp.unsub.push(gd.db.on('gardenBall', funBall));
   gp.unsub.push(gd.db.on('gardenDex/' + me(), v => { gp.dex = { ...emptyDex(), ...(v || {}) }; placeGems(); }));
 }
 function saveDex(path, val) {
@@ -90,6 +93,7 @@ function syncWorld(v) {
       const g = build(o); g.position.set(o.x, 0, o.z); gd.scene.add(g); store[id] = { key, v: o, g };
     }
   }
+  funSync(v); // 소원·선물·오리·눈사람 (garden3d-fun.js)
 }
 const stageOf = o => Math.min(3, o.n | 0);
 function plantMesh(o) {
@@ -131,6 +135,8 @@ function spotProblem(x, z) {
   if ([[13, 13], [-13, 13], [13, -13], [-13, -13]].some(([a, b]) => Math.hypot(x - a, z - b) < 6.7)) return '꽃밭 안에는 놓을 수 없어요';
   if (gd.blocks.some(([bx, bz, br]) => Math.hypot(x - bx, z - bz) < br + .7)) return '여기는 자리가 없어요';
   if (Math.hypot(x, z + 30) < 5) return '정자 안은 비워 둬요';
+  if ((gp.zones || []).some(([zx, zz, zr]) => Math.hypot(x - zx, z - zz) < zr)) return '놀이터·모닥불 자리예요';
+  if (Object.values(fs.builds).some(o => Math.hypot(x - o.x, z - o.z) < 1.6)) return '바로 옆에 다른 게 있어요';
   if ([...Object.values(gp.plants), ...Object.values(gp.decor)].some(o => Math.hypot(x - o.v.x, z - o.v.z) < 1.1)) return '바로 옆에 다른 게 있어요';
 }
 function spotAhead() { // 내 앞 1.6 (카메라가 보는 쪽)
@@ -167,8 +173,8 @@ function water(id) {
 function removeThing(kind, id) { if (gd.db) gd.db.remove(`gardenWorld/${kind}/${id}`).then(() => gardenBeep(440), err => gardenMsg('치우지 못했어요: ' + err.message)); }
 
 // ----- 줍기·놓기: 장난감과 내가 놓은 장식을 들고 다니다가 내 앞에 놓음 -----
-function holdMesh(g) { // 두 손 앞에 들 만한 크기로
-  const T = gd.T, p = gd.people[ctrl]; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); g.updateMatrixWorld(true);
+function holdMesh(g, p = gd.people[ctrl]) { // 두 손 앞에 들 만한 크기로
+  const T = gd.T; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); g.updateMatrixWorld(true);
   const box = new T.Box3().setFromObject(g), sz = box.getSize(new T.Vector3()), k = Math.min(1, .6 / Math.max(sz.x, sz.y, sz.z));
   g.scale.setScalar(k); g.position.set(0, .78 - box.min.y * k, .42); p.rig.root.add(g); p.holding = true;
 }
@@ -184,6 +190,7 @@ function pickUp(it) {
 function placeHeld() {
   const h = gp.hold, p = gd.people[ctrl]; if (!h || h.busy || !p) return;
   const f = p.facing ?? 0, x = Math.round((p.x + Math.sin(f) * 1.2) * 100) / 100, z = Math.round((p.z + Math.cos(f) * 1.2) * 100) / 100;
+  if (h.type === 'bouquet') { releaseHeld(); return say(p, '꽃을 내려놨어요 🌷', 1600); }
   const putDown = () => { p.rig.root.remove(h.g); p.holding = false; gp.hold = null; gp.ctxKey = ''; gardenBeep(520); };
   if (h.type === 'toy') {
     if (Math.hypot(x, z) > GR - 1 || gd.blocks.some(([bx, bz, br]) => Math.hypot(x - bx, z - bz) < br + .3)) return gardenMsg('🙅 여기는 놓을 수 없어요 · 빈 곳을 보고 놓아요');
@@ -198,7 +205,7 @@ function gardenDrop() { // 정원을 나갈 때: 들고 있던 것은 제자리�
   const h = gp.hold, p = gd.people[ctrl]; if (!h) return; gp.hold = null;
   if (p) { p.holding = false; if (h.g) p.rig.root.remove(h.g); }
   if (h.type === 'toy') { h.g.scale.setScalar(1); h.g.rotation.set(0, 0, 0); h.g.position.set(h.toy.home[0], 0, h.toy.home[1]); gd.scene.add(h.g); }
-  else if (gd.db) gd.db.set('gardenWorld/decor/' + h.id, h.v).catch(() => {});
+  else if (h.type === 'decor' && gd.db) gd.db.set('gardenWorld/decor/' + h.id, h.v).catch(() => {});
 }
 
 // ----- 16 낚시 · 17 나비·보물 -----
@@ -240,7 +247,7 @@ function pickGem(gm) {
 function showDex() {
   const d = gp.dex || emptyDex(), sec = (title, list, got, pick) => `<h4>${title} ${Object.keys(got).length}/${list.length}</h4><div class="grid">${list.map((x, i) => got[i] ? `<span class="dex">${pick(x)} ${x[0]} ×${got[i]}</span>` : '<span class="dex">❓</span>').join('')}</div>`;
   const mine = Object.values(gp.plants).filter(o => o.v.by === me()), bloom = mine.filter(o => stageOf(o.v) === 3).length;
-  panel(`<h3>📖 ${memberName(me())}의 정원 도감</h3>${sec('🎣 물고기', FISH, d.fish || {}, x => x[1])}${sec('🦋 나비', BUGS, d.bug || {}, () => '🦋')}${sec('💎 보물', GEMS, d.gem || {}, x => x[1])}<h4>🌱 내가 심은 꽃 ${mine.length}송이 · 활짝 핀 꽃 ${bloom}송이</h4>${gd.db ? '' : '<p>같이 접속이 안 될 때 모은 건 이 기기에만 저장돼요</p>'}`);
+  panel(`<h3>📖 ${memberName(me())}의 정원 도감</h3>${sec('🎣 물고기', FISH, d.fish || {}, x => x[1])}${sec('🦋 나비', BUGS, d.bug || {}, () => '🦋')}${sec('💎 보물', GEMS, d.gem || {}, x => x[1])}<h4>🌱 내가 심은 꽃 ${mine.length}송이 · 활짝 핀 꽃 ${bloom}송이</h4><h4>🎁 받은 선물</h4><p>${Object.entries(d.gift || {}).map(([w, n]) => `${memberName(w)} ${n}번`).join(' · ') || '아직 없어요'}</p>${gd.db ? '' : '<p>같이 접속이 안 될 때 모은 건 이 기기에만 저장돼요</p>'}`);
 }
 
 // ----- 18 사진 -----
@@ -287,9 +294,13 @@ function drawBoard() {
   x.fillStyle = '#c8955f'; x.fillRect(0, 0, 1024, 640); x.fillStyle = '#fffdf6'; x.fillRect(24, 24, 976, 592);
   x.fillStyle = '#4a3b2a'; x.font = '700 58px Gaegu, sans-serif'; x.fillText('📌 우리 가족 게시판', 56, 100);
   x.font = '700 38px Gaegu, sans-serif';
-  const rows = events.slice(0, 6);
+  const wishes = recentWishes(), rows = events.slice(0, wishes.length ? 3 : 6);
   if (!rows.length) x.fillText('다가오는 일정이 없어요', 64, 190);
   rows.forEach((e, i) => { x.fillStyle = e.dday ? '#e8590c' : '#4a3b2a'; x.fillText(`${e.date.slice(5).replace('-', '/')} ${memberName(e.who)} · ${e.text}`.slice(0, 22), 64, 180 + i * 64); x.fillStyle = '#868e96'; x.fillText(dLabel(e.date), 470, 180 + i * 64); });
+  if (wishes.length) { // 분수에 빈 소원 (하루)
+    x.fillStyle = '#4a3b2a'; x.font = '700 42px Gaegu, sans-serif'; x.fillText('🪙 오늘의 소원', 56, 420); x.font = '700 34px Gaegu, sans-serif';
+    wishes.slice(0, 3).forEach((w, i) => { x.fillStyle = '#5c7cfa'; x.fillText(`${memberName(w.by)}: ${w.text}`.slice(0, 24), 64, 476 + i * 50); });
+  }
   photos.forEach(({ im, title }, i) => {
     const px = 600, py = 64 + i * 276, w = 360, h = 230; x.fillStyle = '#8a6a4f'; x.fillRect(px - 10, py - 10, w + 20, h + 20);
     if (im.naturalWidth) { const s = Math.max(w / im.naturalWidth, h / im.naturalHeight), sw = w / s, sh = h / s; x.drawImage(im, (im.naturalWidth - sw) / 2, (im.naturalHeight - sh) / 2, sw, sh, px, py, w, h); }
@@ -300,7 +311,7 @@ function drawBoard() {
 function gardenPlayTap(rc) {
   if (!gp.board || !rc.intersectObject(gp.board.mesh)[0]) return false;
   const ev = gp.board.events;
-  panel(`<h3>📌 우리 가족 게시판</h3>${ev.length ? `<ul class="glist">${ev.map(e => `<li>${e.date.slice(5).replace('-', '/')} <b>${memberName(e.who)}</b> ${String(e.text).replace(/</g, '&lt;')} <small>${dLabel(e.date)}</small></li>`).join('')}</ul>` : '<p>다가오는 일정이 없어요</p>'}<p><a class="btn" href="calendar.html">📅 달력</a> <a class="btn" href="dday.html">⏳ D-Day</a> <a class="btn" href="travel.html">✈ 여행기록</a></p>`);
+  panel(`<h3>📌 우리 가족 게시판</h3>${ev.length ? `<ul class="glist">${ev.map(e => `<li>${e.date.slice(5).replace('-', '/')} <b>${memberName(e.who)}</b> ${String(e.text).replace(/</g, '&lt;')} <small>${dLabel(e.date)}</small></li>`).join('')}</ul>` : '<p>다가오는 일정이 없어요</p>'}${recentWishes().length ? `<h4>🪙 오늘의 소원</h4><ul class="glist">${recentWishes().map(w => `<li><b>${memberName(w.by)}</b> ${String(w.text).replace(/</g, '&lt;')}</li>`).join('')}</ul>` : ''}<p><a class="btn" href="calendar.html">📅 달력</a> <a class="btn" href="dday.html">⏳ D-Day</a> <a class="btn" href="travel.html">✈ 여행기록</a></p>`);
   return true;
 }
 
@@ -358,10 +369,12 @@ function gardenPlayFrame(now, dt, me3) {
       }
     }
   }
+  gardenFunFrame(now, dt, me3);
   if (now - (gp.ctxAt || 0) < 150) return; gp.ctxAt = now; // 버튼은 0.15초마다 다시 봄
   if (gp.fish) return setCtx(gp.fish.phase === 'bite' ? [['❗ 낚아채기!', hookFish]] : [['🎣 기다리는 중… (그만)', stopFish]]);
   const list = [], near = (o, r) => Math.hypot(o.x - me3.x, o.z - me3.z) < r;
-  if (gp.hold) list.push([`🤲 ${gp.hold.name} 놓기`, placeHeld]);
+  funCtx(list, me3, 'first'); // 찾았다·먹기·선물·물뿌리개·공 차기
+  if (gp.hold) { if (gp.hold.type !== 'mallow') list.push([`🤲 ${gp.hold.name} 놓기`, placeHeld]); }
   else { // 가장 가까운 주울 것: 장난감, 내가 놓은 장식(같이 접속일 때)
     const can = [...gp.toys.map(t => [t.g.position, t.name, () => pickUp({ type: 'toy', toy: t, name: t.name, g: t.g })]),
       ...(gd.db ? Object.entries(gp.decor).filter(([, o]) => o.v.by === me()).map(([id, o]) => [o.v, DECOR[o.v.k][0], () => pickUp({ type: 'decor', id, v: o.v, name: DECOR[o.v.k][0] })]) : [])]
@@ -371,10 +384,9 @@ function gardenPlayFrame(now, dt, me3) {
   const gm = gp.gems.find(g => !g.found && near(g, 1.8)); if (gm) list.push(['💎 보물 줍기', () => pickGem(gm)]);
   const fl = !night && gd.flies.find(b => b.grp.visible && near(b.grp.position, 2.3)); if (fl) list.push([`🦋 ${BUGS[fl.kind][0]} 잡기`, () => catchBug(fl)]);
   const pd = Math.hypot(me3.x - POND[0], me3.z - POND[1]); if (pd > 5.3 && pd < 8.5) list.push(['🎣 낚시하기', startFish]);
-  const pl = Object.entries(gp.plants).map(([id, o]) => [id, o, Math.hypot(o.v.x - me3.x, o.v.z - me3.z)]).filter(([, , d]) => d < 1.9).sort((a, b) => a[2] - b[2])[0];
-  if (pl) { const [id, o] = pl, st = stageOf(o.v); list.push([`💧 물 주기 · ${memberName(o.v.by)}의 ${PLANTS[o.v.k][0]} ${st >= 3 ? '🌸' : `${st}/3`}`, () => water(id)]); }
+  funCtx(list, me3, 'more'); // 물뿌리개 안내·꽃 꺾기·소원·오리·마시멜로·숨바꼭질·눈사람 (물 주기는 이제 물뿌리개로)
   const mine = [...Object.entries(gp.decor).map(([id, o]) => ['decor', id, o, DECOR[o.v.k][0]]), ...Object.entries(gp.plants).map(([id, o]) => ['plants', id, o, PLANTS[o.v.k][0]])]
     .filter(([, , o]) => o.v.by === me() && near(o.v, 1.6)).sort((a, b) => Math.hypot(a[2].v.x - me3.x, a[2].v.z - me3.z) - Math.hypot(b[2].v.x - me3.x, b[2].v.z - me3.z))[0];
   if (mine) list.push([`🗑 ${mine[3]} 치우기`, () => removeThing(mine[0], mine[1])]);
-  setCtx(list.slice(0, 3));
+  setCtx(list.slice(0, 4));
 }

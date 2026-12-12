@@ -425,11 +425,11 @@ function gardenSend(force) { // 내 자리: 움직이는 동안 0.2초마다, �
 }
 function gardenRemote(all) { // 가족 자리를 받으면: 그리로 걸어가고, 앉고, 손 흔들고, 말풍선
   const now = Date.now(), seen = {};
-  for (const [uid, v] of Object.entries(all)) if (uid !== me() && v && gd.people[v.as] && v.as !== ctrl && now - (v.t || 0) < 30000) seen[v.as] = v; // 30초 넘게 소식 없는 자리는 꺼진 기기
+  for (const [uid, v] of Object.entries(all)) if (uid !== me() && v && gd.people[v.as] && v.as !== ctrl && now - (v.t || 0) < 30000) seen[v.as] = { ...v, uid }; // 30초 넘게 소식 없는 자리는 꺼진 기기
   for (const [id, name] of MEMBERS) {
     const p = gd.people[id], v = seen[id]; if (!p || id === ctrl) continue;
     if (!v) { p.live = false; continue; }
-    if (!p.live) { p.x = v.x; p.z = v.z; p.live = true; } // 막 들어온 가족은 그 자리에 나타남
+    if (!p.live) { p.x = v.x; p.z = v.z; p.live = true; } p.uid = v.uid; // uid: 선물 받는 곳 // 막 들어온 가족은 그 자리에 나타남
     const st = gd.seats[v.seat]; p.seat = null;
     if (st) { p.sitting = st; p.x = st.x; p.z = st.z; } else { p.sitting = null; p.tx = v.x; p.tz = v.z; }
     if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; const i = v.wave % 100; if (now - (v.wave - i) < 4000) startAct(p, ACTS[i] ? i : ACT.wave); } // 행동 번호는 끝 두 자리
