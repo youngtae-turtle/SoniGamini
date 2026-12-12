@@ -265,7 +265,7 @@ function setQuality(q, why) {
   gd.ren.setPixelRatio(pr); gd.comp.setPixelRatio(pr); gd.w = 0; // 다음 프레임에 크기를 다시 맞춤
   gd.bloom.enabled = q === 2;
   const size = q === 2 ? 2048 : 1024; if (gd.sun.shadow.mapSize.x !== size) { gd.sun.shadow.mapSize.set(size, size); if (gd.sun.shadow.map) { gd.sun.shadow.map.dispose(); gd.sun.shadow.map = null; } }
-  gd.sun.castShadow = !night && q > 0;
+  gd.sun.castShadow = !night && q > 0; setOutlines(q > 0);
   if (gd.grass) gd.grass.count = q === 0 ? Math.floor(gd.ng / 2) : gd.ng;
   const b = document.querySelector('#gtools [data-t="q"]'), mode = localStorage.getItem('garden:q') || 'auto';
   if (b) b.textContent = QUALITY.find(([m]) => m === mode)[1];

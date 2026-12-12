@@ -17,7 +17,6 @@ const SEASON_LOOK = { // 땅, 잎(여럿), 서쪽 큰 나무 잎, 떨어지는 �
   winter: { ground: '#eef2f5', leaves: ['#3d7a4f', '#356b45'], fall: ['#ffffff', 500], name: '겨울 · 눈' },
 };
 const GARDEN_LINES = { spring: ['벚꽃이 활짝 폈네!', '꽃잎이 날려요 🌸', '봄바람 좋다~'], summer: ['분수 시원하다!', '나비 잡으러 갈래?', '햇살 좋다 ☀️'], autumn: ['단풍 예쁘다 🍁', '낙엽 밟는 소리!', '선선해서 좋아'], winter: ['눈이 와요 ⛄', '손 시려워~', '트리 반짝반짝 🎄'] };
-const EMOTES = [['👋', '👋 안녕!'], ['💖', '💖'], ['😆', '😆'], ['🌸', '🌸'], ['안녕!', '안녕!'], ['같이 놀자!', '같이 놀자!']];
 
 async function openGarden(open) {
   gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear(); gardenSound(false); gardenLive(false);
@@ -153,7 +152,7 @@ function gardenBuild() {
     for (let j = 0; j < 2; j++) add(new T.BoxGeometry(2.8, .22, .07), benchM, 0, 1.0 + j * .3, .5, { parent: g });
     for (const sd of [-1, 1]) { add(new T.BoxGeometry(.08, .62, .8), iron, sd * 1.25, .31, .05, { parent: g }); add(new T.BoxGeometry(.08, .75, .07), iron, sd * 1.25, .95, .5, { parent: g }); }
     const hit = add(new T.BoxGeometry(3, 1.4, 1.2), new T.MeshBasicMaterial({ visible: false }), 0, .7, 0, { parent: g, cast: false }); // 누르기 쉬운 판
-    for (const dx of [-.7, .7]) { gd.seats.push({ x: g.position.x + Math.cos(a) * 0 + dx * Math.sin(a), z: g.position.z - dx * Math.cos(a), y: .66, hit }); }
+    for (const dx of [-.7, .7]) { gd.seats.push({ x: g.position.x + Math.cos(a) * 0 + dx * Math.sin(a), z: g.position.z - dx * Math.cos(a), y: .66, face: Math.atan2(-Math.cos(a), -Math.sin(a)), hit }); }
     gd.seatMeshes.push(hit); gd.blocks.push([g.position.x, g.position.z, .9]);
   }
   // 북쪽 정자: 여섯 기둥, 지붕, 둥근 의자
@@ -163,7 +162,7 @@ function gardenBuild() {
   add(new T.ConeGeometry(4.8, 2.2, 6), season === 'winter' ? '#ffffff' : '#c0684f', 0, 4.65, gz, { ry: Math.PI / 6 }); add(new T.SphereGeometry(.25, 8, 6), '#c9a24b', 0, 5.85, gz);
   const ring = add(new T.TorusGeometry(2.1, .3, 6, 24, Math.PI * 1.4), benchM, 0, .62, gz, { ry: 0 }); ring.rotation.x = -Math.PI / 2; ring.rotation.z = -Math.PI * .2 + Math.PI;
   const gHit = add(new T.CylinderGeometry(2.6, 2.6, 1.2, 12), new T.MeshBasicMaterial({ visible: false }), 0, .6, gz, { cast: false });
-  for (const a of [-2.2, -1.57, -.94]) gd.seats.push({ x: Math.cos(a) * 2.1, z: gz + Math.sin(a) * 2.1, y: .7, hit: gHit });
+  for (const a of [-2.2, -1.57, -.94]) gd.seats.push({ x: Math.cos(a) * 2.1, z: gz + Math.sin(a) * 2.1, y: .7, face: Math.atan2(-Math.cos(a), -Math.sin(a)), hit: gHit });
   gd.seatMeshes.push(gHit);
   // 가로등 넷: 밤엔 불이 켜짐
   gd.lamps = [];
@@ -213,7 +212,6 @@ function gardenLight(force) {
   for (const [bulb, pl] of gd.lamps) { bulb.material.emissiveIntensity = lampsOn ? 3 : 0; pl.intensity = night ? 30 : lampsOn ? 10 : 0; }
   gd.bloom.strength = night ? .8 : .3; if (gd.bugs) gd.bugs.visible = night;
   gardenPlayLight(lampsOn);
-  for (const p of Object.values(gd.people)) p.spr.material.color.set(night ? '#a3acd6' : sunset ? '#ffe2c8' : '#ffffff'); // 그림 캐릭터는 빛을 안 받으니 색으로 맞춤
 }
 
 // ----- 사람: 가족마다 그림판(캐릭터 그림)·이름표·말풍선 -----
@@ -223,7 +221,7 @@ function textCanvas(text, { font = '700 44px Gaegu, sans-serif', pad = 18, bg = 
   if (bg) { x.fillStyle = bg; x.strokeStyle = '#4a3b2a'; x.lineWidth = 4; x.beginPath(); x.roundRect(2, 2, w - 4, 60, 28); if (tail) { x.moveTo(w / 2 - 12, 60); x.lineTo(w / 2, h - 2); x.lineTo(w / 2 + 12, 60); } x.fill(); x.stroke(); if (tail) { x.fillRect(w / 2 - 10, 56, 20, 6); } }
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; if (!bg) { x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeText(text, w / 2, 33); } x.fillText(text, w / 2, 33); return c;
 }
-function canvasSprite(c, height) { const T = gd.T, t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthWrite: false, fog: false })); s.scale.set(height * c.width / c.height, height, 1); s.renderOrder = 5; return s; }
+function canvasSprite(c, height) { const T = gd.T, t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthWrite: false, fog: false })); s.scale.set(height * c.width / c.height, height, 1); s.renderOrder = 5; if (night) s.material.color.set('#b9b9c9'); return s; } // 밤엔 빛 번짐에 하얗게 뜨지 않게
 const gardenMsg = (text, ms = 3500) => { const help = document.getElementById('gardenhelp'); help.textContent = text; help.style.opacity = 1; clearTimeout(gd.helpT); gd.helpT = setTimeout(() => { help.style.opacity = 0; }, ms); };
 function say(p, text, ms = 3200) {
   if (p === gd.people[ctrl]) { p.sayText = text; p.sayAt = Date.now(); gardenSend(true); } // 같이 접속이면 가족 화면에도
@@ -236,20 +234,20 @@ function gardenPeople() { // 조종하는 사람은 입구 안쪽에, 다른 가
   MEMBERS.forEach(([id], i) => {
     let p = gd.people[id];
     if (!p) {
-      const c = Object.assign(document.createElement('canvas'), { width: 160, height: 288 }), tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      const spr = new T.Sprite(new T.SpriteMaterial({ map: tex, alphaTest: .4 })); spr.center.set(.5, 10 / 144); spr.scale.set(1.4, 2.52); // 그림 아래 10/144 가 발바닥
+      const look = { ...(window.dancerPreview ? dancerPreview.defaults(id) : {}), ...(sprites[id] && sprites[id].look) }; // 우리집에서 꾸민 모습 그대로
+      const rig = makeChar(id, look), spr = rig.root;
       const shadow = new T.Mesh(new T.CircleGeometry(.5, 20), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .2, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
       const tag = canvasSprite(textCanvas(memberName(id), { bg: '', font: '700 40px Gaegu, sans-serif' }), .38); tag.center.set(.5, 0);
-      gd.scene.add(spr, shadow, tag); p = gd.people[id] = { id, c, tex, spr, shadow, tag };
+      gd.scene.add(spr, shadow, tag); p = gd.people[id] = { id, rig, spr, shadow, tag };
     }
     const a = i * 1.9 + 1;
-    Object.assign(p, id === ctrl ? { x: 0, z: GR - 9 } : { x: Math.cos(a) * 16, z: Math.sin(a) * 16 }, { im: null, exit: false, next: performance.now() + 1500 + i * 900, seat: null, sitting: null, waveUntil: 0, nextTalk: performance.now() + 5000 + Math.random() * 8000 });
+    Object.assign(p, id === ctrl ? { x: 0, z: GR - 9 } : { x: Math.cos(a) * 16, z: Math.sin(a) * 16 }, { act: null, faceT: id === ctrl ? 0 : Math.random() * 6, exit: false, next: performance.now() + 1500 + i * 900, seat: null, sitting: null, waveUntil: 0, nextTalk: performance.now() + 5000 + Math.random() * 8000 });
     p.tx = p.x; p.tz = p.z;
     if (p.bubble) { gd.scene.remove(p.bubble); p.bubble = null; }
   });
 }
 const seatTaken = (st, who) => Object.values(gd.people).some(q => q !== who && (q.seat === st || q.sitting === st));
-function wave(p) { p.waveUntil = performance.now() + 2200; p.sitting = null; if (p === gd.people[ctrl]) { p.waveAt = Date.now(); gardenSend(true); } }
+function wave(p) { startAct(p, ACT.wave); }
 
 // ----- 누르기·끌기·조이스틱·키 -----
 function gardenInput() {
@@ -288,15 +286,7 @@ function gardenInput() {
   joy.addEventListener('pointerdown', e => { joy.setPointerCapture(e.pointerId); joyMove(e); });
   joy.addEventListener('pointermove', e => { if (gd.joy) joyMove(e); });
   for (const ev of ['pointerup', 'pointercancel']) joy.addEventListener(ev, () => { gd.joy = null; knob.style.transform = ''; });
-  const bar = document.getElementById('gemote');
-  for (const [label, text] of EMOTES) {
-    const b = Object.assign(document.createElement('button'), { textContent: label, ariaLabel: `말풍선 ${text}` });
-    b.onclick = () => {
-      const me3 = gd.people[ctrl]; if (!me3) return; say(me3, text); if (label === '👋') wave(me3);
-      if (!gd.live) for (const q of Object.values(gd.people)) if (q !== me3 && Math.hypot(q.x - me3.x, q.z - me3.z) < 14) setTimeout(() => { if (gardenBox.hidden) return; wave(q); say(q, label === '같이 놀자!' ? '좋아! 😆' : '👋 안녕!'); if (label === '같이 놀자!') { q.seat = q.sitting = null; q.tx = me3.x + (Math.random() - .5) * 3; q.tz = me3.z + (Math.random() - .5) * 3; q.next = performance.now() + 12000; } }, 600 + Math.random() * 900); // 가까운 가족이 받아 줌
-    };
-    bar.append(b);
-  }
+  gardenActsUI();
   document.getElementById('gardenx').onclick = () => openGarden(false);
 }
 
@@ -342,7 +332,7 @@ function gardenFrame(now) {
     me3.seat = me3.sitting = null; me3.exit = me3.z > GR - 1.8 && Math.abs(me3.x) < 2.3 && me3.tz > me3.z; // 문 앞에서 문 쪽으로 걸으면 나감
   }
   for (const [id] of MEMBERS) {
-    const p = gd.people[id], sp = sprites[id]; if (!p) continue;
+    const p = gd.people[id]; if (!p) continue;
     const mine = id === ctrl, live = gd.live && !mine; // live: 같이 접속 중인 다른 가족 (자리는 gardenRemote 가 정함)
     p.spr.visible = p.tag.visible = !live || !!p.live; if (live && !p.live) { p.shadow.visible = false; if (p.bubble) p.bubble.visible = false; continue; } // 정원에 없는 가족은 안 보임
     if (p.bubble) p.bubble.visible = true;
@@ -356,22 +346,21 @@ function gardenFrame(now) {
     let moving = false;
     if (!p.sitting) {
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), step = Math.min(d, (mine || live ? 5 : 2.2) * dt); moving = d > .05;
-      if (moving) { p.x += dx / d * step; p.z += dz / d * step; }
+      if (moving) { p.x += dx / d * step; p.z += dz / d * step; if (d > .2) p.faceT = Math.atan2(dx, dz); }
       if (!p.seat || d > 2) for (const [bx, bz, br] of gd.blocks) { const ex = p.x - bx, ez = p.z - bz, e = Math.hypot(ex, ez); if (e < br + .4) { p.x = bx + ex / (e || 1) * (br + .4); p.z = bz + ez / (e || 1) * (br + .4); } } // 분수·나무·연못은 돌아감
       const r = Math.hypot(p.x, p.z); if (r > GR) { if (mine && p.exit) return openGarden(false); p.x *= GR / r; p.z *= GR / r; } // 울타리 밖으로는 못 감 (아치 문만)
       if (mine && p.exit && !moving) return openGarden(false);
       if (p.seat && d < .3) { p.sitting = p.seat; p.seat = null; p.x = p.sitting.x; p.z = p.sitting.z; moving = false; } // 벤치에 닿으면 앉음
       if (mine && moving && now > (gd.nextStep || 0)) { gd.nextStep = now + 330; footstep(Math.abs(p.x) < 1.6 || Math.abs(p.z) < 1.6 || Math.hypot(p.x, p.z) < 7.2); }
     }
-    const im = sp && (now < p.waveUntil ? sp.wave[Math.floor(now / 110) % 6] : p.sitting ? sp.sit : moving ? sp.walk[Math.floor(now / 140) % 4] : sp.stand);
-    if (im && im !== p.im && im.complete && im.naturalWidth) { p.im = im; const g2 = p.c.getContext('2d'); g2.clearRect(0, 0, 160, 288); g2.drawImage(im, 0, 0, 160, 288); p.tex.needsUpdate = true; }
-    const y = p.sitting ? p.sitting.y : 0;
-    p.spr.position.set(p.x, y, p.z); p.shadow.position.set(p.x, .06, p.z); p.shadow.visible = !p.sitting; p.tag.position.set(p.x, y + 2.35, p.z); p.tag.visible = p.spr.visible && !p.bubble;
+    const hh = CHAR_H[id] || 1, lift = animChar(p, now, dt, moving) * hh, y = p.sitting ? p.sitting.y - .55 * hh : 0; // 앉으면 엉덩이가 의자에
+    p.spr.position.set(p.x, y, p.z); p.shadow.position.set(p.x, .06, p.z); p.shadow.visible = !p.sitting; p.shadow.scale.setScalar(hh * (1 - Math.min(.5, lift * .4))); p.tag.position.set(p.x, y + lift + 2.2 * hh, p.z); p.tag.visible = p.spr.visible && !p.bubble;
     if (p.bubble) {
       if (now > p.bubbleUntil) { gd.scene.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble.material.dispose(); p.bubble = null; }
-      else { const u = Math.min(1, (now - p.bubbleT0) / 160), sc = .62 * (u < 1 ? .6 + .5 * Math.sin(u * Math.PI / 2) : 1); p.bubble.position.set(p.x, y + 2.45, p.z); const c = p.bubble.material.map.image; p.bubble.scale.set(sc * c.width / c.height, sc, 1); }
+      else { const u = Math.min(1, (now - p.bubbleT0) / 160), sc = .62 * (u < 1 ? .6 + .5 * Math.sin(u * Math.PI / 2) : 1); p.bubble.position.set(p.x, y + lift + 2.3 * hh, p.z); const c = p.bubble.material.map.image; p.bubble.scale.set(sc * c.width / c.height, sc, 1); }
     }
   }
+  peopleFx(now, dt);
   gardenSend();
   // 부드러운 카메라: 내 캐릭터 뒤에서 따라감
   const f = me3 || { x: 0, z: 0 }; let cd = gd.dist; // 뒤에 나무가 있으면 카메라를 앞으로 당김
@@ -429,7 +418,7 @@ async function gardenLive(on) {
 }
 function gardenSend(force) { // 내 자리: 움직이는 동안 0.2초마다, 가만히 있으면 10초마다 (살아 있다는 표시)
   const L = gd.live, p = gd.people[ctrl], now = performance.now(); if (!L || !p || !force && now - L.at < 200) return;
-  const v = { as: ctrl, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, seat: p.sitting ? gd.seats.indexOf(p.sitting) : -1, wave: p.waveAt || 0, say: (p.sayText || '').slice(0, 40), sayAt: p.sayAt || 0 };
+  const v = { as: ctrl, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, seat: p.sitting ? gd.seats.indexOf(p.sitting) : -1, wave: p.actCode || 0, say: (p.sayText || '').slice(0, 40), sayAt: p.sayAt || 0 };
   const key = JSON.stringify(v); if (!force && key === L.sent && now - L.at < 10000) return;
   L.sent = key; L.at = now; L.F.set(L.mine, { ...v, t: L.F.serverTimestamp() }).catch(() => {});
 }
@@ -442,7 +431,7 @@ function gardenRemote(all) { // 가족 자리를 받으면: 그리로 걸어가�
     if (!p.live) { p.x = v.x; p.z = v.z; p.live = true; } // 막 들어온 가족은 그 자리에 나타남
     const st = gd.seats[v.seat]; p.seat = null;
     if (st) { p.sitting = st; p.x = st.x; p.z = st.z; } else { p.sitting = null; p.tx = v.x; p.tz = v.z; }
-    if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; if (now - v.wave < 4000) wave(p); }
+    if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; const i = v.wave % 100; if (now - (v.wave - i) < 4000) startAct(p, ACTS[i] ? i : ACT.wave); } // 행동 번호는 끝 두 자리
     if (v.sayAt && v.sayAt !== p.seenSay) { p.seenSay = v.sayAt; if (now - v.sayAt < 4000) say(p, v.say); }
   }
   const names = MEMBERS.filter(([id]) => seen[id]).map(([, n]) => n).join(', ');
