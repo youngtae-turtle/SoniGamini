@@ -500,7 +500,7 @@ function garden() { // 호텔 정원: 쇠 울타리와 돌기둥, 생울타리, 
   for (let x = 4100; x < x2; x += 120) O(x, HG + 40, 44, 12, '#e6ddcf'); // 자갈길 디딤돌
 }
 // 하단 잔디의 장미 아치 문: 조종하는 캐릭터가 들어가면(두 번 눌러 걸어가거나 끌어다 놓으면) 3D 정원으로 (openGarden)
-const GATE = { x: (X0 + X1) / 2, y: HG + 760, r: 175, h: 380 }; // 집과 수영장 사이 잔디, 집에서 돌길로 이어짐
+const GATE = { x: (X0 + X1) / 2, y: HG + 760, r: 175, h: 380 }; // 집과 수영장 사이 잔디
 function gardenGate() {
   const { x, y, r, h } = GATE, top = y - h, arch = rr => `M${x - rr},${y} L${x - rr},${top} A${rr},${rr} 0 0 1 ${x + rr},${top} L${x + rr},${y}`;
   P(arch(r) + ' Z', night ? '#2f5a45' : '#bfe8ff'); // 문 너머 정원: 하늘·잔디·분수
@@ -525,11 +525,6 @@ function gardenGate() {
   const roses = ['#f06595', '#ff8787', '#fcc2d7', '#e64980', '#ffffff'];
   for (let i = 0; i <= 22; i++) { const a = Math.PI + i / 22 * Math.PI, px = x + Math.cos(a) * (r - 15), py = top + Math.sin(a) * (r - 15); O(px + 10, py + 9, 13, 8, '#69b45f'); O(px, py, 13, 13, roses[i % 5]); O(px - 3, py - 3, 5, 5, '#ffffff99'); }
   for (const sd of [-1, 1]) for (let py = top + 26; py < y - 30; py += 44) { O(x + sd * (r - 15) - sd * 12, py + 12, 11, 7, '#69b45f'); O(x + sd * (r - 15), py, 12, 12, roses[(py / 44 | 0) % 5]); }
-  // 집 앞에서 울타리를 돌아 문 앞까지 구불구불한 돌길 (모래길 위에 납작한 돌)
-  const b = t => { const u = 1 - t, p0 = [x - 260, HG + 6], p1 = [x - 700, y - 100], p2 = [x - 520, y + 200], p3 = [x, y + 58]; return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
-  const road = 'M' + Array.from({ length: 25 }, (_, i) => b(i / 24).join(',')).join(' L');
-  L(road, 92, night ? '#7d7466' : '#d9c7a5'); L(road, 78, night ? '#958b7b' : '#efe2c6');
-  for (let i = 1; i < 18; i++) { const [px, py] = b(i / 18), k = .75 + i / 18 * .4; O(px + (i % 2 ? -14 : 14), py, 26 * k, 13 * k, night ? '#a7a39b' : '#f8f3ea'); }
   // 꼭대기에 매단 나무 간판
   L(`M${x - 60},${top - r - 6} L${x - 70},${top - r + 40} M${x + 60},${top - r - 6} L${x + 70},${top - r + 40}`, 3, '#7a6a5a');
   R(x - 110, top - r + 34, 220, 56, 14, WOOD); L(`M${x - 98},${top - r + 46} L${x + 98},${top - r + 46}`, 2, WOODD);
