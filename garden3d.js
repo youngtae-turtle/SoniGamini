@@ -235,7 +235,7 @@ function gardenPeople() { // 조종하는 사람은 입구 안쪽에, 다른 가
     let p = gd.people[id];
     if (!p) {
       const look = { ...(window.dancerPreview ? dancerPreview.defaults(id) : {}), ...(sprites[id] && sprites[id].look) }; // 우리집에서 꾸민 모습 그대로
-      const rig = makeChar(id, look), spr = rig.root;
+      const rig = makeChar(id, look, sprites[id] && sprites[id].photo), spr = rig.root;
       const shadow = new T.Mesh(new T.CircleGeometry(.5, 20), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .2, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
       const tag = canvasSprite(textCanvas(memberName(id), { bg: '', font: '700 40px Gaegu, sans-serif' }), .38); tag.center.set(.5, 0);
       gd.scene.add(spr, shadow, tag); p = gd.people[id] = { id, rig, spr, shadow, tag };

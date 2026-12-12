@@ -498,18 +498,41 @@ function garden() { // 호텔 정원: 쇠 울타리와 돌기둥, 생울타리, 
   for (let x = 4100; x < x2; x += 120) O(x, HG + 40, 44, 12, '#e6ddcf'); // 자갈길 디딤돌
 }
 // 하단 잔디의 장미 아치 문: 조종하는 캐릭터가 들어가면(두 번 눌러 걸어가거나 끌어다 놓으면) 3D 정원으로 (openGarden)
-const GATE = { x: (X0 + X1) / 2, y: LAWN - 40, r: 130, h: 320 };
+const GATE = { x: (X0 + X1) / 2, y: HG + 760, r: 175, h: 380 }; // 집과 수영장 사이 잔디, 집에서 돌길로 이어짐
 function gardenGate() {
   const { x, y, r, h } = GATE, top = y - h, arch = rr => `M${x - rr},${y} L${x - rr},${top} A${rr},${rr} 0 0 1 ${x + rr},${top} L${x + rr},${y}`;
-  P(arch(r) + ' Z', night ? '#4f7f5a' : '#c3f0bd'); // 문 너머로 보이는 정원
-  for (const [dx, k] of [[-70, .8], [72, .7], [0, 1]]) { R(x + dx - 5, top - 20 * k, 10, 60 * k, 3, WOODD); O(x + dx, top - 40 * k, 36 * k, 40 * k, night ? '#3d6b4a' : '#86c27f'); }
-  P(`M${x - 56},${y} L${x - 12},${top + 50} L${x + 12},${top + 50} L${x + 56},${y} Z`, night ? '#a7a39b' : '#e9e1d3'); // 안으로 이어진 길
-  tail(arch(r), 12, '#fbf6ec'); L(arch(r - 26), 5, '#fbf6ec'); // 흰 철제 아치 두 겹
-  for (let i = 0; i <= 16; i++) { const a = Math.PI + i / 16 * Math.PI; L(`M${x + Math.cos(a) * (r - 26)},${top + Math.sin(a) * (r - 26)} L${x + Math.cos(a) * r},${top + Math.sin(a) * r}`, 3, '#fbf6ec'); }
-  const roses = ['#f06595', '#ff8787', '#fcc2d7', '#e64980'];
-  for (let i = 0; i <= 18; i++) { const a = Math.PI + i / 18 * Math.PI, px = x + Math.cos(a) * (r - 13), py = top + Math.sin(a) * (r - 13); O(px + 9, py + 8, 11, 7, '#69b45f'); O(px, py, 12, 12, roses[i % 4]); }
-  for (const sd of [-1, 1]) for (let py = top + 30; py < y - 20; py += 48) { O(x + sd * (r - 13) - sd * 10, py + 12, 10, 6, '#69b45f'); O(x + sd * (r - 13), py, 11, 11, roses[(py / 48 | 0) % 4]); }
-  R(x - 92, top - r - 74, 184, 48, 10, WOOD); g.font = '700 30px Gaegu, sans-serif'; g.textAlign = 'center'; g.fillStyle = INK; g.fillText('비밀 정원', x, top - r - 40); g.textAlign = 'start';
+  P(arch(r) + ' Z', night ? '#2f5a45' : '#bfe8ff'); // 문 너머 정원: 하늘·잔디·분수
+  P(`M${x - r},${top + 70} Q${x},${top + 30} ${x + r},${top + 70} L${x + r},${y} L${x - r},${y} Z`, night ? '#3d6b4a' : '#9fdc8f');
+  for (const [dx, k] of [[-95, .85], [100, .75], [-30, 1.05], [45, .9]]) { R(x + dx - 6, top + 40 - 30 * k, 12, 70 * k, 3, WOODD); O(x + dx, top + 20 - 34 * k, 40 * k, 44 * k, night ? '#2f5f3e' : '#6fbf73'); }
+  O(x, top + 150, 46, 12, night ? '#8fa7b8' : '#cfeaf7'); R(x - 8, top + 110, 16, 40, 5, '#f4efe6'); O(x, top + 108, 26, 8, '#f4efe6'); // 작은 분수
+  for (let i = 0; i < 12; i++) O(x - r + 22 + i * (2 * r - 44) / 11, y - 26 - (i % 3) * 8, 8, 8, ['#ff8787', '#ffd43b', '#da77f2', '#ffffff'][i % 4]);
+  P(`M${x - 60},${y} L${x - 16},${y - 120} L${x + 16},${y - 120} L${x + 60},${y} Z`, night ? '#8f8a80' : '#efe2c6'); // 안으로 이어진 길
+  for (const sd of [-1, 1]) { // 양옆 흰 울타리
+    const x0 = x + sd * (r + 34), x1 = x + sd * (r + 250);
+    L(`M${x0},${y - 70} L${x1},${y - 70} M${x0},${y - 34} L${x1},${y - 34}`, 8, '#fbf6ec');
+    for (let px = x0; sd * (x1 - px) >= 0; px += sd * 36) P(`M${px - 9},${y} L${px - 9},${y - 92} L${px},${y - 106} L${px + 9},${y - 92} L${px + 9},${y} Z`, '#fbf6ec');
+    for (let px = x0 + sd * 30; sd * (x1 - px) > 0; px += sd * 72) { O(px, y - 6, 22, 12, '#69b45f'); O(px - 8, y - 14, 8, 8, ['#f06595', '#ffd43b'][Math.abs(px) % 2]); } // 울타리 밑 꽃덤불
+  }
+  for (const sd of [-1, 1]) { // 돌기둥 + 등불
+    const px = x + sd * (r + 14); R(px - 26, top - 20, 52, h + 20, 6, STONE); R(px - 32, top - 34, 64, 18, 5, '#e2d5bf'); R(px - 32, y - 18, 64, 18, 5, '#e2d5bf');
+    R(px - 14, top - 78, 28, 40, 6, night ? '#ffe8a3' : '#fff6d6'); P(`M${px - 20},${top - 78} L${px},${top - 98} L${px + 20},${top - 78} Z`, '#3d3d3d'); R(px - 17, top - 40, 34, 8, 3, '#3d3d3d');
+    if (night) { g.save(); g.globalAlpha = .35; O(px, top - 58, 46, 46, '#ffe066'); g.restore(); }
+  }
+  tail(arch(r), 14, '#fbf6ec'); L(arch(r - 30), 6, '#fbf6ec'); // 흰 철제 아치 두 겹 + 사이 격자
+  for (let i = 0; i <= 18; i++) { const a = Math.PI + i / 18 * Math.PI; L(`M${x + Math.cos(a) * (r - 30)},${top + Math.sin(a) * (r - 30)} L${x + Math.cos(a) * r},${top + Math.sin(a) * r}`, 3, '#fbf6ec'); }
+  const roses = ['#f06595', '#ff8787', '#fcc2d7', '#e64980', '#ffffff'];
+  for (let i = 0; i <= 22; i++) { const a = Math.PI + i / 22 * Math.PI, px = x + Math.cos(a) * (r - 15), py = top + Math.sin(a) * (r - 15); O(px + 10, py + 9, 13, 8, '#69b45f'); O(px, py, 13, 13, roses[i % 5]); O(px - 3, py - 3, 5, 5, '#ffffff99'); }
+  for (const sd of [-1, 1]) for (let py = top + 26; py < y - 30; py += 44) { O(x + sd * (r - 15) - sd * 12, py + 12, 11, 7, '#69b45f'); O(x + sd * (r - 15), py, 12, 12, roses[(py / 44 | 0) % 5]); }
+  // 집 앞에서 울타리를 돌아 문 앞까지 구불구불한 돌길 (모래길 위에 납작한 돌)
+  const b = t => { const u = 1 - t, p0 = [x - 260, HG + 6], p1 = [x - 700, y - 100], p2 = [x - 520, y + 200], p3 = [x, y + 58]; return [0, 1].map(k => u * u * u * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t * t * t * p3[k]); };
+  const road = 'M' + Array.from({ length: 25 }, (_, i) => b(i / 24).join(',')).join(' L');
+  L(road, 92, night ? '#7d7466' : '#d9c7a5'); L(road, 78, night ? '#958b7b' : '#efe2c6');
+  for (let i = 1; i < 18; i++) { const [px, py] = b(i / 18), k = .75 + i / 18 * .4; O(px + (i % 2 ? -14 : 14), py, 26 * k, 13 * k, night ? '#a7a39b' : '#f8f3ea'); }
+  // 꼭대기에 매단 나무 간판
+  L(`M${x - 60},${top - r - 6} L${x - 70},${top - r + 40} M${x + 60},${top - r - 6} L${x + 70},${top - r + 40}`, 3, '#7a6a5a');
+  R(x - 110, top - r + 34, 220, 56, 14, WOOD); L(`M${x - 98},${top - r + 46} L${x + 98},${top - r + 46}`, 2, WOODD);
+  g.font = '700 34px Gaegu, sans-serif'; g.textAlign = 'center'; g.fillStyle = INK; g.fillText('🌷 비밀 정원', x, top - r + 74); g.textAlign = 'start';
+  O(x - 92, top - r + 30, 10, 10, '#f06595'); O(x + 92, top - r + 30, 10, 10, '#ffd43b');
 }
 function garage() { // 차고: 돌 벽, 말아 올린 문, 공구판, 검정 네이키드 오토바이
   const x1 = 3220, x2 = 3980, top = HG - 470;
@@ -839,7 +862,7 @@ function buildChars(profiles = lastProfiles) {
     const key = charStyle + JSON.stringify(look) + photo.length + photo.slice(-24);
     if (sprites[id] && sprites[id].key === key) return;
     const snap = (move, ph, lk = look) => svgImg(dancerSnapshot(id, lk, move, ph, charStyle, photo));
-    sprites[id] = { key, look, sit: snap('sit', 0), stand: snap('walk', 0), sleep: snap('walk', 0, { ...look, expr: 'sleep', face: 'drawn' }), walk: [0, 1, 2, 3].map(i => snap('walk', i * Math.PI / 2)), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)), dance: [0, 1, 2, 3, 4, 5].map(i => snap('twist', i * Math.PI / 3)), moto: snap('moto', 0, { ...look, hat: 'helmet' }), ride: snap('ride', 0), pour: snap('pour', 0) }; // 오토바이: 흰 헬멧
+    sprites[id] = { key, look, photo, sit: snap('sit', 0), stand: snap('walk', 0), sleep: snap('walk', 0, { ...look, expr: 'sleep', face: 'drawn' }), walk: [0, 1, 2, 3].map(i => snap('walk', i * Math.PI / 2)), drag: snap('jump', Math.PI / 2), wave: [0, 1, 2, 3, 4, 5].map(i => snap('wave', i * Math.PI / 3)), dance: [0, 1, 2, 3, 4, 5].map(i => snap('twist', i * Math.PI / 3)), moto: snap('moto', 0, { ...look, hat: 'helmet' }), ride: snap('ride', 0), pour: snap('pour', 0) }; // 오토바이: 흰 헬멧
     const sw = { ...look, top: 'tank', topColor: SWIMSUIT[id], bottom: 'shorts', bottomColor: SWIMSUIT[id], bag: 'none', item: 'none', hat: 'none', glasses: 'none' }; // 수영복
     sprites[id].swim = [0, 1, 2, 3, 4, 5].map(i => snap('swim', i * Math.PI / 3, sw)); sprites[id].kick = [0, 1, 2, 3, 4, 5].map(i => snap('kick', i * Math.PI / 3, sw));
   });
@@ -1101,7 +1124,7 @@ function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으�
     ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : u[0] === 'ride' || u[0] === 'play' || u[0] === 'tent' ? it.x : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
     ch.y = it.y - u[1]; return saveMe(ch);
   }
-  if (ch === pc() && Math.abs(ch.x - GATE.x) < GATE.r && ch.y > GATE.y - GATE.h && ch.y < LAWN) { ch.x = GATE.x + GATE.r + 90; ch.y = GATE.y - 20; saveMe(ch); return openGarden(true); } // 아치 문: 3D 정원 (나오면 문 옆에 서 있음)
+  if (ch === pc() && Math.abs(ch.x - GATE.x) < GATE.r && ch.y > GATE.y - GATE.h && ch.y < GATE.y + 60) { ch.x = GATE.x; ch.y = GATE.y + 110; saveMe(ch); return openGarden(true); } // 아치 문: 3D 정원 (나오면 문 옆에 서 있음)
   if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(ch); return enter(INT); }
   drop(ch, () => saveMe(ch));
 }
@@ -1269,7 +1292,7 @@ function frame(now) {
   const mine = pc();
   if (mine && mine.walk) {
     const w = mine.walk, p = charPose(mine, now);
-    if (w.follow && !fly) { const r = ROOMS[0]; s += (Math.min(innerWidth / (r.x2 - r.x1 + 30), (viewH() - 100) / (r.bot - r.top + 30)) - s) * .08; ox += (innerWidth / 2 - p.x * s - ox) * .12; oy += (viewH() / 2 - (p.y - 80) * s - oy) * .12; clampCam(); } // 방 1개(부엌) 크기만큼 확대하면서 캐릭터를 화면 가운데로
+    if (w.follow && !fly) { const r = ROOMS[0]; s += (Math.min(innerWidth / (r.x2 - r.x1 + 30), (viewH() - 100) / (r.bot - r.top + 30)) * .5 - s) * .08; ox += (innerWidth / 2 - p.x * s - ox) * .12; oy += (viewH() / 2 - (p.y - 80) * s - oy) * .12; clampCam(); } // 방 1개(부엌) 크기의 절반만큼 확대하면서 캐릭터를 화면 가운데로
     if (!walkAt(w, now)) { Object.assign(mine, w.pts[w.pts.length - 1]); delete mine.walk; dropChar(mine); }
   }
   for (const [o, f] of falling) { f.vy += 1.8; o.y += f.vy; if (o.y >= f.to) o.y = f.to; follow(o, f.group); if (o.y === f.to) { falling.delete(o); f.done(); } }
