@@ -7,6 +7,29 @@
         ".validate": "!newData.exists() || (newData.child('as').val().matches(/^(dad|mom|daughter1|daughter2)$/) && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('seat').isNumber() && newData.child('wave').isNumber() && newData.child('sayAt').isNumber() && newData.child('say').isString() && newData.child('say').val().length <= 40 && newData.child('t').val() === now)",
         "$other": { ".validate": "$other.matches(/^(as|x|z|seat|wave|say|sayAt|t)$/)" }
       }
+    },
+    "gardenWorld": {
+      ".read": "auth != null && auth.token.family === true",
+      "plants": {
+        "$id": {
+          ".write": "auth != null && auth.token.family === true && (newData.exists() || data.child('by').val() === auth.uid)",
+          ".validate": "newData.child('k').isNumber() && newData.child('k').val() >= 0 && newData.child('k').val() <= 4 && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('n').isNumber() && newData.child('n').val() <= 999 && newData.child('d').isString() && newData.child('d').val().length <= 10 && newData.child('at').isNumber() && newData.child('by').val() === (data.exists() ? data.child('by').val() : auth.uid)",
+          "$other": { ".validate": "$other.matches(/^(k|x|z|n|d|at|by)$/)" }
+        }
+      },
+      "decor": {
+        "$id": {
+          ".write": "auth != null && auth.token.family === true && (newData.exists() ? !data.exists() : data.child('by').val() === auth.uid)",
+          ".validate": "newData.child('k').isNumber() && newData.child('k').val() >= 0 && newData.child('k').val() <= 7 && newData.child('x').isNumber() && newData.child('z').isNumber() && newData.child('r').isNumber() && newData.child('at').isNumber() && newData.child('by').val() === auth.uid",
+          "$other": { ".validate": "$other.matches(/^(k|x|z|r|at|by)$/)" }
+        }
+      }
+    },
+    "gardenDex": {
+      ".read": "auth != null && auth.token.family === true",
+      "$uid": {
+        ".write": "auth != null && auth.token.family === true && auth.uid === $uid && $uid.matches(/^(dad|mom|daughter1|daughter2)$/)"
+      }
     }
   }
 }

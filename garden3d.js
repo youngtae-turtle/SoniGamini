@@ -2,6 +2,7 @@
 // three.js 는 처음 들어갈 때만 불러옴 (주소는 dreamhouse.html 의 importmap). dreamhouse.html 의 sprites·MEMBERS·ctrl·night·fx·sfxOn·toast 를 씀
 // 조종: 땅을 누르면 걸어감 · 밀면 카메라가 돎(위아래로 밀면 높이) · 두 손가락·휠로 가까이 · 조이스틱·방향키·WASD · 벤치를 누르면 앉음 · 아치 문으로 나감
 // 하늘·해는 지금 시각을 따라가고(7시~19시 낮, 노을), 풍경은 달마다 계절이 바뀜 (주소 끝에 ?season=4 처럼 달을 붙이면 미리 보기)
+// 놀거리(꽃 키우기·꾸미기·낚시·나비·보물·사진·게시판·화질 조절)는 garden3d-play.js (gardenPlay* 함수)
 // 같이 접속: config.js 의 FIREBASE 가 있으면 정원에 들어온 가족끼리 자리·앉기·인사·말풍선이 실시간으로 보임 (gardenLive). 없으면 다른 가족은 혼자 거니는 모습
 const gardenBox = document.getElementById('garden3d'), GR = 37; // GR: 생울타리 안쪽 반지름 (아치 문은 남쪽 +z)
 const gd = { raf: 0, keys: new Set(), yaw: 0, pitch: .45, dist: 10, people: {}, joy: null, ptrs: new Map(), time: { value: 0 } };
@@ -28,7 +29,7 @@ async function openGarden(open) {
   if (!gd.scene) gardenBuild();
   gardenPeople(); gardenLight(true); gd.yaw = 0; gd.last = 0; gd.camAt = null;
   gardenMsg(document.getElementById('gardenhelp').dataset.help ||= document.getElementById('gardenhelp').textContent, 7000);
-  gardenSound(true); gardenLive(true); gd.raf = requestAnimationFrame(gardenFrame);
+  gardenSound(true); gardenLive(true); gardenPlayOpen(); gd.raf = requestAnimationFrame(gardenFrame);
 }
 
 // ----- 만들기 -----
@@ -102,7 +103,7 @@ function gardenBuild() {
       const a = Math.random() * 7, r = Math.sqrt(Math.random()) * (GR + .5), x = Math.cos(a) * r, z = Math.sin(a) * r; if (onPathOrThing(x, z)) continue;
       place(grass, ng, x, 0, z, Math.random() * 3, .8 + Math.random() * .7); grass.setColorAt(ng++, col.set(look.ground).offsetHSL(0, 0, Math.random() * .1 - .08));
     }
-    grass.count = ng; grass.receiveShadow = true; scene.add(grass);
+    grass.count = gd.ng = ng; gd.grass = grass; grass.receiveShadow = true; scene.add(grass);
   }
   // 꽃밭 네 칸: 줄기 + 꽃송이 (계절마다 다른 꽃, 겨울엔 눈 덮인 화단)
   const petals = { spring: ['#f06595', '#ffd43b', '#b197fc', '#ffffff', '#ff8fab'], summer: ['#ff6b6b', '#ffd43b', '#ffa94d', '#da77f2', '#ffffff'], autumn: ['#e8590c', '#fab005', '#c2255c', '#f08c3a', '#ffe066'], winter: ['#c92a2a', '#ffffff'] }[season];
@@ -119,7 +120,7 @@ function gardenBuild() {
   }
   stems.castShadow = heads.castShadow = true; if (season !== 'winter') scene.add(stems, heads); // 겨울 화단은 눈만
   // 나무: 각진 잎 덩어리 몇 개 (겨울엔 눈 쌓인 전나무)
-  gd.canopies = [];
+  gd.canopies = []; gd.treeSpots = [];
   const tree = (x, z, k = 1, leaf = look.leaves, solid = true) => {
     const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = Math.random() * 7; scene.add(g);
     if (season === 'winter') {
@@ -131,6 +132,7 @@ function gardenBuild() {
       for (const [dx, dy, dz, r] of [[0, 1.4, 0, 1.7], [1.1, .8, .3, 1.2], [-1, .9, -.4, 1.25], [.2, .7, -1.1, 1.1], [-.3, 2.3, .2, 1.1]]) add(new T.IcosahedronGeometry(r * k, 1), leaf[Math.floor(Math.random() * leaf.length)], dx * k, dy * k, dz * k, { parent: top });
     }
     if (solid) gd.blocks.push([x, z, .7 * k]);
+    gd.treeSpots.push([x, z, 2.4 * k]); // 카메라가 잎 속에 들어가지 않게
   };
   for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2, x = Math.cos(a) * 29, z = Math.sin(a) * 29; if (z > 20 && Math.abs(x) < 9 || Math.hypot(x - 28, z) < 9) continue; tree(x, z, .9 + (i % 3) * .15); }
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + .1, r = 46 + (i % 4) * 7; tree(Math.cos(a) * r, Math.sin(a) * r, 1.2 + (i % 3) * .3, look.leaves, false); } // 울타리 밖 숲
@@ -173,9 +175,9 @@ function gardenBuild() {
   }
   // 나비 (밤엔 숨음)
   gd.flies = Array.from({ length: 8 }, (_, i) => {
-    const grp = new T.Group(), wing = new T.MeshStandardMaterial({ color: petals[i % petals.length], side: T.DoubleSide, roughness: .6 }), w = new T.CircleGeometry(.22, 6);
+    const grp = new T.Group(), wing = new T.MeshStandardMaterial({ color: BUGS[i % BUGS.length][1], side: T.DoubleSide, roughness: .6 }), w = new T.CircleGeometry(.22, 6);
     for (const sd of [-1, 1]) { const piv = new T.Group(), m = new T.Mesh(w, wing); m.position.x = sd * .2; m.scale.y = .75; piv.add(m); grp.add(piv); }
-    scene.add(grp); return { grp, ph: i * 1.7, cx: [13, -13, 13, -13, 0, 28, -20, 20][i], cz: [13, 13, -13, -13, -24, 0, 22, 22][i] };
+    scene.add(grp); return { grp, kind: i % BUGS.length, gone: 0, ph: i * 1.7, cx: [13, -13, 13, -13, 0, 28, -20, 20][i], cz: [13, 13, -13, -13, -24, 0, 22, 22][i] };
   });
   // 떨어지는 것(꽃잎·낙엽·눈), 반딧불, 별
   const pts = (n, color, size, opts = {}) => { const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); const p = new T.Points(geo, new T.PointsMaterial({ color, size, transparent: true, depthWrite: false, ...opts })); scene.add(p); return p; };
@@ -187,7 +189,7 @@ function gardenBuild() {
   // 후처리: 은은한 빛 번짐 (가로등·별·트리 장식)
   gd.comp = new A.EffectComposer(ren); gd.comp.addPass(new A.RenderPass(scene, gd.cam));
   gd.bloom = new A.UnrealBloomPass(new T.Vector2(256, 256), .35, .5, .85); gd.comp.addPass(gd.bloom); gd.comp.addPass(new A.OutputPass());
-  gardenInput();
+  gardenInput(); gardenPlayBuild();
 }
 
 // ----- 해·하늘: 지금 시각을 따라감 (night 는 우리집 🌙 설정과 같음) -----
@@ -204,13 +206,13 @@ function gardenLight(force) {
   if (night) { scene.environment = null; scene.background = new T.Color('#141c3d'); }
   else { const env = new T.Scene(); env.add(gd.sky); gd.envRT = gd.pmrem.fromScene(env); scene.add(gd.sky); scene.environment = gd.envRT.texture; scene.background = null; }
   scene.fog.color.set(night ? '#141c3d' : sunset ? '#f2c9a6' : '#d6ebf5');
-  gd.sun.color.set(sunset ? '#ffb27a' : '#fff3d6'); gd.sun.intensity = night ? .25 : sunset ? 1.6 : 2.6; gd.sun.castShadow = !night;
+  gd.sun.color.set(sunset ? '#ffb27a' : '#fff3d6'); gd.sun.intensity = night ? .25 : sunset ? 1.6 : 2.6; gd.sun.castShadow = !night && gd.q !== 0; // 화질 '낮음'이면 그림자 없음
   gd.hemi.color.set(night ? '#4a5a9a' : '#ffffff'); gd.hemi.intensity = night ? .5 : .6;
   gd.ren.toneMappingExposure = night ? 1 : sunset ? .85 : .8;
   const lampsOn = night || elev < 8;
   for (const [bulb, pl] of gd.lamps) { bulb.material.emissiveIntensity = lampsOn ? 3 : 0; pl.intensity = night ? 30 : lampsOn ? 10 : 0; }
   gd.bloom.strength = night ? .8 : .3; if (gd.bugs) gd.bugs.visible = night;
-  for (const f of gd.flies) f.grp.visible = !night;
+  gardenPlayLight(lampsOn);
   for (const p of Object.values(gd.people)) p.spr.material.color.set(night ? '#a3acd6' : sunset ? '#ffe2c8' : '#ffffff'); // 그림 캐릭터는 빛을 안 받으니 색으로 맞춤
 }
 
@@ -267,6 +269,7 @@ function gardenInput() {
     gd.ptrs.delete(e.pointerId); const d = gd.down; if (gd.ptrs.size) return; gd.down = null; if (!d || d.moved || e.type === 'pointercancel') return;
     const rc = new T.Raycaster(), r = cv3.getBoundingClientRect(), me3 = gd.people[ctrl]; if (!me3) return;
     rc.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), gd.cam);
+    if (gardenPlayTap(rc)) return; // 게시판 등
     const sh = rc.intersectObjects(gd.seatMeshes)[0];
     if (sh) { // 벤치·정자: 비어 있는 가까운 자리로 가서 앉음
       const st = gd.seats.filter(s => s.hit === sh.object && !seatTaken(s, me3)).sort((a, b) => Math.hypot(a.x - sh.point.x, a.z - sh.point.z) - Math.hypot(b.x - sh.point.x, b.z - sh.point.z))[0];
@@ -371,7 +374,9 @@ function gardenFrame(now) {
   }
   gardenSend();
   // 부드러운 카메라: 내 캐릭터 뒤에서 따라감
-  const f = me3 || { x: 0, z: 0 }, want = new gd.T.Vector3(f.x + Math.sin(gd.yaw) * Math.cos(gd.pitch) * gd.dist, 1.4 + Math.sin(gd.pitch) * gd.dist, f.z + Math.cos(gd.yaw) * Math.cos(gd.pitch) * gd.dist);
+  const f = me3 || { x: 0, z: 0 }; let cd = gd.dist; // 뒤에 나무가 있으면 카메라를 앞으로 당김
+  while (cd > 3 && gd.treeSpots.some(([x, z, r]) => Math.hypot(f.x + Math.sin(gd.yaw) * Math.cos(gd.pitch) * cd - x, f.z + Math.cos(gd.yaw) * Math.cos(gd.pitch) * cd - z) < r)) cd -= .5;
+  const want = new gd.T.Vector3(f.x + Math.sin(gd.yaw) * Math.cos(gd.pitch) * cd, 1.4 + Math.sin(gd.pitch) * cd, f.z + Math.cos(gd.yaw) * Math.cos(gd.pitch) * cd);
   if (!gd.camAt) gd.camAt = want.clone(); else gd.camAt.lerp(want, 1 - Math.exp(-dt * 7));
   cam.position.copy(gd.camAt); cam.lookAt(f.x, 1.3, f.z);
   gd.sun.target.position.set(f.x, 0, f.z); gd.sun.position.copy(gd.sky.material.uniforms.sunPosition.value).multiplyScalar(80).add(gd.sun.target.position);
@@ -387,14 +392,16 @@ function gardenFrame(now) {
   gd.pads.forEach((pd, i) => { pd.position.y = .15 + Math.sin(t * 1.2 + i) * .015; pd.rotation.y = Math.sin(t * .3 + i) * .2; });
   for (const c of gd.canopies) c.rotation.z = Math.sin(t * .9 + c.parent.position.x) * .025;
   if (gd.ornaments) { gd.ornaments.forEach((o, i) => { o.material.emissiveIntensity = (Math.sin(t * 3 + i * 1.7) > .3 ? 2.2 : .3) * (night ? 1.3 : .6); }); gd.star.rotation.y = t; }
-  for (const fl of gd.flies) { if (!fl.grp.visible) continue; const a = t * .5 + fl.ph; fl.grp.position.set(fl.cx + Math.cos(a) * 3 + Math.sin(a * 2.3), 1.2 + Math.sin(t * 1.7 + fl.ph) * .5, fl.cz + Math.sin(a) * 3); fl.grp.rotation.y = -a; fl.grp.children.forEach((wg, jj) => { wg.rotation.z = (jj ? -1 : 1) * Math.sin(t * 16 + fl.ph) * 1.1; }); }
+  for (const fl of gd.flies) { fl.grp.visible = !night && !(fl.gone > now); if (!fl.grp.visible) continue; // 잡은 나비는 1분 뒤 다시 나타남
+    const a = t * .5 + fl.ph; fl.grp.position.set(fl.cx + Math.cos(a) * 3 + Math.sin(a * 2.3), 1.2 + Math.sin(t * 1.7 + fl.ph) * .5, fl.cz + Math.sin(a) * 3); fl.grp.rotation.y = -a; fl.grp.children.forEach((wg, jj) => { wg.rotation.z = (jj ? -1 : 1) * Math.sin(t * 16 + fl.ph) * 1.1; }); }
   if (gd.fall) { // 꽃잎·낙엽·눈: 내 둘레 60×60 안에서 내리고 돌고
     const fp = gd.fall.geometry.attributes.position, snow = gd.season === 'winter';
     gd.fallInfo.forEach((q, i) => { q.y -= q.v * dt * (snow ? 1.2 : .8); if (q.y < 0) { q.y = 14 + Math.random() * 3; q.x = f.x + (Math.random() - .5) * 60; q.z = f.z + (Math.random() - .5) * 60; } fp.setXYZ(i, q.x + Math.sin(t * .8 + q.ph) * (snow ? .4 : 1.2), q.y, q.z + Math.cos(t * .6 + q.ph) * (snow ? .4 : 1.2)); });
     fp.needsUpdate = true;
   }
   if (gd.bugs && gd.bugs.visible) { const bp = gd.bugs.geometry.attributes.position; gd.bugInfo.forEach((q, i) => bp.setXYZ(i, q.x + Math.sin(t * .4 + q.ph) * 2, .6 + Math.sin(t * .9 + q.ph * 2) * .5 + .4, q.z + Math.cos(t * .3 + q.ph) * 2)); bp.needsUpdate = true; gd.bugs.material.opacity = .6 + Math.sin(t * 3) * .3; }
-  gd.comp.render();
+  gardenPlayFrame(now, dt, f);
+  if (gd.bloom.enabled) gd.comp.render(); else ren.render(gd.scene, cam); // 화질 '보통·낮음'이면 빛 번짐 없이 바로 그림
 }
 
 // ----- 같이 접속 (Firebase Realtime Database) -----
@@ -402,7 +409,7 @@ function gardenFrame(now) {
 // 출입증은 우리집 서버(Code.gs garden-token)가 가족 비밀번호를 확인한 뒤 줌. 나가거나 창을 닫으면 내 자리는 지워짐 (onDisconnect)
 const FB_V = '10.12.2';
 async function gardenLive(on) {
-  if (!on) { const L = gd.live; gd.live = null; for (const p of Object.values(gd.people)) p.live = false; if (L) { L.unsub(); L.F.remove(L.mine).catch(() => {}); } return; }
+  if (!on) { const L = gd.live; gd.live = null; gd.db = null; gardenPlayLive(false); for (const p of Object.values(gd.people)) p.live = false; if (L) { L.unsub(); L.F.remove(L.mine).catch(() => {}); } return; }
   if (typeof FIREBASE === 'undefined' || !FIREBASE || gd.liveBusy) return;
   gd.liveBusy = true;
   try {
@@ -414,6 +421,8 @@ async function gardenLive(on) {
     await D.onDisconnect(mine).remove();
     gd.live = { F: D, mine, sent: '', at: 0, names: '' };
     gd.live.unsub = D.onValue(D.ref(db, 'garden'), snap => gardenRemote(snap.val() || {}));
+    gd.db = { set: (path, v) => D.set(D.ref(db, path), v), remove: path => D.remove(D.ref(db, path)), on: (path, cb) => D.onValue(D.ref(db, path), sn => cb(sn.val())), key: () => D.push(D.ref(db, 'gardenWorld/plants')).key };
+    gardenPlayLive(true);
     gardenSend(true);
   } catch (e) { console.warn('garden live', e); gardenMsg('같이 접속이 지금은 안 돼요 · 혼자 둘러봐요'); }
   finally { gd.liveBusy = false; }
