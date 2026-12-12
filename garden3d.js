@@ -235,8 +235,7 @@ function gardenPeople() { // 조종하는 사람은 입구 안쪽에, 다른 가
   MEMBERS.forEach(([id], i) => {
     let p = gd.people[id];
     if (!p) {
-      const look = { ...(window.dancerPreview ? dancerPreview.defaults(id) : {}), ...(sprites[id] && sprites[id].look) }; // 우리집에서 꾸민 모습 그대로
-      const rig = makeChar(id, look, sprites[id] && sprites[id].photo), spr = rig.root;
+      const rig = homeRig(id), spr = rig.root;
       const shadow = new T.Mesh(new T.CircleGeometry(.5, 20), new T.MeshBasicMaterial({ color: '#000', transparent: true, opacity: .2, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
       const tag = canvasSprite(textCanvas(memberName(id), { bg: '', font: '700 40px Gaegu, sans-serif' }), .38); tag.center.set(.5, 0);
       gd.scene.add(spr, shadow, tag); p = gd.people[id] = { id, rig, spr, shadow, tag };
@@ -246,7 +245,9 @@ function gardenPeople() { // 조종하는 사람은 입구 안쪽에, 다른 가
     p.tx = p.x; p.tz = p.z;
     if (p.bubble) { gd.scene.remove(p.bubble); p.bubble = null; }
   });
+  gardenFormsOpen();
 }
+const homeRig = id => makeChar(id, { ...(window.dancerPreview ? dancerPreview.defaults(id) : {}), ...(sprites[id] && sprites[id].look) }, sprites[id] && sprites[id].photo); // 우리집에서 꾸민 모습 그대로
 const seatTaken = (st, who) => Object.values(gd.people).some(q => q !== who && (q.seat === st || q.sitting === st));
 function wave(p) { startAct(p, ACT.wave); }
 
@@ -287,7 +288,7 @@ function gardenInput() {
   joy.addEventListener('pointerdown', e => { joy.setPointerCapture(e.pointerId); joyMove(e); });
   joy.addEventListener('pointermove', e => { if (gd.joy) joyMove(e); });
   for (const ev of ['pointerup', 'pointercancel']) joy.addEventListener(ev, () => { gd.joy = null; knob.style.transform = ''; });
-  gardenActsUI();
+  gardenActsUI(); gardenFormsUI();
   document.getElementById('gardenx').onclick = () => openGarden(false);
 }
 
@@ -412,7 +413,7 @@ async function gardenLive(on) {
     gd.live = { F: D, mine, sent: '', at: 0, names: '' };
     gd.live.unsub = D.onValue(D.ref(db, 'garden'), snap => gardenRemote(snap.val() || {}));
     gd.db = { set: (path, v) => D.set(D.ref(db, path), v), remove: path => D.remove(D.ref(db, path)), on: (path, cb) => D.onValue(D.ref(db, path), sn => cb(sn.val())), key: () => D.push(D.ref(db, 'gardenWorld/plants')).key };
-    gardenPlayLive(true);
+    gardenPlayLive(true); gardenFormsLive();
     gardenSend(true);
   } catch (e) { console.warn('garden live', e); gardenMsg('같이 접속이 지금은 안 돼요 · 혼자 둘러봐요'); }
   finally { gd.liveBusy = false; }

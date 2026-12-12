@@ -242,6 +242,7 @@ function gardenActsUI() { // 🦘 점프 (위) + 🙌 같이 놀자! (누르면 
 const ease = u => u < 0 ? 0 : u > 1 ? 1 : u * u * (3 - 2 * u);
 function animChar(p, now, dt, moving) {
   const r = p.rig, t = now / 1000; if (!r) return 0;
+  if (r.form) return formAnim(p, now, dt, moving); // 🪄 변신한 모습 (garden3d-forms.js)
   let ll = 0, rl = 0, la = 0, ra = 0, laz = .1, raz = -.1, ty = 0, tz = 0, hx = 0, hz = 0, by = 0, spin = 0, face = 'base', mic = false;
   if (p.sitting) { ll = rl = -1.45; la = ra = -.45; laz = .15; raz = -.15; }
   else if (moving) { const s = Math.sin(t * 11); ll = s * .7; rl = -s * .7; if (!p.holding) { la = -s * .6; ra = s * .6; } by = Math.abs(Math.cos(t * 11)) * .05; tz = s * .03; }
@@ -271,11 +272,15 @@ function animChar(p, now, dt, moving) {
   r.legL.rotation.x = ll; r.legR.rotation.x = rl;
   r.armL.rotation.set(la, 0, laz); r.armR.rotation.set(ra, 0, raz);
   r.torso.rotation.set(ty, 0, tz); r.head.rotation.set(hx, 0, hz); r.body.position.y = by;
-  r.mic.visible = mic; r.item.visible = !mic; if (r.photo) r.face.material.color.set(night ? '#8a90b8' : '#ffffff'); // 밤엔 사진도 어둡게 if (!r.photo) setFace(r, face);
+  r.mic.visible = mic; r.item.visible = !mic; if (r.photo) r.face.material.color.set(night ? '#8a90b8' : '#ffffff'); // 밤엔 사진도 어둡게
+  if (!r.photo) setFace(r, face);
   for (const tl of r.head.userData.tails || []) tl.rotation.z = Math.sin(t * (moving ? 11 : 2)) * (moving ? .18 : .05); // 묶은 머리가 흔들림
-  const goal = p.sitting ? p.sitting.face : p.faceT ?? 0; let df = ((goal - (p.facing ?? goal)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; // 가장 가까운 쪽으로 돎
-  p.facing = (p.facing ?? goal) + df * Math.min(1, dt * 10); r.root.rotation.y = p.facing + spin;
+  turnChar(p, dt, spin);
   return by; // 이름표·말풍선도 같이 뜸
+}
+function turnChar(p, dt, spin) {
+  const goal = p.sitting ? p.sitting.face : p.faceT ?? 0; let df = ((goal - (p.facing ?? goal)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; // 가장 가까운 쪽으로 돎
+  p.facing = (p.facing ?? goal) + df * Math.min(1, dt * 10); p.rig.root.rotation.y = p.facing + spin;
 }
 // 머리 위로 떠오르는 그림 글자 (🎵 💖 💤)
 function fxEmoji(p, text, size = .55) {
