@@ -60,6 +60,7 @@ function doPost(e) {
     if (body.action === 'event-delete') return json_({ ok: true, events: deleteEvent_(body) });
     if (body.action === 'house') return json_({ ok: true, house: loadHouse_(), profiles: loadProfiles_() });
     if (body.action === 'house-edit') return json_({ ok: true, house: editHouse_(body) });
+    if (body.action === 'garden-token') return json_({ ok: true, token: gardenToken_(body.user) });
     if (body.action === 'daily-list') return json_({ ok: true, posts: loadPosts_(), profiles: loadProfiles_() });
     if (body.action === 'daily-photo') return json_({ ok: true, photo: dailyPhoto_(body) });
     if (body.action === 'daily-add') return json_({ ok: true, posts: addPost_(body) });
@@ -832,6 +833,19 @@ function deleteComment_({ user, id, commentId }) {
     post.comments = post.comments.filter(c => c.id !== commentId);
     return savePosts_(posts);
   });
+}
+
+// 3D 정원 같이 접속(Firebase Realtime Database): 가족 비밀번호를 확인한 사람에게만 Firebase 출입증(custom token, 1시간)을 만들어 줌.
+// 스크립트 속성 FIREBASE_SA_EMAIL·FIREBASE_SA_KEY = Firebase 서비스 계정의 client_email·private_key (코드·GitHub에 넣지 않음)
+// 출입증에 family: true 를 넣어 두고, firebase.rules.json 이 그걸 보고 읽기·쓰기를 허락함
+function gardenToken_(user) {
+  const props = PropertiesService.getScriptProperties(), email = props.getProperty('FIREBASE_SA_EMAIL'), key = props.getProperty('FIREBASE_SA_KEY');
+  if (!email || !key) throw new Error('정원 같이 접속이 아직 설정되지 않았어요');
+  const now = Math.floor(Date.now() / 1000), b64 = s => Utilities.base64EncodeWebSafe(s).replace(/=+$/, '');
+  const head = b64(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = b64(JSON.stringify({ iss: email, sub: email, aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit', iat: now, exp: now + 3600, uid: user, claims: { family: true } }));
+  const sig = b64(Utilities.computeRsaSha256Signature(head + '.' + claim, key.replace(/\\n/g, '\n'))); // 키를 붙여 넣을 때 줄바꿈이 \n 글자로 들어와도 됨
+  return head + '.' + claim + '.' + sig;
 }
 
 function json_(obj) {

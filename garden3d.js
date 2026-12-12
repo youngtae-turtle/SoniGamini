@@ -2,7 +2,7 @@
 // three.js 는 처음 들어갈 때만 불러옴 (주소는 dreamhouse.html 의 importmap). dreamhouse.html 의 sprites·MEMBERS·ctrl·night·fx·sfxOn·toast 를 씀
 // 조종: 땅을 누르면 걸어감 · 밀면 카메라가 돎(위아래로 밀면 높이) · 두 손가락·휠로 가까이 · 조이스틱·방향키·WASD · 벤치를 누르면 앉음 · 아치 문으로 나감
 // 하늘·해는 지금 시각을 따라가고(7시~19시 낮, 노을), 풍경은 달마다 계절이 바뀜 (주소 끝에 ?season=4 처럼 달을 붙이면 미리 보기)
-// shortcut: 다른 가족은 정원 안을 혼자 거닐고 앉고 인사하는 모습만 (서버로 서로 위치·말풍선을 맞추지 않음), 같이 접속은 13번(실시간 서버)에서
+// 같이 접속: config.js 의 FIREBASE 가 있으면 정원에 들어온 가족끼리 자리·앉기·인사·말풍선이 실시간으로 보임 (gardenLive). 없으면 다른 가족은 혼자 거니는 모습
 const gardenBox = document.getElementById('garden3d'), GR = 37; // GR: 생울타리 안쪽 반지름 (아치 문은 남쪽 +z)
 const gd = { raf: 0, keys: new Set(), yaw: 0, pitch: .45, dist: 10, people: {}, joy: null, ptrs: new Map(), time: { value: 0 } };
 const gardenSeason = () => {
@@ -19,7 +19,7 @@ const GARDEN_LINES = { spring: ['벚꽃이 활짝 폈네!', '꽃잎이 날려요
 const EMOTES = [['👋', '👋 안녕!'], ['💖', '💖'], ['😆', '😆'], ['🌸', '🌸'], ['안녕!', '안녕!'], ['같이 놀자!', '같이 놀자!']];
 
 async function openGarden(open) {
-  gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear(); gardenSound(false);
+  gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear(); gardenSound(false); gardenLive(false);
   if (!open) { dirty = true; return; }
   try {
     if (!gd.T) [gd.T, gd.A] = await Promise.all([import('three'), Promise.all(['objects/Sky.js', 'geometries/RoundedBoxGeometry.js', 'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'].map(f => import('three/addons/' + f))).then(ms => Object.assign({}, ...ms))]);
@@ -27,8 +27,8 @@ async function openGarden(open) {
   if (gardenBox.hidden) return; // 불러오는 동안 닫음
   if (!gd.scene) gardenBuild();
   gardenPeople(); gardenLight(true); gd.yaw = 0; gd.last = 0; gd.camAt = null;
-  const help = document.getElementById('gardenhelp'); help.style.opacity = 1; clearTimeout(gd.helpT); gd.helpT = setTimeout(() => { help.style.opacity = 0; }, 7000);
-  gardenSound(true); gd.raf = requestAnimationFrame(gardenFrame);
+  gardenMsg(document.getElementById('gardenhelp').dataset.help ||= document.getElementById('gardenhelp').textContent, 7000);
+  gardenSound(true); gardenLive(true); gd.raf = requestAnimationFrame(gardenFrame);
 }
 
 // ----- 만들기 -----
@@ -222,7 +222,9 @@ function textCanvas(text, { font = '700 44px Gaegu, sans-serif', pad = 18, bg = 
   x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; if (!bg) { x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeText(text, w / 2, 33); } x.fillText(text, w / 2, 33); return c;
 }
 function canvasSprite(c, height) { const T = gd.T, t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const s = new T.Sprite(new T.SpriteMaterial({ map: t, depthWrite: false, fog: false })); s.scale.set(height * c.width / c.height, height, 1); s.renderOrder = 5; return s; }
+const gardenMsg = (text, ms = 3500) => { const help = document.getElementById('gardenhelp'); help.textContent = text; help.style.opacity = 1; clearTimeout(gd.helpT); gd.helpT = setTimeout(() => { help.style.opacity = 0; }, ms); };
 function say(p, text, ms = 3200) {
+  if (p === gd.people[ctrl]) { p.sayText = text; p.sayAt = Date.now(); gardenSend(true); } // 같이 접속이면 가족 화면에도
   if (p.bubble) { gd.scene.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble.material.dispose(); }
   p.bubble = canvasSprite(textCanvas(text, { tail: true }), .62); p.bubble.center.set(.5, 0); p.bubbleUntil = performance.now() + ms; p.bubbleT0 = performance.now(); gd.scene.add(p.bubble);
   gardenBeep(text === '👋 안녕!' ? 880 : 660);
@@ -245,7 +247,7 @@ function gardenPeople() { // 조종하는 사람은 입구 안쪽에, 다른 가
   });
 }
 const seatTaken = (st, who) => Object.values(gd.people).some(q => q !== who && (q.seat === st || q.sitting === st));
-function wave(p) { p.waveUntil = performance.now() + 2200; p.sitting = null; }
+function wave(p) { p.waveUntil = performance.now() + 2200; p.sitting = null; if (p === gd.people[ctrl]) { p.waveAt = Date.now(); gardenSend(true); } }
 
 // ----- 누르기·끌기·조이스틱·키 -----
 function gardenInput() {
@@ -288,7 +290,7 @@ function gardenInput() {
     const b = Object.assign(document.createElement('button'), { textContent: label, ariaLabel: `말풍선 ${text}` });
     b.onclick = () => {
       const me3 = gd.people[ctrl]; if (!me3) return; say(me3, text); if (label === '👋') wave(me3);
-      for (const q of Object.values(gd.people)) if (q !== me3 && Math.hypot(q.x - me3.x, q.z - me3.z) < 14) setTimeout(() => { if (gardenBox.hidden) return; wave(q); say(q, label === '같이 놀자!' ? '좋아! 😆' : '👋 안녕!'); if (label === '같이 놀자!') { q.seat = q.sitting = null; q.tx = me3.x + (Math.random() - .5) * 3; q.tz = me3.z + (Math.random() - .5) * 3; q.next = performance.now() + 12000; } }, 600 + Math.random() * 900); // 가까운 가족이 받아 줌
+      if (!gd.live) for (const q of Object.values(gd.people)) if (q !== me3 && Math.hypot(q.x - me3.x, q.z - me3.z) < 14) setTimeout(() => { if (gardenBox.hidden) return; wave(q); say(q, label === '같이 놀자!' ? '좋아! 😆' : '👋 안녕!'); if (label === '같이 놀자!') { q.seat = q.sitting = null; q.tx = me3.x + (Math.random() - .5) * 3; q.tz = me3.z + (Math.random() - .5) * 3; q.next = performance.now() + 12000; } }, 600 + Math.random() * 900); // 가까운 가족이 받아 줌
     };
     bar.append(b);
   }
@@ -338,17 +340,19 @@ function gardenFrame(now) {
   }
   for (const [id] of MEMBERS) {
     const p = gd.people[id], sp = sprites[id]; if (!p) continue;
-    const mine = id === ctrl;
-    if (!mine && now > p.next) { // 다른 가족: 걷다가 벤치에 앉았다가
+    const mine = id === ctrl, live = gd.live && !mine; // live: 같이 접속 중인 다른 가족 (자리는 gardenRemote 가 정함)
+    p.spr.visible = p.tag.visible = !live || !!p.live; if (live && !p.live) { p.shadow.visible = false; if (p.bubble) p.bubble.visible = false; continue; } // 정원에 없는 가족은 안 보임
+    if (p.bubble) p.bubble.visible = true;
+    if (!live && !mine && now > p.next) { // 다른 가족: 걷다가 벤치에 앉았다가
       p.next = now + 6000 + Math.random() * 8000; p.sitting = null;
       const free = gd.seats.filter(s => !seatTaken(s, p));
       if (Math.random() < .35 && free.length) { p.seat = free[Math.floor(Math.random() * free.length)]; p.tx = p.seat.x; p.tz = p.seat.z; }
       else { p.seat = null; const a = Math.random() * 7, r = 8 + Math.random() * 24; p.tx = Math.cos(a) * r; p.tz = Math.sin(a) * r; }
     }
-    if (!mine && now > p.nextTalk) { p.nextTalk = now + 9000 + Math.random() * 14000; if (me3 && Math.hypot(p.x - me3.x, p.z - me3.z) < 16) say(p, GARDEN_LINES[gd.season][Math.floor(Math.random() * 3)]); }
+    if (!live && !mine && now > p.nextTalk) { p.nextTalk = now + 9000 + Math.random() * 14000; if (me3 && Math.hypot(p.x - me3.x, p.z - me3.z) < 16) say(p, GARDEN_LINES[gd.season][Math.floor(Math.random() * 3)]); }
     let moving = false;
     if (!p.sitting) {
-      const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), step = Math.min(d, (mine ? 5 : 2.2) * dt); moving = d > .05;
+      const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), step = Math.min(d, (mine || live ? 5 : 2.2) * dt); moving = d > .05;
       if (moving) { p.x += dx / d * step; p.z += dz / d * step; }
       if (!p.seat || d > 2) for (const [bx, bz, br] of gd.blocks) { const ex = p.x - bx, ez = p.z - bz, e = Math.hypot(ex, ez); if (e < br + .4) { p.x = bx + ex / (e || 1) * (br + .4); p.z = bz + ez / (e || 1) * (br + .4); } } // 분수·나무·연못은 돌아감
       const r = Math.hypot(p.x, p.z); if (r > GR) { if (mine && p.exit) return openGarden(false); p.x *= GR / r; p.z *= GR / r; } // 울타리 밖으로는 못 감 (아치 문만)
@@ -359,12 +363,13 @@ function gardenFrame(now) {
     const im = sp && (now < p.waveUntil ? sp.wave[Math.floor(now / 110) % 6] : p.sitting ? sp.sit : moving ? sp.walk[Math.floor(now / 140) % 4] : sp.stand);
     if (im && im !== p.im && im.complete && im.naturalWidth) { p.im = im; const g2 = p.c.getContext('2d'); g2.clearRect(0, 0, 160, 288); g2.drawImage(im, 0, 0, 160, 288); p.tex.needsUpdate = true; }
     const y = p.sitting ? p.sitting.y : 0;
-    p.spr.position.set(p.x, y, p.z); p.shadow.position.set(p.x, .06, p.z); p.shadow.visible = !p.sitting; p.tag.position.set(p.x, y + 2.35, p.z); p.tag.visible = !p.bubble;
+    p.spr.position.set(p.x, y, p.z); p.shadow.position.set(p.x, .06, p.z); p.shadow.visible = !p.sitting; p.tag.position.set(p.x, y + 2.35, p.z); p.tag.visible = p.spr.visible && !p.bubble;
     if (p.bubble) {
       if (now > p.bubbleUntil) { gd.scene.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble.material.dispose(); p.bubble = null; }
       else { const u = Math.min(1, (now - p.bubbleT0) / 160), sc = .62 * (u < 1 ? .6 + .5 * Math.sin(u * Math.PI / 2) : 1); p.bubble.position.set(p.x, y + 2.45, p.z); const c = p.bubble.material.map.image; p.bubble.scale.set(sc * c.width / c.height, sc, 1); }
     }
   }
+  gardenSend();
   // 부드러운 카메라: 내 캐릭터 뒤에서 따라감
   const f = me3 || { x: 0, z: 0 }, want = new gd.T.Vector3(f.x + Math.sin(gd.yaw) * Math.cos(gd.pitch) * gd.dist, 1.4 + Math.sin(gd.pitch) * gd.dist, f.z + Math.cos(gd.yaw) * Math.cos(gd.pitch) * gd.dist);
   if (!gd.camAt) gd.camAt = want.clone(); else gd.camAt.lerp(want, 1 - Math.exp(-dt * 7));
@@ -390,4 +395,47 @@ function gardenFrame(now) {
   }
   if (gd.bugs && gd.bugs.visible) { const bp = gd.bugs.geometry.attributes.position; gd.bugInfo.forEach((q, i) => bp.setXYZ(i, q.x + Math.sin(t * .4 + q.ph) * 2, .6 + Math.sin(t * .9 + q.ph * 2) * .5 + .4, q.z + Math.cos(t * .3 + q.ph) * 2)); bp.needsUpdate = true; gd.bugs.material.opacity = .6 + Math.sin(t * 3) * .3; }
   gd.comp.render();
+}
+
+// ----- 같이 접속 (Firebase Realtime Database) -----
+// /garden/<접속한 사람 아이디> = { as: 보여 주는 캐릭터, x, z, seat: 앉은 자리 번호(-1), wave·sayAt: 시각(ms), say: 말, t: 서버 시각 }
+// 출입증은 우리집 서버(Code.gs garden-token)가 가족 비밀번호를 확인한 뒤 줌. 나가거나 창을 닫으면 내 자리는 지워짐 (onDisconnect)
+const FB_V = '10.12.2';
+async function gardenLive(on) {
+  if (!on) { const L = gd.live; gd.live = null; for (const p of Object.values(gd.people)) p.live = false; if (L) { L.unsub(); L.F.remove(L.mine).catch(() => {}); } return; }
+  if (typeof FIREBASE === 'undefined' || !FIREBASE || gd.liveBusy) return;
+  gd.liveBusy = true;
+  try {
+    const [A, U, D] = await Promise.all(['app', 'auth', 'database'].map(n => import(`https://www.gstatic.com/firebasejs/${FB_V}/firebase-${n}.js`)));
+    const app = A.getApps()[0] || A.initializeApp(FIREBASE), auth = U.getAuth(app);
+    if (!auth.currentUser || auth.currentUser.uid !== me()) await U.signInWithCustomToken(auth, (await api({ action: 'garden-token' })).token);
+    if (gardenBox.hidden || gd.live) return; // 기다리는 동안 나감
+    const db = D.getDatabase(app), mine = D.ref(db, 'garden/' + me());
+    await D.onDisconnect(mine).remove();
+    gd.live = { F: D, mine, sent: '', at: 0, names: '' };
+    gd.live.unsub = D.onValue(D.ref(db, 'garden'), snap => gardenRemote(snap.val() || {}));
+    gardenSend(true);
+  } catch (e) { console.warn('garden live', e); gardenMsg('같이 접속이 지금은 안 돼요 · 혼자 둘러봐요'); }
+  finally { gd.liveBusy = false; }
+}
+function gardenSend(force) { // 내 자리: 움직이는 동안 0.2초마다, 가만히 있으면 10초마다 (살아 있다는 표시)
+  const L = gd.live, p = gd.people[ctrl], now = performance.now(); if (!L || !p || !force && now - L.at < 200) return;
+  const v = { as: ctrl, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, seat: p.sitting ? gd.seats.indexOf(p.sitting) : -1, wave: p.waveAt || 0, say: (p.sayText || '').slice(0, 40), sayAt: p.sayAt || 0 };
+  const key = JSON.stringify(v); if (!force && key === L.sent && now - L.at < 10000) return;
+  L.sent = key; L.at = now; L.F.set(L.mine, { ...v, t: L.F.serverTimestamp() }).catch(() => {});
+}
+function gardenRemote(all) { // 가족 자리를 받으면: 그리로 걸어가고, 앉고, 손 흔들고, 말풍선
+  const now = Date.now(), seen = {};
+  for (const [uid, v] of Object.entries(all)) if (uid !== me() && v && gd.people[v.as] && v.as !== ctrl && now - (v.t || 0) < 30000) seen[v.as] = v; // 30초 넘게 소식 없는 자리는 꺼진 기기
+  for (const [id, name] of MEMBERS) {
+    const p = gd.people[id], v = seen[id]; if (!p || id === ctrl) continue;
+    if (!v) { p.live = false; continue; }
+    if (!p.live) { p.x = v.x; p.z = v.z; p.live = true; } // 막 들어온 가족은 그 자리에 나타남
+    const st = gd.seats[v.seat]; p.seat = null;
+    if (st) { p.sitting = st; p.x = st.x; p.z = st.z; } else { p.sitting = null; p.tx = v.x; p.tz = v.z; }
+    if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; if (now - v.wave < 4000) wave(p); }
+    if (v.sayAt && v.sayAt !== p.seenSay) { p.seenSay = v.sayAt; if (now - v.sayAt < 4000) say(p, v.say); }
+  }
+  const names = MEMBERS.filter(([id]) => seen[id]).map(([, n]) => n).join(', ');
+  if (names !== gd.live.names) { gd.live.names = names; gardenMsg(names ? `🌐 정원에 같이 있어요: ${names}` : '🌐 지금은 정원에 나 혼자예요 · 가족이 들어오면 보여요'); }
 }
