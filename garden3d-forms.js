@@ -382,6 +382,7 @@ function formAnim(p, now, dt, moving) {
     const want = name === 'jump' ? 'jump' : moving && !p.sitting ? (p === gd.people[ctrl] || p.live ? 'run' : 'walk') : 'idle', next = r.acts[want] || r.acts.idle;
     if (next && next !== r.cur) { next.reset().play(); if (r.cur) next.crossFadeFrom(r.cur, .2, false); r.cur = next; }
     r.mix.update(dt); if (p.sitting) by = .55; // 앉는 움직임이 없어서 의자 위에 섬
+    if (name === 'jump') by += 3.6 * u * (1 - u); // 몸짓만 하지 않고 실제로 떠오름
   } else { // 어린이·동글판타지: 통통 튀며
     if (moving) { by = Math.abs(Math.sin(t * 9)) * .14; sway = Math.sin(t * 9) * .08; } else by = Math.abs(Math.sin(t * 2.2 + p.x)) * .02;
     if (name === 'jump') by += 3.6 * u * (1 - u);
