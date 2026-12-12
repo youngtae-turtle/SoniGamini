@@ -133,8 +133,8 @@ function hair3(head, look, H, R, photo) {
   const T = gd.T, st = look.hair || 'short';
   if (st === 'none') return;
   const backLen = st === 'buzz' ? 2.0 : ['bob', 'long', 'hime', 'wavy'].includes(st) ? 2.55 : 2.3;
-  if (photo) { // 사진 얼굴: 뒷머리(긴 머리)만
-    if (['long', 'hime', 'wavy', 'bob', 'braid', 'side', 'twintail', 'pigtails'].includes(st)) part(head, cg('pback' + backLen, () => new T.SphereGeometry(R * 1.08, 36, 18, Math.PI, Math.PI, 0, backLen)), toonMat2(H), 0, .45, 0);
+  if (photo) { // 사진 얼굴: 뒷머리만 (긴 머리는 등 뒤로 더)
+    part(head, cg('pback' + backLen, () => new T.SphereGeometry(R * 1.08, 36, 18, Math.PI, Math.PI, 0, backLen)), toonMat2(H), 0, .45, 0);
     if (!['long', 'hime', 'wavy'].includes(st)) return;
   } else {
     part(head, cg('cap', () => new T.SphereGeometry(R * 1.07, 36, 18, 0, Math.PI * 2, 0, 1.22)), H, 0, .45, 0);
@@ -230,10 +230,12 @@ function gardenActsUI() { // 🦘 점프 (위) + 🙌 같이 놀자! (누르면 
   const jump = Object.assign(document.createElement('button'), { textContent: '🦘 점프', className: 'big', ariaLabel: '점프' }); jump.onclick = () => doAct(ACT.jump);
   const open = Object.assign(document.createElement('button'), { textContent: '🙌 같이 놀자! ▾', className: 'big', ariaLabel: '행동 고르기' }); open.ariaExpanded = 'false';
   open.onclick = () => { menu.hidden = !menu.hidden; open.ariaExpanded = String(!menu.hidden); };
-  bar.append(jump, open);
+  const act = Object.assign(document.createElement('button'), { id: 'gact', textContent: '✋ 줍기·놓기', className: 'big', disabled: true, ariaLabel: '줍기·놓기·행동 (E 키)' });
+  act.onclick = () => gp.actMain && gp.actMain(); // 줍기·놓기, 가까운 것에 맞는 행동 (garden3d-play.js 가 정함)
+  bar.append(jump, act, open);
   menu.innerHTML = ACTS.slice(1).map(([e, n], k) => `<button data-i="${k + 1}">${e} ${n}</button>`).join('');
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; open.ariaExpanded = 'false'; doAct(+b.dataset.i); };
-  addEventListener('keydown', e => { if (!gardenBox.hidden && e.key === ' ' && !(e.target.closest && e.target.closest('input, textarea, button'))) { e.preventDefault(); doAct(ACT.jump); } }); // 스페이스: 점프
+  addEventListener('keydown', e => { if (!gardenBox.hidden && e.key === ' ' && !(e.target.closest && e.target.closest('input, textarea, button'))) { e.preventDefault(); doAct(ACT.jump); } if (!gardenBox.hidden && e.key.toLowerCase() === 'e' && !(e.target.closest && e.target.closest('input, textarea')) && gp.actMain) gp.actMain(); }); // 스페이스: 점프 · E: 액션
 }
 
 // ----- 몸짓 (매 프레임) -----
@@ -242,8 +244,9 @@ function animChar(p, now, dt, moving) {
   const r = p.rig, t = now / 1000; if (!r) return 0;
   let ll = 0, rl = 0, la = 0, ra = 0, laz = .1, raz = -.1, ty = 0, tz = 0, hx = 0, hz = 0, by = 0, spin = 0, face = 'base', mic = false;
   if (p.sitting) { ll = rl = -1.45; la = ra = -.45; laz = .15; raz = -.15; }
-  else if (moving) { const s = Math.sin(t * 11); ll = s * .7; rl = -s * .7; la = -s * .6; ra = s * .6; by = Math.abs(Math.cos(t * 11)) * .05; tz = s * .03; }
+  else if (moving) { const s = Math.sin(t * 11); ll = s * .7; rl = -s * .7; if (!p.holding) { la = -s * .6; ra = s * .6; } by = Math.abs(Math.cos(t * 11)) * .05; tz = s * .03; }
   else { by = Math.sin(t * 2.2 + p.x) * .008; hz = Math.sin(t * .7 + p.z) * .05; } // 숨쉬기
+  if (p.holding && !p.sitting) { la = ra = -1.15; laz = .28; raz = -.28; } // 두 손으로 앞에 들고
   const a = p.act;
   if (a) {
     const u = (now - a.t0) / a.dur, k = Math.min(1, (now - a.t0) / 250) * Math.min(1, (a.dur - (now - a.t0)) / 250); // k: 시작·끝을 부드럽게

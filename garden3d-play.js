@@ -9,10 +9,11 @@ const DECOR = [['화분', '🪴'], ['등불', '🏮'], ['바람개비', '🎡'],
 const FISH = [['붕어', '🐟', 30], ['송사리', '🐟', 25], ['잉어', '🐠', 15], ['금붕어', '🐠', 10], ['미꾸라지', '🪱', 8], ['헌 장화', '👢', 8], ['메기', '🐟', 6], ['무지개송어', '🌈', 4], ['비단잉어', '🎏', 2], ['황금잉어', '✨', .7]];
 const BUGS = [['배추흰나비', '#f8f9fa'], ['노랑나비', '#ffd43b'], ['호랑나비', '#ffa94d'], ['제비나비', '#495057'], ['부전나비', '#91a7ff']];
 const GEMS = [['네잎클로버', '🍀'], ['도토리', '🌰'], ['조개껍데기', '🐚'], ['반짝돌', '💎'], ['옛날 동전', '🪙'], ['깃털', '🪶']];
+const TOYS = [['비치볼', '⚽', [3.5, 27.5]], ['꽃바구니', '🧺', [-3.8, 26]], ['물뿌리개', '🚿', [10.5, -4]]]; // 주울 수 있는 장난감 [이름, 그림, 처음 자리]
 const MAX_THINGS = 60, POND = [28, 0], BOARD = { x: 3.8, z: -24.5 }; // 꽃·장식 각각 최대 개수, 연못 가운데, 게시판 자리
 const QUALITY = [['auto', '⚡', '자동'], ['2', '✨', '높음'], ['1', '🙂', '보통'], ['0', '🐢', '낮음']];
 const kstDay = (ms = Date.now()) => new Date(ms + 9 * 3600e3).toISOString().slice(0, 10);
-const gp = { plants: {}, decor: {}, dex: null, unsub: [], geos: {}, mats: {}, glow: [], spin: [], fish: null, ctxKey: '', gems: [], samples: [], board: null };
+const gp = { hold: null, toys: [], plants: {}, decor: {}, dex: null, unsub: [], geos: {}, mats: {}, glow: [], spin: [], fish: null, ctxKey: '', gems: [], samples: [], board: null };
 const $g = id => document.getElementById(id);
 const josa = (w, a, b) => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? a : b); }; // 붕어를 / 잉어를 · 장화를
 const emptyDex = () => ({ fish: {}, bug: {}, gem: {}, found: {} });
@@ -34,6 +35,8 @@ function gardenPlayBuild() {
   gp.line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3()]), new T.LineBasicMaterial({ color: '#f8f9fa' })); gp.line.visible = false; gd.scene.add(gp.line);
   // 오늘의 보물 반짝이 셋
   gp.gemMeshes = [0, 1, 2].map(() => { const m = pmesh(gd.scene, pgeo('gem', () => new T.OctahedronGeometry(.2, 0)), new T.MeshStandardMaterial({ color: '#fff3bf', emissive: '#ffe066', emissiveIntensity: 1.5, roughness: .2 }), 0, .5, 0); m.castShadow = false; m.visible = false; return m; });
+  // 주울 수 있는 장난감 셋 (이 기기에서만, 정원을 다시 열면 제자리)
+  gp.toys = TOYS.map(([name, emoji, home], i) => { const g = toyMesh(i); g.position.set(home[0], 0, home[1]); gd.scene.add(g); return { i, name, emoji, home, g }; });
   // 왼쪽 도구 줄
   const tools = $g('gtools');
   for (const [key, label, aria] of [['seed', '🌱', '씨앗 심기'], ['decor', '🪴', '정원 꾸미기'], ['photo', '📷', '사진 찍기'], ['dex', '📖', '도감'], ['q', '⚡', '화질']]) {
@@ -41,6 +44,13 @@ function gardenPlayBuild() {
   }
   tools.onclick = e => { const b = e.target.closest('button'); if (!b) return; ({ seed: seedMenu, decor: decorMenu, photo: takePhoto, dex: showDex, q: cycleQuality })[b.dataset.t](); };
   $g('gctx').onclick = e => { const b = e.target.closest('button'); if (b && gp.ctxActs) gp.ctxActs[+b.dataset.i](); };
+}
+function toyMesh(i) {
+  const T = gd.T, g = new T.Group();
+  if (i === 0) { ['#ff6b6b', '#ffffff', '#4dabf7', '#ffd43b'].forEach((c, k) => pmesh(g, pgeo('ball' + k, () => new T.SphereGeometry(.3, 12, 10, k * Math.PI / 2, Math.PI / 2)), pmat(c, { flatShading: false }), 0, .3, 0)); } // 비치볼
+  else if (i === 1) { pmesh(g, pgeo('basket', () => new T.LatheGeometry([[0, 0], [.28, 0], [.36, .32], [.34, .34]].map(([x, y]) => new T.Vector2(x, y)), 12)), pmat('#c8955f', { side: T.DoubleSide }), 0, 0, 0); pmesh(g, pgeo('bhandle', () => new T.TorusGeometry(.32, .03, 6, 16, Math.PI)), '#a9805a', 0, .32, 0); for (let k = 0; k < 6; k++) pmesh(g, pgeo('bflower', () => new T.IcosahedronGeometry(.08, 0)), ['#ff8fab', '#ffd43b', '#ffffff'][k % 3], Math.cos(k) * .18, .34, Math.sin(k) * .18); } // 꽃바구니
+  else { pmesh(g, pgeo('can', () => new T.CylinderGeometry(.2, .23, .38, 12)), '#51cf66', 0, .19, 0); const sp = pmesh(g, pgeo('spout', () => new T.CylinderGeometry(.03, .05, .45, 6)), '#40c057', .28, .3, 0); sp.rotation.z = -.9; pmesh(g, pgeo('chandle', () => new T.TorusGeometry(.14, .03, 6, 12, Math.PI)), '#40c057', -.12, .38, 0).rotation.z = .6; } // 물뿌리개
+  return g;
 }
 function pgeo(key, make) { return gp.geos[key] ||= make(); }
 function pmat(c, o = {}) { return gp.mats[c + JSON.stringify(o)] ||= new gd.T.MeshStandardMaterial({ color: c, roughness: .8, flatShading: true, ...o }); }
@@ -155,6 +165,41 @@ function water(id) {
   gd.db.set('gardenWorld/plants/' + id, { ...o, n, d: today }).then(() => say(p, n >= 3 && (o.n | 0) < 3 ? `${PLANTS[o.k][2]} 꽃이 활짝 폈어요!` : n >= 3 ? '💧 촉촉하게~' : '💧 쑥쑥 자라라~'), err => gardenMsg('물을 주지 못했어요: ' + err.message));
 }
 function removeThing(kind, id) { if (gd.db) gd.db.remove(`gardenWorld/${kind}/${id}`).then(() => gardenBeep(440), err => gardenMsg('치우지 못했어요: ' + err.message)); }
+
+// ----- 줍기·놓기: 장난감과 내가 놓은 장식을 들고 다니다가 내 앞에 놓음 -----
+function holdMesh(g) { // 두 손 앞에 들 만한 크기로
+  const T = gd.T, p = gd.people[ctrl]; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); g.updateMatrixWorld(true);
+  const box = new T.Box3().setFromObject(g), sz = box.getSize(new T.Vector3()), k = Math.min(1, .6 / Math.max(sz.x, sz.y, sz.z));
+  g.scale.setScalar(k); g.position.set(0, .78 - box.min.y * k, .42); p.rig.root.add(g); p.holding = true;
+}
+function pickUp(it) {
+  const p = gd.people[ctrl]; if (!p || gp.hold) return;
+  if (it.type === 'toy') { gd.scene.remove(it.g); holdMesh(it.g); gp.hold = it; }
+  else {
+    if (!gd.db) return; gp.hold = { ...it, busy: true }; // 서버에서 지우고 나서 손에 듦 (그 사이 두 번 누르지 않게)
+    gd.db.remove('gardenWorld/decor/' + it.id).then(() => { const g = decorMesh(it.v); holdMesh(g); gp.hold = { ...it, g }; gp.ctxKey = ''; }, err => { gp.hold = null; gardenMsg('들지 못했어요: ' + err.message); });
+  }
+  gp.ctxKey = ''; gardenBeep(760); say(p, `${it.name} 들었다!`, 1600);
+}
+function placeHeld() {
+  const h = gp.hold, p = gd.people[ctrl]; if (!h || h.busy || !p) return;
+  const f = p.facing ?? 0, x = Math.round((p.x + Math.sin(f) * 1.2) * 100) / 100, z = Math.round((p.z + Math.cos(f) * 1.2) * 100) / 100;
+  const putDown = () => { p.rig.root.remove(h.g); p.holding = false; gp.hold = null; gp.ctxKey = ''; gardenBeep(520); };
+  if (h.type === 'toy') {
+    if (Math.hypot(x, z) > GR - 1 || gd.blocks.some(([bx, bz, br]) => Math.hypot(x - bx, z - bz) < br + .3)) return gardenMsg('🙅 여기는 놓을 수 없어요 · 빈 곳을 보고 놓아요');
+    putDown(); h.g.scale.setScalar(1); h.g.rotation.set(0, f, 0); h.g.position.set(x, 0, z); gd.scene.add(h.g); return;
+  }
+  const bad = spotProblem(x, z); if (bad) return gardenMsg(`🙅 ${bad} · 잔디 빈 곳을 보고 놓아요`);
+  if (!gd.db) return gardenMsg('🌐 같이 접속이 끊겨서 지금은 놓을 수 없어요');
+  h.busy = true;
+  gd.db.set('gardenWorld/decor/' + gd.db.key(), { k: h.v.k, x, z, r: Math.round((f + Math.PI) * 100) / 100, by: me(), at: Date.now() }).then(putDown, err => { h.busy = false; gardenMsg('놓지 못했어요: ' + err.message); });
+}
+function gardenDrop() { // 정원을 나갈 때: 들고 있던 것은 제자리로
+  const h = gp.hold, p = gd.people[ctrl]; if (!h) return; gp.hold = null;
+  if (p) { p.holding = false; if (h.g) p.rig.root.remove(h.g); }
+  if (h.type === 'toy') { h.g.scale.setScalar(1); h.g.rotation.set(0, 0, 0); h.g.position.set(h.toy.home[0], 0, h.toy.home[1]); gd.scene.add(h.g); }
+  else if (gd.db) gd.db.set('gardenWorld/decor/' + h.id, h.v).catch(() => {});
+}
 
 // ----- 16 낚시 · 17 나비·보물 -----
 function startFish() {
@@ -279,9 +324,11 @@ function cycleQuality() {
 
 // ----- 상황에 맞는 버튼 (가운데 아래) -----
 function setCtx(list) {
-  const key = list.map(([l]) => l).join('|'); if (key === gp.ctxKey) return; gp.ctxKey = key;
-  gp.ctxActs = list.map(([, act]) => act);
-  $g('gctx').innerHTML = list.map(([l], i) => `<button data-i="${i}">${l}</button>`).join('');
+  const key = '#' + list.map(([l]) => l).join('|'); if (key === gp.ctxKey) return; // '#': 빈 목록도 '' (다시 그리기) 와 달라야 버튼이 비워짐 gp.ctxKey = key;
+  const [main, ...rest] = list, b = $g('gact'); gp.actMain = main && main[1]; // 첫째는 점프 밑 액션 버튼(E 키), 나머지는 가운데 아래
+  if (b) { b.textContent = main ? main[0] : '✋ 줍기·놓기'; b.disabled = !main; }
+  gp.ctxActs = rest.map(([, act]) => act);
+  $g('gctx').innerHTML = rest.map(([l], i) => `<button data-i="${i}">${l}</button>`).join('');
 }
 function panel(html, onClick) {
   const el = $g('gpanel'); el.innerHTML = html + '<p><button data-x>닫기</button></p>'; el.hidden = false; el.scrollTop = 0;
@@ -314,6 +361,13 @@ function gardenPlayFrame(now, dt, me3) {
   if (now - (gp.ctxAt || 0) < 150) return; gp.ctxAt = now; // 버튼은 0.15초마다 다시 봄
   if (gp.fish) return setCtx(gp.fish.phase === 'bite' ? [['❗ 낚아채기!', hookFish]] : [['🎣 기다리는 중… (그만)', stopFish]]);
   const list = [], near = (o, r) => Math.hypot(o.x - me3.x, o.z - me3.z) < r;
+  if (gp.hold) list.push([`🤲 ${gp.hold.name} 놓기`, placeHeld]);
+  else { // 가장 가까운 주울 것: 장난감, 내가 놓은 장식(같이 접속일 때)
+    const can = [...gp.toys.map(t => [t.g.position, t.name, () => pickUp({ type: 'toy', toy: t, name: t.name, g: t.g })]),
+      ...(gd.db ? Object.entries(gp.decor).filter(([, o]) => o.v.by === me()).map(([id, o]) => [o.v, DECOR[o.v.k][0], () => pickUp({ type: 'decor', id, v: o.v, name: DECOR[o.v.k][0] })]) : [])]
+      .map(c => [...c, Math.hypot(c[0].x - me3.x, c[0].z - me3.z)]).filter(c => c[3] < 1.6).sort((a, b) => a[3] - b[3])[0];
+    if (can) list.push([`✋ ${can[1]} 줍기`, can[2]]);
+  }
   const gm = gp.gems.find(g => !g.found && near(g, 1.8)); if (gm) list.push(['💎 보물 줍기', () => pickGem(gm)]);
   const fl = !night && gd.flies.find(b => b.grp.visible && near(b.grp.position, 2.3)); if (fl) list.push([`🦋 ${BUGS[fl.kind][0]} 잡기`, () => catchBug(fl)]);
   const pd = Math.hypot(me3.x - POND[0], me3.z - POND[1]); if (pd > 5.3 && pd < 8.5) list.push(['🎣 낚시하기', startFish]);

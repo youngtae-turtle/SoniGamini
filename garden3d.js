@@ -19,6 +19,7 @@ const SEASON_LOOK = { // 땅, 잎(여럿), 서쪽 큰 나무 잎, 떨어지는 �
 const GARDEN_LINES = { spring: ['벚꽃이 활짝 폈네!', '꽃잎이 날려요 🌸', '봄바람 좋다~'], summer: ['분수 시원하다!', '나비 잡으러 갈래?', '햇살 좋다 ☀️'], autumn: ['단풍 예쁘다 🍁', '낙엽 밟는 소리!', '선선해서 좋아'], winter: ['눈이 와요 ⛄', '손 시려워~', '트리 반짝반짝 🎄'] };
 
 async function openGarden(open) {
+  if (!open && gp.hold) gardenDrop(); // 같이 접속을 끊기 전에 들고 있던 장식을 되돌려 놓음
   gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear(); gardenSound(false); gardenLive(false);
   if (!open) { dirty = true; return; }
   try {
