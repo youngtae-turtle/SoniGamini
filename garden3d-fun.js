@@ -83,7 +83,7 @@ function funSync(v) {
     if (fs.giftSeen[id]) continue; fs.giftSeen[id] = 1;
     gardenMsg(`🎁 ${memberName(gf.from)}의 선물: ${gf.item}! 💖`, 6000); gardenBeep(990);
     const d = gp.dex || emptyDex(); saveDex('gift/' + gf.from, ((d.gift || {})[gf.from] | 0) + 1);
-    if (gf.item === '꽃다발' && !gp.hold && gd.people[ctrl]) { const g = bouquetMesh(5); holdMesh(g); gp.hold = { type: 'bouquet', name: '꽃다발', n: 5, g }; gp.ctxKey = ''; }
+    if (gf.item === '꽃다발' && !gp.hold && gd.people[ctrl]) { const g = bouquetMesh(5); holdMesh(g, gd.people[ctrl], 'flower'); gp.hold = { type: 'bouquet', name: '꽃다발', n: 5, g }; gp.ctxKey = ''; }
     gd.db.remove(`gardenWorld/gifts/${me()}/${id}`).catch(() => {});
   }
 }
@@ -132,7 +132,7 @@ function kick(from, to) { // to 가 없으면 내가 보는 쪽·공 쪽으로
   if (to) { dx = to.x - b.x; dz = to.z - b.z; sp = Math.min(9, Math.hypot(dx, dz) * 1.1 + .5); } // 굴러서 받는 사람 앞쯤에 멈추게
   const d = Math.hypot(dx, dz) || 1, f = from.facing ?? 0; if (!to && d < .2) { dx = Math.sin(f); dz = Math.cos(f); }
   Object.assign(fs.ball, { vx: dx / (Math.hypot(dx, dz) || 1) * sp, vz: dz / (Math.hypot(dx, dz) || 1) * sp, vy: to ? 1.5 : 3.2, y: .01 });
-  gardenBeep(330); if (from === gd.people[ctrl]) { startAct(from, ACT.jump); if (gd.db && gd.live) gd.db.set('gardenBall', { x: b.x, z: b.z, vx: fs.ball.vx, vz: fs.ball.vz, vy: fs.ball.vy, t: Date.now(), by: me() }).catch(() => {}); }
+  gardenBeep(330); startAct(from, GEST.kick); if (from === gd.people[ctrl]) { if (gd.db && gd.live) gd.db.set('gardenBall', { x: b.x, z: b.z, vx: fs.ball.vx, vz: fs.ball.vz, vy: fs.ball.vy, t: Date.now(), by: me() }).catch(() => {}); }
   gp.ctxKey = '';
 }
 function ballFrame(now, dt, me3) {
@@ -175,7 +175,7 @@ function burst(x, y, z, { n = 20, color = '#74c0fc', up = 2, spread = 1, dir = [
   fs.parts.push({ pts, vel, t0: performance.now(), life });
 }
 function spray() {
-  const p = gd.people[ctrl], f = p.facing ?? 0, hh = CHAR_H[ctrl] || 1;
+  const p = gd.people[ctrl], f = p.facing ?? 0, hh = CHAR_H[ctrl] || 1; startAct(p, GEST.pour);
   burst(p.x + Math.sin(f) * .7 * hh, 1 * hh, p.z + Math.cos(f) * .7 * hh, { n: 36, up: .6, spread: .5, dir: [Math.sin(f) * 1.6, Math.cos(f) * 1.6], life: 900 });
   gardenBeep(1500);
 }
@@ -201,8 +201,8 @@ function pickFlower() {
   const p = gd.people[ctrl], h = gp.hold;
   if (h && h.type !== 'bouquet') return gardenMsg('🙌 손이 가득 찼어요 · 들고 있는 걸 먼저 놓아요');
   const n = (h ? h.n : 0) + 1; if (h) p.rig.root.remove(h.g);
-  const g = bouquetMesh(n); holdMesh(g); gp.hold = { type: 'bouquet', name: n >= 5 ? '꽃다발' : '꽃', n, g }; gp.ctxKey = '';
-  startAct(p, ACT.bow); gardenBeep(880);
+  const g = bouquetMesh(n); holdMesh(g, p, 'flower'); gp.hold = { type: 'bouquet', name: n >= 5 ? '꽃다발' : '꽃', n, g }; gp.ctxKey = '';
+  startAct(p, GEST.pick); gardenBeep(880);
   say(p, n >= 5 ? '💐 꽃다발 완성! 누구에게 줄까?' : `🌷 한 송이 (${n}/5)`, 2000);
 }
 function releaseHeld() { // 들고 있던 것을 손에서 없앰 (장난감은 제자리로)
@@ -216,10 +216,10 @@ function give(q) {
   if (gd.live && q.live) { // 같이 접속한 가족: 서버로 보내면 그 사람 화면에 알림
     if (!gd.db || !q.uid) return gardenMsg('🌐 지금은 선물을 보낼 수 없어요');
     h.busy = true;
-    gd.db.set(`gardenWorld/gifts/${q.uid}/${gd.db.key()}`, { from: me(), item: h.name, at: Date.now() }).then(() => { releaseHeld(); startAct(p, ACT.heart); say(p, `🎁 ${memberName(q.id)}에게 ${h.name}!`); }, err => { h.busy = false; gardenMsg('보내지 못했어요: ' + err.message); });
+    gd.db.set(`gardenWorld/gifts/${q.uid}/${gd.db.key()}`, { from: me(), item: h.name, at: Date.now() }).then(() => { releaseHeld(); startAct(p, GEST.give); say(p, `🎁 ${memberName(q.id)}에게 ${h.name}!`); }, err => { h.busy = false; gardenMsg('보내지 못했어요: ' + err.message); });
     return;
   }
-  gp.hold = null; p.holding = false; p.rig.root.remove(h.g); gp.ctxKey = '';
+  gp.hold = null; p.holding = false; p.rig.root.remove(h.g); gp.ctxKey = ''; startAct(p, GEST.give);
   holdMesh(h.g, q); q.seat = q.sitting = null; q.tx = q.x; q.tz = q.z; q.next = performance.now() + 7000;
   startAct(q, ACT.heart); say(q, h.type === 'bouquet' ? (h.n >= 5 ? '와~ 꽃다발! 고마워요 💖' : '예쁜 꽃 고마워요 🌷') : h.type === 'mallow' ? '냠냠! 고마워 😋' : `${h.name}! 고마워요 💖`);
   setTimeout(() => { // 조금 들고 있다가: 장난감은 내려놓고, 꽃·마시멜로는 받은 걸로
@@ -244,7 +244,7 @@ function wishPanel() {
 function throwCoin() {
   const T = gd.T, p = gd.people[ctrl], m = pmesh(gd.scene, pgeo('coin', () => new T.CylinderGeometry(.08, .08, .02, 14)), pmat('#fcc419', { metalness: .6, roughness: .3 }), p.x, 1.4, p.z);
   const d = Math.hypot(p.x, p.z) || 1; fs.coins.push({ m, x0: p.x, z0: p.z, x1: p.x / d * 2.4, z1: p.z / d * 2.4, t0: performance.now() });
-  startAct(p, ACT.wave); gardenBeep(1700);
+  startAct(p, GEST.throw); gardenBeep(1700);
 }
 function coinsFrame(now) {
   fs.coins = fs.coins.filter(c => {
@@ -266,7 +266,7 @@ function feedDucks() {
   const p = gd.people[ctrl], dx = p.x - POND[0], dz = p.z - POND[1], d = Math.hypot(dx, dz) || 1, tx = POND[0] + dx / d * 3.4, tz = POND[1] + dz / d * 3.4;
   burst(p.x, 1.1, p.z, { n: 14, color: '#e9c98b', up: 2.5, spread: .6, dir: [(tx - p.x) * .9, (tz - p.z) * .9], life: 1000, size: .12 });
   for (const dk of fs.ducks) if (dk.g.visible) { dk.tx = tx + (Math.random() - .5) * 1.4; dk.tz = tz + (Math.random() - .5) * 1.4; dk.next = now + 6000; dk.fast = true; }
-  startAct(p, ACT.wave); say(p, '오리야~ 🍞', 1600);
+  startAct(p, GEST.throw); say(p, '오리야~ 🍞', 1600);
   [0, 260, 900].forEach(ms => setTimeout(() => gardenBeep(ms ? 300 : 420), 500 + ms)); // 꽥꽥
   fs.fed++;
   if (gd.db) gd.db.set('gardenWorld/ducks', { n: fs.fed }).catch(() => {}); else { localStorage.setItem('garden:fed', fs.fed); updateDucks(); }
@@ -337,11 +337,11 @@ function startMallow() {
   const T = gd.T, g = new T.Group(), m = new T.MeshStandardMaterial({ color: '#ffffff', roughness: .9 });
   const st = pmesh(g, pgeo('mstick', () => new T.CylinderGeometry(.015, .02, 1, 5)), '#8a6a4f', 0, 0, .5); st.rotation.x = Math.PI / 2;
   const mm = new T.Mesh(pgeo('mallow', () => new T.CylinderGeometry(.07, .07, .14, 10)), m); mm.position.set(0, 0, 1.02); mm.rotation.x = Math.PI / 2; g.add(mm);
-  holdMesh(g); g.scale.setScalar(1); g.position.set(0, .95, .3); g.rotation.x = -.35; // 막대는 길게 앞으로
+  holdMesh(g, gd.people[ctrl], 'stick'); // 막대는 길게 앞으로
   gp.hold = { type: 'mallow', name: '마시멜로', g, m, roast: 0 }; gp.ctxKey = ''; say(gd.people[ctrl], '🔥 노릇노릇 구워야지', 1800);
 }
 const mallowState = r => r < 2 ? ['말랑', '#ffffff', '음~ 말랑말랑 😋'] : r < 6.5 ? ['노릇노릇', '#e8b04a', '노릇노릇 완벽해! 😆'] : r < 9.5 ? ['갈색', '#8b5a2b', '조금 탔지만 맛있어 😅'] : ['까맣게 탐', '#2b2b2b', '으악, 숯이 됐어 😵'];
-function eatMallow() { const h = gp.hold, p = gd.people[ctrl]; if (!h) return; const st = mallowState(h.roast); releaseHeld(); startAct(p, h.roast < 9.5 ? ACT.laugh : ACT.sleepy); say(p, st[2], 2400); gardenBeep(600); }
+function eatMallow() { const h = gp.hold, p = gd.people[ctrl]; if (!h || h.eating) return; h.eating = true; const st = mallowState(h.roast); startAct(p, GEST.eat); setTimeout(() => { releaseHeld(); startAct(p, h.roast < 9.5 ? ACT.laugh : ACT.sleepy); say(p, st[2], 2400); }, 1000); gardenBeep(600); }
 function fireFrame(now, dt, me3) {
   const t = now / 1000; fs.flames.visible = night;
   if (night) { fs.flames.children.forEach((f, i) => { f.scale.set(1, .8 + Math.sin(t * (7 + i * 3) + i) * .2 + Math.random() * .08, 1); }); fs.fireLight.intensity = 5 + Math.sin(t * 9) * 1.2 + Math.random(); } else fs.fireLight.intensity = 0;
@@ -382,12 +382,12 @@ function newBuild() {
   if (Object.keys(fs.builds).length >= 20) return gardenMsg(k ? '모래성이 가득해요' : '눈사람이 가득해요');
   const p = gd.people[ctrl], f = p.facing ?? 0, x = Math.round((p.x + Math.sin(f) * 1.4) * 100) / 100, z = Math.round((p.z + Math.cos(f) * 1.4) * 100) / 100, bad = spotProblem(x, z);
   if (bad) return gardenMsg(`🙅 ${bad} · 잔디 빈 곳을 보고 해 봐요`);
-  startAct(p, ACT.bow); gardenBeep(500);
+  startAct(p, GEST.push); gardenBeep(500);
   gd.db.set('gardenWorld/builds/' + gd.db.key(), { k, x, z, r: Math.round((f + Math.PI) * 100) / 100, n: 1, m: kstMonth(), by: me(), at: Date.now() }).then(() => say(p, k ? '🏖 모래를 모았어요 (1/5)' : '❄ 눈을 굴렸어요 (1/5)', 2000), err => gardenMsg('만들지 못했어요: ' + err.message));
 }
 function growBuild(id) {
   const o = fs.builds[id], p = gd.people[ctrl]; if (!o || !gd.db) return; const n = Math.min(5, o.n + 1);
-  startAct(p, ACT.bow); gardenBeep(500 + n * 80);
+  startAct(p, GEST.push); gardenBeep(500 + n * 80);
   const lines = o.k ? ['', '', '🏰 성벽을 쌓았어요', '🗼 탑 네 개!', '🚪 지붕이랑 문!', '🚩 깃발 꽂고 완성!'] : ['', '', '⛄ 몸통을 올렸어요', '🥕 머리랑 당근 코!', '🧣 목도리 둘러 주기', '🎩 모자 쓰고 완성!'];
   gd.db.set('gardenWorld/builds/' + id, { ...o, n }).then(() => { say(p, lines[n], 2200); if (n === 5) startAct(p, ACT.play); }, err => gardenMsg('쌓지 못했어요: ' + err.message));
 }

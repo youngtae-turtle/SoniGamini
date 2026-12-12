@@ -1,4 +1,4 @@
-// 정원 🪄 변신 — 1 어린이타입 (.gtest 미리보기에서 옮겨 온 그대로) · 3 인간형 (Mixamo, models/)
+// 정원 🪄 변신 — 🧸 장난감 친구 (.gtest 미리보기에서 옮겨 온 그대로) · 🧑 사람 친구 (Mixamo, models/)
 // garden3d.js 의 gd·homeRig, garden3d-people.js 의 CHAR_H·ACT·startAct·say·fxEmoji·ease·turnChar 를 씀
 function formLibToy() { // [이름, 설명, 만들기(g)]
   const THREE = gd.T, { RoundedBoxGeometry } = gd.A;
@@ -131,7 +131,7 @@ function formLibToy() { // [이름, 설명, 만들기(g)]
 }
 
 // ----- 🪄 변신: 고른 모습으로 바꾸기 -----
-// 모습 번호: '' 원래 모습 · a0~a9 어린이타입 · h0~h4 인간형 (models/h*.glb, 움직임은 models/anims.glb)
+// 모습 번호: '' 원래 모습 · a0~a9 장난감 친구 · h0~h4 사람 친구 (models/h*.glb, 움직임은 models/anims.glb)
 const HUMANS = ['민트 단발', '빨간 원피스', '곱슬 양갈래', '모션캡처 아저씨', '황금 갑옷 전사'];
 const FORM_H = 2.1; // 원래 정원 캐릭터 키
 const formLibs = () => gd.formLibs ||= { a: formLibToy() };
@@ -162,7 +162,9 @@ async function makeForm(id, code) {
   }
   const { clips, model } = await humanAssets(+code.slice(1));
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); // 움직이는 뼈 때문에 가끔 사라지는 것 막기
-  const rig = fitForm(id, model), mix = new T.AnimationMixer(model), hips = model.getObjectByName('mixamorigHips');
+  const rig = fitForm(id, model), mix = new T.AnimationMixer(model), hips = model.getObjectByName('mixamorigHips'), bone = n => model.getObjectByName('mixamorig' + n);
+  rig.hands = [bone('RightHand'), bone('LeftHand')];
+  rig.bones = Object.fromEntries(['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightUpLeg', 'RightLeg', 'Spine1'].map(n => [n, bone(n)]));
   const acts = {};
   for (const c0 of clips) { // 엉덩이 높이는 이 캐릭터 다리 길이에 맞춤
     const c = c0.clone(), hp = c.tracks.find(t => /Hips\.position$/.test(t.name));
@@ -197,22 +199,69 @@ function formAnim(p, now, dt, moving) {
   if (name === 'dance') spin = Math.sin(t * 3.2) * .5 * k;
   if (name === 'bow') tilt = Math.sin(Math.PI * Math.min(1, u * 1.25)) * .5;
   if (name && now > (a.fx || 0) && FORM_FX[name]) { a.fx = now + 700; fxEmoji(p, FORM_FX[name]); }
-  if (r.mix) { // 인간형: 진짜 움직임 (서기·걷기·달리기·점프)
+  if (r.mix) { // 사람 친구: 진짜 움직임 (서기·걷기·달리기·점프)
     const want = name === 'jump' ? 'jump' : moving && !p.sitting ? (p === gd.people[ctrl] || p.live ? 'run' : 'walk') : 'idle', next = r.acts[want] || r.acts.idle;
     if (next && next !== r.cur) { next.reset().play(); if (r.cur) next.crossFadeFrom(r.cur, .2, false); r.cur = next; }
     r.mix.update(dt); if (p.sitting) by = .55; // 앉는 움직임이 없어서 의자 위에 섬
     if (name === 'jump') by += 3.6 * u * (1 - u); // 몸짓만 하지 않고 실제로 떠오름
-  } else { // 어린이타입: 통통 튀며
+    if (r.bones.RightArm) humanPose(p, r, name, u, k, t);
+  } else { // 장난감 친구: 통통 튀며
     if (moving) { by = Math.abs(Math.sin(t * 9)) * .14; sway = Math.sin(t * 9) * .08; } else by = Math.abs(Math.sin(t * 2.2 + p.x)) * .02;
     if (name === 'jump') by += 3.6 * u * (1 - u);
     if (['dance', 'play', 'laugh', 'clap'].includes(name)) by += Math.abs(Math.sin(t * 8)) * .18 * k;
+    const s = Math.sin(Math.PI * Math.min(1, u)); // 손발이 없어서 몸 전체로 (차기·붓기·줍기·던지기…)
+    switch (name) {
+      case 'kick': tilt -= .35 * s; by += .35 * s; break;
+      case 'pour': case 'give': tilt += .3 * k; break;
+      case 'pick': tilt += .7 * s; break;
+      case 'throw': case 'cast': tilt += (u < .4 ? -.35 : .35) * k; spin += Math.sin(Math.PI * u) * .5; break;
+      case 'reel': tilt -= .3 * k; by += Math.abs(Math.sin(t * 14)) * .08 * k; break;
+      case 'push': tilt += .45 * k; sway += Math.sin(t * 9) * .12 * k; break;
+      case 'eat': tilt -= .15 * k + Math.abs(Math.sin(t * 10)) * .08 * k; break;
+      case 'catch': by += .5 * s; tilt += .2 * s; break;
+    }
     if (r.arms) { const s = moving ? Math.sin(t * 9) * .6 : 0, up = ['wave', 'here', 'heart', 'play', 'dance'].includes(name) ? 2.4 * k : 0; r.arms.L.a.rotation.x = -s; r.arms.R.a.rotation.x = s; r.arms.R.a.rotation.z = .16 + up; if (name !== 'wave' && name !== 'here') r.arms.L.a.rotation.z = -.16 - up; }
     if (r.bulb) r.bulb.material.emissiveIntensity = 1.5 + Math.sin(t * 6) * 1.2;
     if (r.wobble) r.wobble.scale.set(1.05 + Math.sin(t * 5) * .04, .85 - Math.sin(t * 5) * .04, 1 + Math.sin(t * 5) * .04);
   }
   r.body.position.y = by; r.body.rotation.set(tilt, 0, sway);
+  heldFrame(p, now);
   turnChar(p, dt, spin);
   return by;
+}
+// 사람 친구: 걷기·서기 움직임 위에 팔·다리·허리를 물건과 몸짓에 맞게 더 돌림 (방향은 캐릭터 기준: 앞 +z, 위 +y, 오른쪽 -x)
+const _v = [], V = i => _v[i] ||= new gd.T.Vector3(), _q = [], Q = i => _q[i] ||= new gd.T.Quaternion();
+function aimBone(r, b, c, dir, w) { // 뼈 b 를 돌려서 다음 뼈 c 쪽이 dir 을 보게 (w 만큼)
+  if (!b || !c || w <= 0) return;
+  const d = V(0).set(...dir).normalize().applyQuaternion(r.root.getWorldQuaternion(Q(0)));
+  const cur = c.getWorldPosition(V(1)).sub(b.getWorldPosition(V(2))).normalize();
+  const want = Q(1).setFromUnitVectors(cur, d).multiply(b.getWorldQuaternion(Q(2))), local = b.parent.getWorldQuaternion(Q(3)).invert().multiply(want);
+  b.quaternion.slerp(local, Math.min(1, w)); b.updateMatrixWorld(true);
+}
+function bendBone(r, b, ang) { // 허리를 앞(+)·뒤(-)로
+  if (!b || !ang) return;
+  const ax = V(3).set(1, 0, 0).applyQuaternion(r.root.getWorldQuaternion(Q(0))), want = Q(1).setFromAxisAngle(ax, ang).multiply(b.getWorldQuaternion(Q(2)));
+  b.quaternion.copy(b.parent.getWorldQuaternion(Q(3)).invert().multiply(want)); b.updateMatrixWorld(true);
+}
+function humanPose(p, r, name, u, k, t) {
+  const B = r.bones, s = Math.sin(Math.PI * Math.min(1, u)), R = (up, fore, w) => { aimBone(r, B.RightArm, B.RightForeArm, up, w); aimBone(r, B.RightForeArm, B.RightHand, fore, w); }, L = (up, fore, w) => { aimBone(r, B.LeftArm, B.LeftForeArm, up, w); aimBone(r, B.LeftForeArm, B.LeftHand, fore, w); };
+  r.root.updateMatrixWorld(true);
+  const hk = p.holding && !p.sitting ? p.holdKind : (p === gd.people[ctrl] && typeof gp !== 'undefined' && gp.fish ? 'rod' : null);
+  if (hk === 'two' || hk === 'rod') { R([-.15, -.55, 1], [.45, .05, 1], 1); L([.15, -.55, 1], [-.45, .05, 1], 1); }
+  if (hk === 'flower') R([.1, -.8, .6], [.6, .55, .55], 1);
+  if (hk === 'stick') R([0, -.35, 1], [0, -.05, 1], 1);
+  switch (name) {
+    case 'kick': aimBone(r, B.RightUpLeg, B.RightLeg, [0, -.45, 1], s); break;
+    case 'pour': R([0, -.35, 1], [0, -.6, 1], k); bendBone(r, B.Spine1, .25 * k); break;
+    case 'pick': bendBone(r, B.Spine1, .75 * s); R([0, -1, .4], [0, -1, .3], s); L([0, -1, .4], [0, -1, .3], s); break;
+    case 'give': R([-.1, -.1, 1], [0, 0, 1], k); L([.1, -.1, 1], [0, 0, 1], k); bendBone(r, B.Spine1, .12 * k); break;
+    case 'throw': R(u < .45 ? [-.2, 1, -.25] : [0, .1, 1], u < .45 ? [0, 1, .1] : [0, -.2, 1], k); break;
+    case 'cast': { const up = u < .4; R(up ? [-.1, 1, .1] : [-.1, .2, 1], up ? [0, 1, .2] : [0, .1, 1], k); L(up ? [.1, 1, .1] : [.1, .2, 1], up ? [0, 1, .2] : [0, .1, 1], k); break; }
+    case 'reel': { const y = .25 + Math.sin(t * 14) * .2; R([-.15, y - .3, 1], [.3, y, 1], k); L([.15, y - .3, 1], [-.3, y, 1], k); bendBone(r, B.Spine1, -.15 * k); break; }
+    case 'push': bendBone(r, B.Spine1, .5 * k); { const z = Math.sin(t * 9) * .3; R([-.1, -.7, 1 + z], [0, -.6, 1], k); L([.1, -.7, 1 - z], [0, -.6, 1], k); } break;
+    case 'eat': R([-.1, -.7, .5], [.45, 1, .25], k); break;
+    case 'catch': R(u < .3 ? [0, 1, .2] : [0, -.2 + (1 - u), 1], [0, .4, 1], s); break;
+  }
 }
 const FORM_FX = { sing: '🎵', heart: '💖', sleepy: '💤', laugh: '😆', clap: '👏', wave: '👋' };
 
@@ -224,7 +273,7 @@ function gardenFormsUI() {
   const fill = () => {
     const L = formLibs(), cur = (gd.people[ctrl] || {}).form || '';
     const sec = (title, codes) => `<b>${title}</b>` + codes.map(c => `<button data-f="${c}"${c === cur ? ' class="on"' : ''}>${formName(c)}</button>`).join('');
-    menu.innerHTML = sec('🏠 원래대로', ['']) + sec('1 · 어린이타입', L.a.map((_, i) => 'a' + i)) + sec('3 · 인간형', HUMANS.map((_, i) => 'h' + i));
+    menu.innerHTML = sec('🏠 원래대로', ['']) + sec('🧸 장난감 친구', L.a.map((_, i) => 'a' + i)) + sec('🧑 사람 친구', HUMANS.map((_, i) => 'h' + i));
   };
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; open.ariaExpanded = 'false'; const p = gd.people[ctrl]; if (!p) return; if (b.dataset.f[0] === 'h') gardenMsg('🪄 변신하는 중…', 2000); setForm(p, b.dataset.f, true); };
   bar.prepend(open); bar.parentNode.append(menu);

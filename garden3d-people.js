@@ -21,6 +21,12 @@ const ACTS = [ // [아이콘, 이름, 몸짓, 말, 길이(초)]
   ['😴', '졸려', 'sleepy', '졸려… 💤', 3.6],
 ];
 const ACT = Object.fromEntries(ACTS.map(([, , k], i) => [k, i]));
+const GESTS = [ // 물건을 쓰는 몸짓 (메뉴에는 없음, 번호는 50부터 · 가족 화면에도 같은 번호로 감)
+  ['⚽', '차기', 'kick', '', .6], ['🚿', '물 붓기', 'pour', '', 1.1], ['🤲', '줍기', 'pick', '', .9], ['🎁', '건네기', 'give', '', 1], ['🪙', '던지기', 'throw', '', .8],
+  ['🎣', '낚싯대 던지기', 'cast', '', 1], ['🎣', '끌어올리기', 'reel', '', .9], ['⛄', '굴리기', 'push', '', 1.1], ['😋', '먹기', 'eat', '', 1.1], ['🦋', '잡기', 'catch', '', .8],
+];
+const GEST = Object.fromEntries(GESTS.map(([, , k], i) => [k, 50 + i]));
+const actOf = i => ACTS[i] || GESTS[i - 50];
 const STAND_UP = ['jump', 'dance', 'play', 'bow', 'spin']; // 앉아 있으면 일어나서 하는 것 (나머지는 앉은 채로)
 // 가까운 가족(혼자 노는 정원)이 받아 주는 행동과 말
 const REPLY = { wave: ['wave', '👋 안녕!'], dance: ['dance', '나도 춤출래! 💃'], sing: ['clap', '와~ 잘한다! 👏'], play: ['play', '좋아! 😆'], heart: ['heart', '나도 사랑해 💖'], clap: ['clap', '짝짝짝!'],
@@ -209,7 +215,7 @@ function setOutlines(on) { for (const p of Object.values(gd.people)) if (p.rig) 
 
 // ----- 행동 -----
 function startAct(p, i) {
-  const a = ACTS[i]; if (!a) return;
+  const a = actOf(i); if (!a) return;
   p.act = { i, name: a[2], t0: performance.now(), dur: a[4] * 1000, fx: 0 };
   if (STAND_UP.includes(a[2]) && p.sitting) { p.sitting = null; p.tx = p.x; p.tz = p.z; }
   if (p === gd.people[ctrl]) { p.actCode = Math.floor(Date.now() / 100) * 100 + i; p.faceT = gd.yaw; gardenSend(true); } // 내 행동은 카메라를 보고, 가족 화면에도
@@ -247,7 +253,8 @@ function animChar(p, now, dt, moving) {
   if (p.sitting) { ll = rl = -1.45; la = ra = -.45; laz = .15; raz = -.15; }
   else if (moving) { const s = Math.sin(t * 11); ll = s * .7; rl = -s * .7; if (!p.holding) { la = -s * .6; ra = s * .6; } by = Math.abs(Math.cos(t * 11)) * .05; tz = s * .03; }
   else { by = Math.sin(t * 2.2 + p.x) * .008; hz = Math.sin(t * .7 + p.z) * .05; } // 숨쉬기
-  if (p.holding && !p.sitting) { la = ra = -1.15; laz = .28; raz = -.28; } // 두 손으로 앞에 들고
+  if (p.holding && !p.sitting) { const hk = p.holdKind; if (hk === 'can' || hk === 'basket') { ra = -.2; raz = -.12; } else if (hk === 'flower') { ra = -1.35; raz = .35; } else if (hk === 'stick') { ra = -1.25; raz = -.05; } else { la = ra = -1.15; laz = .28; raz = -.28; } } // 물건마다 드는 손
+  if (p === gd.people[ctrl] && typeof gp !== 'undefined' && gp.fish) { la = ra = -1.05; laz = .2; raz = -.2; } // 낚싯대를 두 손으로
   const a = p.act;
   if (a) {
     const u = (now - a.t0) / a.dur, k = Math.min(1, (now - a.t0) / 250) * Math.min(1, (a.dur - (now - a.t0)) / 250); // k: 시작·끝을 부드럽게
@@ -265,6 +272,16 @@ function animChar(p, now, dt, moving) {
       case 'bow': { const d = Math.sin(Math.PI * Math.min(1, u * 1.25)) * .85; ty = d; hx = d * .25; la = ra = -d * .4; face = 'blink'; break; }
       case 'spin': spin = ease(u) * Math.PI * 4; laz = .1 + 1.4 * k; raz = -.1 - 1.4 * k; by += Math.sin(Math.PI * u) * .15; face = 'happy'; break;
       case 'here': raz = -2.95 * k + Math.sin(t * 9) * .12 * k; laz = .55 * k; by += Math.max(0, Math.sin(Math.PI * u * 3)) * .08 * (u < .34); face = 'open'; break;
+      case 'kick': { const s = Math.sin(Math.PI * u); rl = -1.5 * s; ll = .25 * s; laz = .1 + .7 * s; raz = -.1 - .7 * s; ty = -.15 * s; face = 'open'; break; }
+      case 'pour': ra = -1.1 * k; raz = -.1; ty = .22 * k; hx = .2 * k; break;
+      case 'pick': { const s = Math.sin(Math.PI * u); ty = .75 * s; hx = .2 * s; la = ra = -.7 * s; by -= .12 * s; break; }
+      case 'give': la = ra = -1.45 * k; laz = .12; raz = -.12; ty = .15 * k; face = 'happy'; break;
+      case 'throw': ra = u < .45 ? -2.9 * ease(u / .45) : -2.9 + 1.9 * ease((u - .45) / .55); raz = -.15; ty = u < .45 ? -.12 * k : .18 * k; face = 'open'; break;
+      case 'cast': la = ra = u < .4 ? -2.7 * ease(u / .4) : -2.7 + 1.6 * ease((u - .4) / .6); laz = .15; raz = -.15; break;
+      case 'reel': la = ra = -1.3 + Math.sin(t * 14) * .25 * k; laz = .15; raz = -.15; ty = -.2 * k; face = 'happy'; break;
+      case 'push': ty = .55 * k; la = ra = -1 + Math.sin(t * 9) * .3 * k; by -= .15 * k; if (!p.sitting) { ll = Math.sin(t * 9) * .25 * k; rl = -ll; } break;
+      case 'eat': ra = -2.1 * k; raz = .55 * k; hx = -.12 * k; face = Math.floor(t / .2) % 2 ? 'sing' : 'happy'; break;
+      case 'catch': ra = -2.9 + 2.2 * ease(u); raz = -.2; by += Math.sin(Math.PI * u) * .25; face = 'open'; break;
       case 'sleepy': hz = (.38 + Math.sin(t * 1.4) * .08) * k; hx = .18 * k; tz = Math.sin(t * 1.4) * .05; la = ra = .1; face = 'sleep'; if (now > a.fx) { a.fx = now + 900; fxEmoji(p, '💤', .9); } break;
     }
   }
@@ -275,8 +292,33 @@ function animChar(p, now, dt, moving) {
   r.mic.visible = mic; r.item.visible = !mic; if (r.photo) r.face.material.color.set(night ? '#8a90b8' : '#ffffff'); // 밤엔 사진도 어둡게
   if (!r.photo) setFace(r, face);
   for (const tl of r.head.userData.tails || []) tl.rotation.z = Math.sin(t * (moving ? 11 : 2)) * (moving ? .18 : .05); // 묶은 머리가 흔들림
+  heldFrame(p, now);
   turnChar(p, dt, spin);
   return by; // 이름표·말풍선도 같이 뜸
+}
+// 손에 든 물건도 몸짓을 따라감: 손이 있으면 손에 붙어서, 없으면(장난감 친구) 정한 자리에서 기울이고 내밀고
+function heldFrame(p, now) {
+  const a = p.act, u = a ? (now - a.t0) / a.dur : 0, k = a ? Math.min(1, (now - a.t0) / 250) * Math.min(1, (a.dur - (now - a.t0)) / 250) : 0, s = Math.sin(Math.PI * Math.min(1, u));
+  const r = p.rig, hands = r.hands || (r.handR && [r.handR, r.handL]); let hr, hl;
+  for (const g of r.root.children) { const b = g.userData.base; if (!b) continue;
+    let dx = 0, dy = 0, dz = 0, rx = 0;
+    if (hands && hands[0] && !p.sitting) { // 손 자리 (캐릭터 기준 좌표)
+      if (!hr) { r.root.updateMatrixWorld(true); hr = r.root.worldToLocal(hands[0].getWorldPosition(new gd.T.Vector3())); hl = r.root.worldToLocal(hands[1].getWorldPosition(new gd.T.Vector3())); }
+      const kd = g.userData.kind, two = kd === 'two', grip = kd === 'can' || kd === 'basket' ? (g.userData.tall || .4) * .9 : two ? (g.userData.tall || .4) * .5 : kd === 'flower' ? (g.userData.tall || .4) * .45 : 0;
+      const hx = two ? (hr.x + hl.x) / 2 : hr.x, hy = two ? (hr.y + hl.y) / 2 : hr.y, hz = two ? (hr.z + hl.z) / 2 + (g.userData.deep || .3) * .35 : hr.z;
+      g.position.set(hx, hy - grip + (g.userData.lift || 0), hz); g.rotation.set(b.rx + (a && a.name === 'pour' ? .95 * k : 0), b.ry, 0);
+      continue;
+    }
+    switch (a && a.name) {
+      case 'pour': rx = .95 * k; dz = .12 * k; dy = .1 * k; break;
+      case 'give': dz = .4 * k; dy = .12 * k; break;
+      case 'eat': dy = .45 * k; dz = -.2 * k; rx = -.6 * k; break;
+      case 'pick': dy = -.4 * s; dz = .1 * s; break;
+      case 'push': dz = .1 * k; break;
+    }
+    if (g.userData.kind === 'stick') rx += Math.sin(now / 300) * .04; // 불 앞에서 살살 돌림
+    g.position.set(b.x + dx, b.y + dy, b.z + dz); g.rotation.set(b.rx + rx, b.ry, 0);
+  }
 }
 function turnChar(p, dt, spin) {
   const goal = p.sitting ? p.sitting.face : p.faceT ?? 0; let df = ((goal - (p.facing ?? goal)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI; // 가장 가까운 쪽으로 돎

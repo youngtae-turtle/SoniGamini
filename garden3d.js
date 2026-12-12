@@ -433,7 +433,7 @@ function gardenRemote(all) { // 가족 자리를 받으면: 그리로 걸어가�
     if (!p.live) { p.x = v.x; p.z = v.z; p.live = true; } p.uid = v.uid; // uid: 선물 받는 곳 // 막 들어온 가족은 그 자리에 나타남
     const st = gd.seats[v.seat]; p.seat = null;
     if (st) { p.sitting = st; p.x = st.x; p.z = st.z; } else { p.sitting = null; p.tx = v.x; p.tz = v.z; }
-    if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; const i = v.wave % 100; if (now - (v.wave - i) < 4000) startAct(p, ACTS[i] ? i : ACT.wave); } // 행동 번호는 끝 두 자리
+    if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; const i = v.wave % 100; if (now - (v.wave - i) < 4000) startAct(p, actOf(i) ? i : ACT.wave); } // 행동 번호는 끝 두 자리
     if (v.sayAt && v.sayAt !== p.seenSay) { p.seenSay = v.sayAt; if (now - v.sayAt < 4000) say(p, v.say); }
   }
   const names = MEMBERS.filter(([id]) => seen[id]).map(([, n]) => n).join(', ');
