@@ -453,7 +453,7 @@ function gardenFrame(now) {
 // 출입증은 우리집 서버(Code.gs garden-token)가 가족 비밀번호를 확인한 뒤 줌. 나가거나 창을 닫으면 내 자리는 지워짐 (onDisconnect)
 const FB_V = '10.12.2';
 async function gardenLive(on) {
-  if (!on) { const L = gd.live; gd.live = null; gd.db = null; gardenPlayLive(false); for (const p of Object.values(gd.people)) p.live = false; if (L) { L.unsub(); L.F.remove(L.mine).catch(() => {}); } return; }
+  if (!on) { if (gd.db) gvLeave(gd.db); const L = gd.live; gd.live = null; gd.db = null; gardenPlayLive(false); for (const p of Object.values(gd.people)) p.live = false; if (L) { L.unsub(); L.F.remove(L.mine).catch(() => {}); } return; }
   if (typeof FIREBASE === 'undefined' || !FIREBASE || gd.liveBusy) return;
   gd.liveBusy = true;
   try {
@@ -465,7 +465,7 @@ async function gardenLive(on) {
     await D.onDisconnect(mine).remove();
     gd.live = { F: D, mine, sent: '', at: 0, names: '' };
     gd.live.unsub = D.onValue(D.ref(db, 'garden'), snap => gardenRemote(snap.val() || {}));
-    gd.db = { set: (path, v) => D.set(D.ref(db, path), v), remove: path => D.remove(D.ref(db, path)), on: (path, cb) => D.onValue(D.ref(db, path), sn => cb(sn.val())), key: () => D.push(D.ref(db, 'gardenWorld/plants')).key };
+    gd.db = { set: (path, v) => D.set(D.ref(db, path), v), remove: path => D.remove(D.ref(db, path)), on: (path, cb) => D.onValue(D.ref(db, path), sn => cb(sn.val())), key: () => D.push(D.ref(db, 'gardenWorld/plants')).key, gone: path => D.onDisconnect(D.ref(db, path)).remove() };
     gardenPlayLive(true); gardenFormsLive();
     gardenSend(true);
   } catch (e) { console.warn('garden live', e); gardenMsg('같이 접속이 지금은 안 돼요 · 혼자 둘러봐요'); }
@@ -486,6 +486,7 @@ function gardenRemote(all) { // 가족 자리를 받으면: 그리로 걸어가�
     if (!p.live) { p.x = v.x; p.z = v.z; p.live = true; } p.uid = v.uid; // uid: 선물 받는 곳 // 막 들어온 가족은 그 자리에 나타남
     const st = gd.seats[v.seat]; p.seat = null;
     if (st) { p.sitting = st; p.x = st.x; p.z = st.z; } else { p.sitting = null; p.tx = v.x; p.tz = v.z; }
+    gvRemoteSeat(p); // 🚗 탈것을 타고 있으면 다시 태움 (garden3d-ride.js)
     if (v.wave && v.wave !== p.seenWave) { p.seenWave = v.wave; const i = v.wave % 100; if (now - (v.wave - i) < 4000) startAct(p, actOf(i) ? i : ACT.wave); } // 행동 번호는 끝 두 자리
     if (v.sayAt && v.sayAt !== p.seenSay) { p.seenSay = v.sayAt; if (now - v.sayAt < 4000) say(p, v.say); }
   }
