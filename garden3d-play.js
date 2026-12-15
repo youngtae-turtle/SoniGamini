@@ -99,6 +99,7 @@ const stageOf = o => Math.min(3, o.n | 0);
 function plantMesh(o) {
   const T = gd.T, g = new T.Group(), st = stageOf(o), k = PLANTS[o.k] ? o.k : 0, c = PLANTS[k][1];
   pmesh(g, pgeo('mound', () => new T.SphereGeometry(.4, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2)), '#7a5c45', 0, 0, 0).scale.y = .45;
+  pmesh(g, pgeo('soil', () => new T.CircleGeometry(.62, 14).rotateX(-Math.PI / 2)), '#6b4f3a', 0, .02, 0); // 심은 자리 둘레 흙: 눈 덮인 땅에서도 보이게
   if (st === 0) { pmesh(g, pgeo('seed', () => new T.IcosahedronGeometry(.07, 0)), '#c9a46a', 0, .2, 0); return g; }
   const h = [0, .3, .75, k === 0 ? 1.6 : 1.05][st];
   pmesh(g, pgeo('stem' + h, () => { const s = new T.CylinderGeometry(.03, .045, h, 5); s.translate(0, h / 2, 0); return s; }), '#4f9a4a', 0, .15, 0);

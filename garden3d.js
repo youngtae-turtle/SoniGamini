@@ -112,7 +112,7 @@ function gardenBuild() {
   const stems = new T.InstancedMesh(stem, windy(new T.MeshStandardMaterial({ color: '#4f9a4a', roughness: 1 }), .35), NF), heads = new T.InstancedMesh(head, windy(new T.MeshStandardMaterial({ roughness: .7, flatShading: true }), .35), NF);
   let n = 0;
   for (const [sx, sz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-    add(lathe([[6.4, 0], [6.4, .25], [6.1, .3], [0, .3]]), '#b5a48c', sx * 13, 0, sz * 13, { cast: false }); add(new T.CircleGeometry(6.1, 32), season === 'winter' ? '#ffffff' : '#7a5c45', sx * 13, .31, sz * 13, { flat: 1, cast: false });
+    add(lathe([[6.4, 0], [6.4, .25], [6.1, .3], [0, .3]]), '#b5a48c', sx * 13, 0, sz * 13, { cast: false }); add(new T.CircleGeometry(6.1, 32), '#7a5c45', sx * 13, .31, sz * 13, { flat: 1, cast: false }); // 겨울에도 꽃밭 흙은 눈에 덮이지 않음
     for (let i = 0; i < 110; i++, n++) {
       const a = i * 2.39996, r = Math.sqrt((i + .5) / 110) * 5.6, x = sx * 13 + Math.cos(a) * r, z = sz * 13 + Math.sin(a) * r, k = .8 + (i % 5) * .12;
       place(stems, n, x, .3, z, a, 1, k); place(heads, n, x, .3, z, a, season === 'winter' ? .001 : 1, k); heads.setColorAt(n, col.set(petals[(i * 7 + sx * 3 + sz * 5 + 9) % petals.length]));
