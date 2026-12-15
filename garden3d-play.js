@@ -142,7 +142,7 @@ function spotProblem(x, z) {
 function spotAhead() { // 내 앞 1.6 (카메라가 보는 쪽)
   const p = gd.people[ctrl]; if (!p) return null;
   const x = Math.round((p.x - Math.sin(gd.yaw) * 1.6) * 100) / 100, z = Math.round((p.z - Math.cos(gd.yaw) * 1.6) * 100) / 100, bad = spotProblem(x, z);
-  if (bad) { gardenMsg(`🙅 ${bad} · 잔디 빈 곳에서 해 봐요`); return null; }
+  if (bad) { $g('gpanel').hidden = true; gardenMsg(`🙅 ${bad} · 잔디 빈 곳에서 해 봐요`); return null; } // 창을 닫아야 가운데 문구가 보임 (창에 가려서 아무 일도 안 일어나는 것처럼 보였음)
   return { x, z };
 }
 const needLive = () => { if (gd.db) return true; gardenMsg('🌐 꽃 심기·꾸미기는 같이 접속이 될 때 할 수 있어요'); return false; };
