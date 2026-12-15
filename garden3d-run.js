@@ -17,6 +17,11 @@ function grunBuild() {
   // 멀리 산 (나와 함께 움직여 늘 저 앞에 보임)
   grun.far = new T.Group(); root.add(grun.far);
   for (let i = 0; i < 9; i++) { const h = 50 + (i * 37) % 45, x = (i - 4) * 70 + (i % 2 ? 15 : -10), z = -330 - (i % 3) * 40; pmesh(grun.far, new T.ConeGeometry(h * .9, h, 7), snowy ? '#b8c4cc' : ['#7ea389', '#88a3a8', '#6f9a7e'][i % 3], x, h / 2, z).castShadow = false; pmesh(grun.far, new T.ConeGeometry(h * .3, h * .33, 7), '#f8f9fa', x, h * .84, z).castShadow = false; }
+  // 도착 문: 10가지 풍경 끝 (체크무늬 현수막)
+  const fin = grun.fin = new T.Group(); root.add(fin);
+  for (const sx of [-1, 1]) pmesh(fin, pgeo('rtfpole', () => new T.CylinderGeometry(.18, .2, 5, 8)), '#ffffff', GRX + sx * 5.2, 2.5, 0);
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 64; const x = c.getContext('2d'); for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#212529' : '#ffffff'; x.fillRect(i * 16, j * 16, 16, 16); } const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; pmesh(fin, new T.BoxGeometry(10.8, 1.2, .15), new T.MeshStandardMaterial({ map: tex, roughness: .8 }), GRX, 4.6, 0); }
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const x = c.getContext('2d'); x.font = '700 64px Gaegu, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 10; x.strokeStyle = '#ffffff'; x.strokeText('도착!', 256, 50); x.fillStyle = '#e03131'; x.fillText('도착!', 256, 50); const sg = canvasSprite(c, 1.4); sg.position.set(GRX, 6.3, 0); fin.add(sg); }
   grun.light = new T.PointLight('#fff1c9', 0, 40, 1.2); root.add(grun.light); // 밤에 앞을 비추는 등
   // 위쪽 알림판: 🏡 돌아가기 · 하트 · 거리 · 별
   const hud = grun.hud = Object.assign(document.createElement('div'), { id: 'grun', hidden: true });
@@ -39,7 +44,7 @@ function grunStart() { // 서쪽 문을 지나면: 탈것에 태워 바깥 길�
 }
 function grunReset() {
   for (const o of grun.obs) grun.root.remove(o.g); grun.obs = [];
-  const v = gv.veh; grunZones(v.z); Object.assign(grun, { x: 0, jy: 0, vy: 0, speed: 0, hearts: 3, stars: 0, inv: 0, over: false, startZ: v.z, nextZ: v.z - 45, hudText: '' });
+  const v = gv.veh; grunZones(v.z); Object.assign(grun, { x: 0, jy: 0, vy: 0, speed: 0, hearts: 3, stars: 0, inv: 0, over: false, startZ: v.z, nextZ: v.z - 45, hudText: '', t0: performance.now() });
   $g('gpanel').hidden = true;
 }
 function grunEnd(leaving) { // 🏡 돌아가기: 서쪽 문 안쪽에 탄 채로 돌아옴
@@ -90,8 +95,9 @@ function grunFrame(now, dt) {
   const zi = Math.max(0, Math.floor((grun.zone0 - pz) / GRUN_L));
   for (const sg of grun.segs) if (sg.idx < zi - 1) grunSeg(sg, sg.idx + 4); // 지나간 땅 구간은 저 앞 구간으로
   if (zi !== grun.zoneNow) { grun.zoneNow = zi; if (zi > 0 || grun.startZ - pz > 1) gardenMsg(GRUN_THEMES[grunThemeAt(pz)][0], 1800); }
-  grun.far.position.set(0, 0, pz); gd.sky.position.set(px, 0, pz); // 하늘 그림은 정원 둘레만 덮어서 따라오게 grun.light.position.set(px, 3.2, pz - 5); grun.light.intensity = night ? 45 : 0;
-  while (grun.nextZ > pz - 140) { grunSpawn(grun.nextZ); grun.nextZ -= Math.max(10, 24 - (grun.startZ - pz) / 120) + Math.random() * 7; }
+  grun.far.position.set(0, 0, pz); gd.sky.position.set(px, 0, pz); grun.light.position.set(px, 3.2, pz - 5); grun.light.intensity = night ? 45 : 0; // 하늘 그림은 정원 둘레만 덮어서 따라오게
+  if (!grun.over && pz <= grun.finishZ) grunFinish();
+  while (grun.nextZ > pz - 140 && grun.nextZ > grun.finishZ + 15) { grunSpawn(grun.nextZ); grun.nextZ -= Math.max(10, 24 - (grun.startZ - pz) / 120) + Math.random() * 7; }
   for (let i = grun.obs.length - 1; i >= 0; i--) {
     const o = grun.obs[i]; if (o.z > pz + 8) { grun.root.remove(o.g); grun.obs.splice(i, 1); continue; }
     const dx = Math.abs(o.x - grun.x), dz = Math.abs(o.z - pz);
@@ -103,6 +109,13 @@ function grunFrame(now, dt) {
   v.g.visible = !(now < grun.inv && Math.floor(now / 110) % 2); // 부딪힌 뒤 잠깐 깜빡 (그동안은 안 다침)
   const m = Math.max(0, Math.round(grun.startZ - pz)), txt = `${'❤️'.repeat(Math.max(0, grun.hearts))}${'🤍'.repeat(3 - Math.max(0, grun.hearts))}  ${m} m  ⭐ ${grun.stars}`;
   if (txt !== grun.hudText) { grun.hudText = txt; grun.hud.lastChild.textContent = txt; }
+}
+function grunFinish() { // 10가지 풍경을 다 돌면: 도착 문을 지나 멈추고 정원으로 돌아감
+  grun.over = true; const m = Math.round(grun.startZ - gv.veh.z), sec = Math.round((performance.now() - grun.t0) / 1000), bestT = +localStorage.getItem('garden:runBestTime') || 0, isBest = !bestT || sec < bestT;
+  if (isBest) localStorage.setItem('garden:runBestTime', sec); if (m > (+localStorage.getItem('garden:runBest') || 0)) localStorage.setItem('garden:runBest', m);
+  gardenBeep(1047); setTimeout(() => gardenBeep(1319), 150); setTimeout(() => gardenBeep(1568), 300); fxEmoji(gd.people[ctrl], '🎉', .9);
+  gardenMsg('🏁 도착! 10가지 풍경을 다 돌았어요 · 정원으로 돌아가요', 2600);
+  setTimeout(() => { if (!gd.runMode) return; grunEnd(true); gardenMsg(`🎉 완주! ${Math.floor(sec / 60)}분 ${sec % 60}초 · ⭐ ${grun.stars}개${isBest ? ' · 새 최고 기록!' : ` · 최고 ${Math.floor(bestT / 60)}분 ${bestT % 60}초`}`, 5000); }, 2800);
 }
 function grunOver() {
   grun.over = true; const m = Math.round(grun.startZ - gv.veh.z), best = +localStorage.getItem('garden:runBest') || 0, isBest = m > best;
@@ -155,7 +168,7 @@ const GRUN_MAKE = { // 길가 물건 (g 에 붙임, 앞은 +z, 바닥은 y 0)
 };
 function grunThemeAt(z) { const i = Math.max(0, Math.floor((grun.zone0 - z) / GRUN_L)); return grun.order[i % grun.order.length]; }
 function grunZones(z0) { // 달리기를 시작할 때: 풍경 순서를 섞고 땅·물·길가 물건을 새로 깖
-  grun.zone0 = z0 + 30; const o = GRUN_THEMES.map((_, i) => i).slice(1).sort(() => Math.random() - .5); grun.order = [0, ...o]; grun.zoneNow = -1; // 처음은 늘 숲길
+  grun.zone0 = z0 + 30; grun.finishZ = grun.zone0 - GRUN_THEMES.length * GRUN_L; if (grun.fin) grun.fin.position.z = grun.finishZ; const o = GRUN_THEMES.map((_, i) => i).slice(1).sort(() => Math.random() - .5); grun.order = [0, ...o]; grun.zoneNow = -1; // 처음은 늘 숲길
   grun.segs.forEach((s, i) => grunSeg(s, i - 1));
   grun.dash.forEach((d, i) => { d.position.z = z0 - i * 6; });
   grun.scen.forEach(g => grunPlaceScen(g, z0 - Math.random() * 320 + 25));
