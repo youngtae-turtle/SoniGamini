@@ -174,19 +174,19 @@ function removeThing(kind, id) { if (gd.db) gd.db.remove(`gardenWorld/${kind}/${
 
 // ----- 줍기·놓기: 장난감과 내가 놓은 장식을 들고 다니다가 내 앞에 놓음 -----
 // 드는 법: two 두 손 앞에 (공·장식) · can·basket 오른손에 늘어뜨려 · flower 가슴 앞에 한 손 · stick 막대를 길게 앞으로 (마시멜로)
-const HOLD = { two: [0, .78, .42, .6, 0], can: [-.42, .3, .12, .5, -Math.PI / 2], basket: [-.44, .28, .08, .45, 0], flower: [-.14, .95, .34, .45, 0] }; // x, 아래 끝 높이, z, 가장 긴 쪽, 돌림 (물뿌리개 주둥이는 앞으로)
+const HOLD3 = { two: [0, .78, .42, .6, 0], can: [-.42, .3, .12, .5, -Math.PI / 2], basket: [-.44, .28, .08, .45, 0], flower: [-.14, .95, .34, .45, 0] }; // x, 아래 끝 높이, z, 가장 긴 쪽, 돌림 (물뿌리개 주둥이는 앞으로)
 function holdMesh(g, p = gd.people[ctrl], kind = g.userData.kind || 'two') {
   const T = gd.T; g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.scale.setScalar(1); g.userData.kind = kind;
   if (kind === 'stick') { g.position.set(0, .95, .3); g.rotation.x = -.35; }
   else {
-    const [x, y, z, big, ry] = HOLD[kind] || HOLD.two; g.rotation.y = ry; g.updateMatrixWorld(true);
+    const [x, y, z, big, ry] = HOLD3[kind] || HOLD3.two; g.rotation.y = ry; g.updateMatrixWorld(true);
     const box = new T.Box3().setFromObject(g), sz = box.getSize(new T.Vector3()), k = Math.min(1, big / Math.max(sz.x, sz.y, sz.z));
     g.scale.setScalar(k); g.position.set(x, y - box.min.y * k, z); g.userData.lift = -box.min.y * k; g.userData.tall = sz.y * k; g.userData.deep = sz.z * k;
   }
   g.userData.base = { x: g.position.x, y: g.position.y, z: g.position.z, rx: g.rotation.x, ry: g.rotation.y }; // 몸짓은 이 자리를 기준으로 (heldFrame)
   p.rig.root.add(g); p.holding = true; p.holdKind = kind;
 }
-function pickUp(it) {
+function gardenPickUp(it) {
   const p = gd.people[ctrl]; if (!p || gp.hold) return;
   if (it.type === 'toy') { gd.scene.remove(it.g); holdMesh(it.g, p, ['two', 'basket', 'can'][it.toy.i] || 'two'); gp.hold = it; }
   else {
@@ -385,8 +385,8 @@ function gardenPlayFrame(now, dt, me3) {
   funCtx(list, me3, 'first'); // 찾았다·먹기·선물·물뿌리개·공 차기
   if (gp.hold) { if (gp.hold.type !== 'mallow') list.push([`🤲 ${gp.hold.name} 놓기`, placeHeld]); }
   else { // 가장 가까운 주울 것: 장난감, 내가 놓은 장식(같이 접속일 때)
-    const can = [...gp.toys.map(t => [t.g.position, t.name, () => pickUp({ type: 'toy', toy: t, name: t.name, g: t.g })]),
-      ...(gd.db ? Object.entries(gp.decor).filter(([, o]) => o.v.by === me()).map(([id, o]) => [o.v, DECOR[o.v.k][0], () => pickUp({ type: 'decor', id, v: o.v, name: DECOR[o.v.k][0] })]) : [])]
+    const can = [...gp.toys.map(t => [t.g.position, t.name, () => gardenPickUp({ type: 'toy', toy: t, name: t.name, g: t.g })]),
+      ...(gd.db ? Object.entries(gp.decor).filter(([, o]) => o.v.by === me()).map(([id, o]) => [o.v, DECOR[o.v.k][0], () => gardenPickUp({ type: 'decor', id, v: o.v, name: DECOR[o.v.k][0] })]) : [])]
       .map(c => [...c, Math.hypot(c[0].x - me3.x, c[0].z - me3.z)]).filter(c => c[3] < 1.6).sort((a, b) => a[3] - b[3])[0];
     if (can) list.push([`✋ ${can[1]} 줍기`, can[2]]);
   }
