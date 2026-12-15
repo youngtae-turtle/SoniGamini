@@ -28,14 +28,13 @@ async function openGarden(open) {
   if (gardenBox.hidden) return; // 불러오는 동안 닫음
   if (!gd.scene) gardenBuild();
   gardenPeople(); gardenLight(true); gd.yaw = 0; gd.last = 0; gd.camAt = null;
-  gardenMsg(document.getElementById('gardenhelp').dataset.help ||= document.getElementById('gardenhelp').textContent, 7000);
   gardenSound(true); gardenLive(true); gardenPlayOpen(); gd.raf = requestAnimationFrame(gardenFrame);
 }
 
 // ----- 만들기 -----
 function gardenBuild() {
   const T = gd.T, A = gd.A, { s: season, m: month } = gardenSeason(), look = SEASON_LOOK[season];
-  gd.season = season; document.getElementById('gardenname').textContent = `🌷 비밀 정원 · ${look.name}`;
+  gd.season = season;
   const scene = gd.scene = new T.Scene(), ren = gd.ren = new T.WebGLRenderer({ antialias: true });
   ren.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
   ren.toneMapping = T.ACESFilmicToneMapping; gardenBox.prepend(ren.domElement);
@@ -290,7 +289,8 @@ function gardenInput() {
   joy.addEventListener('pointermove', e => { if (gd.joy) joyMove(e); });
   for (const ev of ['pointerup', 'pointercancel']) joy.addEventListener(ev, () => { gd.joy = null; knob.style.transform = ''; });
   gardenActsUI(); gardenFormsUI();
-  document.getElementById('gardenx').onclick = () => openGarden(false);
+  const exit = Object.assign(document.createElement('button'), { textContent: '🚪', ariaLabel: '정원에서 나가기', title: '나가기' }); exit.onclick = () => openGarden(false);
+  document.getElementById('gtools').prepend(exit); // 왼쪽 맨 위
 }
 
 // ----- 소리: 우리집 효과음(fx, 🔔)으로. 분수 물소리는 가까울수록 크게, 낮엔 새, 밤엔 귀뚜라미 -----

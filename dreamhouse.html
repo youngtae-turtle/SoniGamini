@@ -73,7 +73,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 #garden3d { position: fixed; inset: 0; z-index: 62; background: #a9d8f5; }
 #garden3d[hidden] { display: none; }
 #garden3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
-#gardenhelp { position: absolute; left: 0; right: 0; top: 3.4rem; transition: opacity 1s; margin: 0; text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
+#gardenhelp { position: absolute; left: 5rem; right: 6rem; bottom: 2rem; opacity: 0; transition: opacity 1s; margin: 0; text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
 #gjoy { position: absolute; left: 1.2rem; bottom: 1.2rem; width: 7.5rem; height: 7.5rem; border-radius: 50%; background: #ffffff55; border: 2px solid #ffffffaa; touch-action: none; }
 #gjoy i { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; border-radius: 50%; background: #fffc; border: 2px solid #4a3b2a; pointer-events: none; }
 #gemote { position: absolute; right: .9rem; bottom: 1.4rem; display: flex; flex-direction: column; align-items: center; gap: .6rem; }
@@ -117,7 +117,7 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 <div id="zoom"><button id="zin" aria-label="크게">+</button><button id="zout" aria-label="작게">−</button><button id="zfit" aria-label="집 전체 보기">⌂</button><button id="zset" aria-expanded="false" aria-label="설정" title="설정">⚙</button><button class="more" id="ztheme" aria-label="낮·밤 바꾸기">🌙</button><button class="more" id="zweather" aria-label="날씨 고르기">📡</button><button class="more" id="zmusic" aria-pressed="true" aria-label="배경음악">🎵</button><button class="more" id="zsfx" aria-pressed="true" aria-label="효과음" title="효과음 켜기·끄기">🔔</button><button class="more" id="zmap" aria-label="동네 지도" title="동네 지도">🗺</button><button class="more" id="zhide" aria-pressed="false" aria-label="버튼 모두 숨기기" title="버튼 숨기기·보이기">👁</button></div>
 <div id="map" hidden><canvas id="mapcv" aria-label="우리 집 주변 동네 지도: 학교, 병원, 경찰서, 편의점, 햄버거집 같은 가게와 이웃집"></canvas><button id="mapx" aria-label="지도 닫기">✕</button><button id="marugo">🎄 마루 가기</button></div>
 <div id="maru" hidden><canvas id="marucv" aria-label="마루 마을: 상점과 집이 늘어선 길"></canvas><h2 id="maruname">마루</h2><button id="marux" aria-label="마루에서 나가기">✕</button></div>
-<div id="garden3d" hidden><h2 id="gardenname">🌷 비밀 정원</h2><button id="gardenx" aria-label="정원에서 나가기">✕</button><p id="gardenhelp">땅을 누르면 걸어가요 · 밀면 둘러봐요 · 벤치를 누르면 앉아요 · 아치 문으로 나가요</p><div id="gjoy" aria-label="걷기 조이스틱"><i></i></div><div id="gacts" hidden role="menu" aria-label="행동 고르기"></div><div id="gemote" aria-label="점프·행동"></div><div id="gtools" aria-label="정원 놀거리"></div><div id="gctx" aria-live="polite"></div><div id="gpanel" hidden role="dialog"></div></div>
+<div id="garden3d" hidden><p id="gardenhelp" aria-live="polite"></p><div id="gjoy" aria-label="걷기 조이스틱"><i></i></div><div id="gacts" hidden role="menu" aria-label="행동 고르기"></div><div id="gemote" aria-label="점프·행동"></div><div id="gtools" aria-label="정원 놀거리"></div><div id="gctx" aria-live="polite"></div><div id="gpanel" hidden role="dialog"></div></div>
 <div id="musicmenu" hidden aria-label="배경음악 고르기"></div>
 <button id="tfold" aria-expanded="true">▲</button>
 <div id="roomtools"><button id="twall">🖼 벽지</button><button id="tlight">💡 조명</button><button id="tcurtain">🪟 커튼</button><button id="texit">🚪 캠핑카에서 나가기</button></div>
