@@ -76,6 +76,11 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 #gtrouble { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: 1.5rem; text-align: center; background: #a9d8f5; font-size: 1.2rem; }
 #gtrouble small { color: #555; max-width: 30rem; word-break: break-all; }
 #gtrouble button { font-size: 1.1rem; padding: .4rem 1rem; background: #fffdf6; }
+#grun { position: absolute; left: .75rem; right: .75rem; top: .75rem; display: flex; align-items: center; gap: .6rem; pointer-events: none; z-index: 1; }
+#grun[hidden] { display: none; }
+#grun button { pointer-events: auto; font-size: 1.05rem; padding: .35rem .8rem; background: #fffdf6; }
+#grun .hud { margin: 0 auto; background: #fffdf6dd; border: 2px solid #4a3b2a; border-radius: 1rem; padding: .25rem .8rem; font-size: 1.15rem; font-weight: 700; white-space: nowrap; }
+#garden3d.running #gtools, #garden3d.running #gact, #garden3d.running #gctx, #garden3d.running #gacts, #garden3d.running #gforms { display: none !important; }
 #gardenhelp { position: absolute; left: 4rem; right: 4rem; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity 1s; margin: 0; text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
 #gjoy { position: absolute; left: 1.2rem; bottom: 1.2rem; width: 7.5rem; height: 7.5rem; border-radius: 50%; background: #ffffff55; border: 2px solid #ffffffaa; touch-action: none; }
 #gjoy i { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; border-radius: 50%; background: #fffc; border: 2px solid #4a3b2a; pointer-events: none; }
@@ -2119,7 +2124,7 @@ requestAnimationFrame(frame);
 </script>
 <script>
 // 정원 스크립트는 이 페이지와 같은 배포본으로 받음 (?v=페이지 배포 시각). 휴대폰은 페이지와 스크립트를 따로 10분씩 캐시해서, 배포 직후 새 페이지 + 옛 스크립트가 섞이면 정원이 그려지지 않았음
-for (const f of ['garden3d', 'garden3d-people', 'garden3d-play', 'garden3d-fun', 'garden3d-forms', 'garden3d-ride']) document.write(`<script src="${f}.js?v=${encodeURIComponent(document.lastModified)}"><\/script>`);
+for (const f of ['garden3d', 'garden3d-people', 'garden3d-play', 'garden3d-fun', 'garden3d-forms', 'garden3d-ride', 'garden3d-run']) document.write(`<script src="${f}.js?v=${encodeURIComponent(document.lastModified)}"><\/script>`);
 // 정원 지킴이: 정원이 못 열리거나 도중에 멈추면 빈 화면 대신 까닭과 [새로 받기]·[나가기]를 보여 줌
 let gardenWatch = 0;
 function gardenTrouble(why) {

@@ -222,6 +222,7 @@ function startAct(p, i) {
   if (a[2] === 'jump') gardenBeep(520);
 }
 function doAct(i) { // 내가 고른 행동: 몸짓 + 말, 혼자 노는 정원이면 가까운 가족이 받아 줌
+  if (gd.runMode) { if (i === ACT.jump) grunJump(); return; } // 바깥 길: 🦘 는 탈것째 뛰기
   const me3 = gd.people[ctrl]; if (!me3) return; const [, , name, text] = ACTS[i];
   startAct(me3, i); if (text) say(me3, text);
   if (name === 'play') for (const q of Object.values(gd.people)) if (q !== me3 && !gd.live && Math.hypot(q.x - me3.x, q.z - me3.z) < 18) { q.seat = q.sitting = null; q.tx = me3.x + (Math.random() - .5) * 3; q.tz = me3.z + (Math.random() - .5) * 3; q.next = performance.now() + 12000; }

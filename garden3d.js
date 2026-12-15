@@ -19,6 +19,7 @@ const SEASON_LOOK = { // 땅, 잎(여럿), 서쪽 큰 나무 잎, 떨어지는 �
 const GARDEN_LINES = { spring: ['벚꽃이 활짝 폈네!', '꽃잎이 날려요 🌸', '봄바람 좋다~'], summer: ['분수 시원하다!', '나비 잡으러 갈래?', '햇살 좋다 ☀️'], autumn: ['단풍 예쁘다 🍁', '낙엽 밟는 소리!', '선선해서 좋아'], winter: ['눈이 와요 ⛄', '손 시려워~', '트리 반짝반짝 🎄'] };
 
 async function openGarden(open) {
+  if (!open && gd.runMode) grunEnd(true);
   if (!open && gp.hold) gardenDrop(); // 같이 접속을 끊기 전에 들고 있던 장식을 되돌려 놓음
   gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear(); gardenSound(false); gardenLive(false);
   if (!open) { dirty = true; return; }
@@ -60,16 +61,22 @@ function gardenBuild() {
   add(new T.PlaneGeometry(3.2, 2 * GR + 3), stone, 0, .02, 1.5, { flat: 1, cast: false }); add(new T.PlaneGeometry(2 * GR, 3.2), stone, 0, .02, 0, { flat: 1, cast: false });
   add(new T.RingGeometry(4.6, 7.2, 48), stone, 0, .03, 0, { flat: 1, cast: false });
   for (let i = 0; i < 40; i++) { const a = i * 2.39996, r = 2 + (i % 13) * 2.6; if (r > 7.5) add(new T.CylinderGeometry(.35, .38, .06, 7), '#cfc4b0', (i % 2 ? 1 : -1) * (.5 + (i % 3) * .4), .05, (a % 1 > .5 ? 1 : -1) * r, { cast: false }); } // 길 위 납작 돌
-  // 생울타리 (둥근 상자), 남쪽 입구만 비움
+  // 생울타리 (둥근 상자), 남쪽 입구와 서쪽 문(바깥 길)만 비움
   const hedge = new A.RoundedBoxGeometry(4.6, 2.4, 1.8, 3, .5), hedgeC = season === 'winter' ? '#4a7a55' : season === 'autumn' ? '#6f9a45' : '#4f9a4a';
-  for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; if (i === 14) continue; add(hedge, hedgeC, Math.cos(a) * (GR + 1.6), 1.2, Math.sin(a) * (GR + 1.6), { ry: -a + Math.PI / 2 }); }
-  if (season === 'winter') for (let i = 0; i < 56; i++) { if (i === 14) continue; const a = i / 56 * Math.PI * 2; add(new A.RoundedBoxGeometry(4.7, .3, 1.9, 2, .14), '#ffffff', Math.cos(a) * (GR + 1.6), 2.45, Math.sin(a) * (GR + 1.6), { ry: -a + Math.PI / 2 }); }
+  for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2; if (i === 14 || i === 28) continue; add(hedge, hedgeC, Math.cos(a) * (GR + 1.6), 1.2, Math.sin(a) * (GR + 1.6), { ry: -a + Math.PI / 2 }); }
+  if (season === 'winter') for (let i = 0; i < 56; i++) { if (i === 14 || i === 28) continue; const a = i / 56 * Math.PI * 2; add(new A.RoundedBoxGeometry(4.7, .3, 1.9, 2, .14), '#ffffff', Math.cos(a) * (GR + 1.6), 2.45, Math.sin(a) * (GR + 1.6), { ry: -a + Math.PI / 2 }); }
   // 입구 장미 아치
   const white = mat('#fbf6ec', { flatShading: false, roughness: .6 });
   add(new T.TorusGeometry(2.3, .16, 10, 32, Math.PI), white, 0, 3.2, GR + 1.6); add(new T.TorusGeometry(2.3, .12, 8, 32, Math.PI), white, 0, 3.2, GR + 1.1);
   for (const sd of [-1, 1]) for (const dz of [1.1, 1.6]) add(new T.CylinderGeometry(.14, .16, 3.2, 8), white, sd * 2.3, 1.6, GR + dz);
   const rose = new T.IcosahedronGeometry(.24, 0), roses = ['#f06595', '#ff8787', '#fcc2d7', '#e64980'];
   for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI; add(rose, roses[i % 4], Math.cos(a) * 2.3, 3.2 + Math.sin(a) * 2.3, GR + 1.35 + (i % 2 ? .25 : -.25)); }
+  // 서쪽 문: 담쟁이 아치, 나가면 바깥 길 달리기 (garden3d-run.js)
+  const wg = new T.Group(); wg.rotation.y = -Math.PI / 2; scene.add(wg);
+  add(new T.TorusGeometry(2.3, .16, 10, 32, Math.PI), white, 0, 3.2, GR + 1.6, { parent: wg }); add(new T.TorusGeometry(2.3, .12, 8, 32, Math.PI), white, 0, 3.2, GR + 1.1, { parent: wg });
+  for (const sd of [-1, 1]) for (const dz of [1.1, 1.6]) add(new T.CylinderGeometry(.14, .16, 3.2, 8), white, sd * 2.3, 1.6, GR + dz, { parent: wg });
+  for (let i = 0; i <= 18; i++) { const a = i / 18 * Math.PI; add(rose, ['#5fae55', '#4f9a4a', '#ffd43b', '#74c0fc'][i % 4], Math.cos(a) * 2.3, 3.2 + Math.sin(a) * 2.3, GR + 1.35 + (i % 2 ? .25 : -.25), { parent: wg }); }
+  { const c = document.createElement('canvas'); c.width = 512; c.height = 96; const cx = c.getContext('2d'); cx.font = '700 58px Gaegu, sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.lineWidth = 10; cx.strokeStyle = '#ffffff'; cx.strokeText('바깥 길', 256, 50); cx.fillStyle = '#2b6cb0'; cx.fillText('바깥 길', 256, 50); const sg = canvasSprite(c, 1.1); sg.position.set(-(GR + 1.4), 6.4, 0); scene.add(sg); }
   // 분수 (돌아가는 단면으로 깎은 돌)
   const lathe = pts => new T.LatheGeometry(pts.map(([x, y]) => new T.Vector2(x, y)), 40);
   const stoneM = mat('#efe4d2', { flatShading: false, roughness: .8 });
@@ -291,7 +298,7 @@ function gardenInput() {
     if (d.moved) { gd.yaw -= (e.clientX - d.lx) * .008; gd.pitch = Math.max(.12, Math.min(1.2, gd.pitch + (e.clientY - d.ly) * .004)); d.lx = e.clientX; d.ly = e.clientY; }
   });
   const up = e => {
-    gd.ptrs.delete(e.pointerId); const d = gd.down; if (gd.ptrs.size) return; gd.down = null; if (!d || d.moved || e.type === 'pointercancel') return;
+    gd.ptrs.delete(e.pointerId); const d = gd.down; if (gd.ptrs.size) return; gd.down = null; if (!d || d.moved || e.type === 'pointercancel' || gd.runMode) return; // 바깥 길에선 눌러 걷기·앉기 없음
     const rc = new T.Raycaster(), r = cv3.getBoundingClientRect(), me3 = gd.people[ctrl]; if (!me3) return;
     rc.setFromCamera(new T.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), gd.cam);
     if (gardenPlayTap(rc)) return; // 게시판 등
@@ -379,7 +386,8 @@ function gardenFrame(now) {
   const k = gd.keys, j = gd.joy || { x: 0, y: 0 };
   const fwd = (k.has('arrowup') || k.has('w')) - (k.has('arrowdown') || k.has('s')) - j.y, side = (k.has('arrowright') || k.has('d')) - (k.has('arrowleft') || k.has('a')) + j.x;
   const me3 = gd.people[ctrl];
-  if (me3 && gvOf(me3)) gvDrive(me3, fwd, side, dt); // 🚗 타고 있으면 탈것을 몰고 (garden3d-ride.js)
+  if (me3 && gd.runMode) grunDrive(me3, side, dt); // 🛣️ 바깥 길 (garden3d-run.js)
+  else if (me3 && gvOf(me3)) gvDrive(me3, fwd, side, dt); // 🚗 타고 있으면 탈것을 몰고 (garden3d-ride.js)
   else if (me3 && Math.hypot(fwd, side) > .15) {
     const hyp = Math.hypot(fwd, side), k1 = Math.min(1, hyp) / hyp * 1.2; // 대각선도 같은 빠르기
     me3.tx = me3.x + (-Math.sin(gd.yaw) * fwd + Math.cos(gd.yaw) * side) * k1; me3.tz = me3.z + (-Math.cos(gd.yaw) * fwd - Math.sin(gd.yaw) * side) * k1;
@@ -402,7 +410,7 @@ function gardenFrame(now) {
       const dx = p.tx - p.x, dz = p.tz - p.z, d = Math.hypot(dx, dz), step = Math.min(d, (mine || live ? 5 : 2.2) * dt); moving = d > .05;
       if (moving) { p.x += dx / d * step; p.z += dz / d * step; if (d > .2) p.faceT = Math.atan2(dx, dz); }
       if (!p.seat || d > 2) for (const [bx, bz, br] of gd.blocks) { const ex = p.x - bx, ez = p.z - bz, e = Math.hypot(ex, ez); if (e < br + .4) { p.x = bx + ex / (e || 1) * (br + .4); p.z = bz + ez / (e || 1) * (br + .4); } } // 분수·나무·연못은 돌아감
-      const r = Math.hypot(p.x, p.z); if (r > GR) { if (mine && p.exit) return openGarden(false); p.x *= GR / r; p.z *= GR / r; } // 울타리 밖으로는 못 감 (아치 문만)
+      const r = Math.hypot(p.x, p.z); if (r > GR) { if (mine && p.exit) return openGarden(false); if (mine && p.x < 0 && Math.abs(p.z) < 2.2) { grunStart(); continue; } p.x *= GR / r; p.z *= GR / r; } // 울타리 밖으로는 못 감 (아치 문만) // 서쪽 문으로 나가면 바깥 길
       if (mine && p.exit && !moving) return openGarden(false);
       if (p.seat && d < .3) { p.sitting = p.seat; p.seat = null; p.x = p.sitting.x; p.z = p.sitting.z; moving = false; } // 벤치에 닿으면 앉음
       if (mine && moving && now > (gd.nextStep || 0)) { gd.nextStep = now + 330; footstep(Math.abs(p.x) < 1.6 || Math.abs(p.z) < 1.6 || Math.hypot(p.x, p.z) < 7.2); }
@@ -497,7 +505,7 @@ function gardenRemote(all) { // 가족 자리를 받으면: 그리로 걸어가�
 // ----- 12월: 크리스마스 꾸미기 (모든 나무 꼬마전구·별, 울타리·아치·정자·분수 전구, 선물·지팡이 사탕·눈사람·화환) -----
 function gardenXmas(add, mat, bulbs, tops) {
   const T = gd.T, scene = gd.scene, ring = (cx, cz, r, y, n, skip) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; if (skip && skip(a)) continue; bulbs.push([cx + Math.cos(a) * r, y, cz + Math.sin(a) * r]); } };
-  ring(0, 0, GR + 1.6 + .95, 2.62, 200, a => Math.abs(a - Math.PI / 2) < .07); ring(0, 0, GR + 1.6 - .95, 2.62, 190, a => Math.abs(a - Math.PI / 2) < .07); // 생울타리 위 양쪽
+  ring(0, 0, GR + 1.6 + .95, 2.62, 200, a => Math.abs(a - Math.PI / 2) < .07 || Math.abs(a - Math.PI) < .07); ring(0, 0, GR + 1.6 - .95, 2.62, 190, a => Math.abs(a - Math.PI / 2) < .07 || Math.abs(a - Math.PI) < .07); // 생울타리 위 양쪽
   for (let i = 0; i <= 22; i++) { const a = i / 22 * Math.PI; bulbs.push([Math.cos(a) * 2.55, 3.2 + Math.sin(a) * 2.55, GR + 1.1]); } // 아치
   ring(0, 0, 3.85, 1.02, 40); ring(0, .3, 1.6, 2.85, 18); // 분수 가장자리
   for (let i = 0; i < 6; i++) { const a0 = i / 6 * Math.PI * 2, a1 = (i + 1) / 6 * Math.PI * 2; for (let j = 0; j < 7; j++) { const u = j / 7, x = Math.cos(a0) * (1 - u) + Math.cos(a1) * u, z = Math.sin(a0) * (1 - u) + Math.sin(a1) * u; bulbs.push([x * 4.75, 3.5, -30 + z * 4.75]); } } // 정자 지붕 끝

@@ -52,12 +52,12 @@ function gvMake(k, c, x, z, h) { // 탈것 하나 (내 것·가족 것 같이 �
 }
 function gvAnim(v, dt, t) { // 바퀴 돌기·망아지 걸음
   const { wheels, legs, tail } = v.g.userData;
-  v.g.position.set(v.x, 0, v.z); v.g.rotation.y = v.h;
+  const jy = v.jy || 0; v.g.position.set(v.x, jy, v.z); v.g.rotation.y = v.h; v.seat.y = GV[v.k][4] + jy; // jy: 바깥 길에서 뛴 높이
   for (const [w, r] of wheels) w.rotation.x += v.speed * dt / r;
   if (legs.length) { // 빠를수록 크게 걷고, 등이 살짝 들썩임
     v.roll += v.speed * dt * 1.6; const a = Math.min(.6, v.speed * .08);
     legs.forEach((l, i) => { l.rotation.x = Math.sin(v.roll + (i === 0 || i === 3 ? 0 : Math.PI)) * a; });
-    const bob = Math.abs(Math.sin(v.roll)) * Math.min(.08, v.speed * .012); v.g.position.y = bob; v.seat.y = GV[HORSE][4] + bob;
+    const bob = Math.abs(Math.sin(v.roll)) * Math.min(.08, v.speed * .012); v.g.position.y = bob + jy; v.seat.y = GV[HORSE][4] + bob + jy;
     tail.rotation.z = Math.sin(t * 2.5) * .25;
   }
   const s = v.seat; s.x = v.x + Math.sin(v.h) * s.back; s.z = v.z + Math.cos(v.h) * s.back; s.face = v.h;
@@ -71,7 +71,7 @@ function gvColorMenu(k) {
   const [name, emoji, , , , , , cols] = GV[k], last = +localStorage.getItem('garden:gvc' + k) || 0;
   panel(`<h3>${emoji} 무슨 색 ${name}?</h3><div class="grid">${cols.map(([n, c], i) => `<button data-c="${i}"${i === last ? ' class="on"' : ''}><span style="display:inline-block;width:1em;height:1em;border-radius:50%;vertical-align:-.15em;background:${c};border:1px solid #0004"></span> ${n}</button>`).join('')}</div>`, b => {
     if (!('c' in b.dataset)) return;
-    localStorage.setItem('garden:gvc' + k, b.dataset.c); $g('gpanel').hidden = true; gvSummon(k, +b.dataset.c);
+    localStorage.setItem('garden:gvc' + k, b.dataset.c); localStorage.setItem('garden:gvk', k); $g('gpanel').hidden = true; gvSummon(k, +b.dataset.c);
   });
 }
 function gvSummon(k, c = 0) {
@@ -109,11 +109,12 @@ function gvDrive(p, fwd, side, dt) { // 조이스틱 방향(카메라 기준)으
   v.speed += (want - v.speed) * Math.min(1, dt * (want > v.speed ? 2.2 : 3.5));
   v.x += Math.sin(v.h) * v.speed * dt; v.z += Math.cos(v.h) * v.speed * dt;
   for (const [bx, bz, br] of gd.blocks) { const ex = v.x - bx, ez = v.z - bz, e = Math.hypot(ex, ez); if (e < br + rad) { v.x = bx + ex / (e || 1) * (br + rad); v.z = bz + ez / (e || 1) * (br + rad); v.speed *= .7; } }
-  const r = Math.hypot(v.x, v.z), max = GR - rad - .3; if (r > max) { v.x *= max / r; v.z *= max / r; v.speed *= .7; } // 울타리 안에서만
+  const r = Math.hypot(v.x, v.z), max = GR - rad - .3; if (r > max && v.x < 0 && Math.abs(v.z) < 2.2) return grunStart(); // 서쪽 문: 바깥 길
+  if (r > max) { v.x *= max / r; v.z *= max / r; v.speed *= .7; } // 울타리 안에서만
   gvPlace(p);
 }
 function gvCtx(list, me3) { // 액션 버튼: 타고 있으면 내리기, 가까우면 타기
-  const v = gv.veh; if (!v) return;
+  const v = gv.veh; if (!v || gd.runMode) return;
   if (gvOf(me3)) return list.push([`⬇️ ${GV[v.k][0]}에서 내리기`, () => gvGetOff()]);
   if (Math.hypot(v.x - me3.x, v.z - me3.z) < (v.k === 0 ? 2.4 : 1.9)) list.push([`${GV[v.k][1]} ${GV[v.k][0]} 타기`, gvGetOn]);
 }
@@ -152,7 +153,7 @@ function gardenGvFrame(now, dt) {
     for (const o of Object.values(gv.others)) gd.scene.remove(o.g); gv.others = {};
     if (gd.db) { gv.unsub = gd.db.on('gardenWorld/rides', all => gvSync(all || {})); if (gd.db.gone) gd.db.gone('gardenWorld/rides/' + ctrl).catch(() => {}); gvSend(true); }
   }
-  gvOthersFrame(dt, t);
+  gvOthersFrame(dt, t); if (gd.runMode) grunFrame(now, dt);
   const v = gv.veh; if (!v) return;
   const p = gd.people[ctrl]; if (gv.riding && (!p || p.sitting !== v.seat)) { gv.riding = false; v.speed = 0; if (p && !p.sitting) gvGetOffSpot(p, v); gvSend(true); } // 다른 일로 일어났으면 옆에 내림
   if (!gv.riding) v.speed *= Math.max(0, 1 - dt * 4);
