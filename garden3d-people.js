@@ -233,7 +233,7 @@ function doAct(i) { // 내가 고른 행동: 몸짓 + 말, 혼자 노는 정원�
 }
 function gardenActsUI() { // 오른쪽 아래 🦘 점프 + 액션 버튼 (그림만), 왼쪽 위 도구 줄에 🙌 같이 놀자 (누르면 행동 11가지)
   const bar = document.getElementById('gemote'), menu = document.getElementById('gacts');
-  const jump = Object.assign(document.createElement('button'), { textContent: '🦘', className: 'big', ariaLabel: '점프 (스페이스)', title: '점프 (스페이스)' }); jump.onclick = () => doAct(ACT.jump);
+  const jump = Object.assign(document.createElement('button'), { textContent: '🦘', className: 'big', ariaLabel: '점프 (스페이스)', title: '점프 (스페이스)' }); jump.onpointerdown = e => { e.preventDefault(); jump.t = performance.now(); doAct(ACT.jump); }; jump.onclick = () => { if (performance.now() - (jump.t || 0) > 700) doAct(ACT.jump); }; // 누르는 순간 점프: 다른 손가락으로 조이스틱을 잡고 있으면 폰은 click 을 안 보내서
   const open = Object.assign(document.createElement('button'), { textContent: '🙌', ariaLabel: '같이 놀자! 행동 고르기', title: '같이 놀자!' }); open.ariaExpanded = 'false';
   open.onclick = () => { menu.hidden = !menu.hidden; open.ariaExpanded = String(!menu.hidden); const fm = document.getElementById('gforms'); if (fm) fm.hidden = true; };
   const act = Object.assign(document.createElement('button'), { id: 'gact', textContent: '✋', className: 'big', disabled: true, ariaLabel: '줍기·놓기·행동 (E 키)', title: '줍기·놓기·행동 (E 키)' });
