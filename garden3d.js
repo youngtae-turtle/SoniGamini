@@ -2,7 +2,7 @@
 // three.js 는 처음 들어갈 때만 불러옴 (주소는 dreamhouse.html 의 importmap). dreamhouse.html 의 sprites·MEMBERS·ctrl·night·fx·sfxOn·toast 를 씀
 // 조종: 땅을 누르면 걸어감 · 밀면 카메라가 돎(위아래로 밀면 높이) · 두 손가락·휠로 가까이 · 조이스틱·방향키·WASD · 의자·놀이기구를 두 번 누르면 앉거나 탐 · 아치 문으로 나감
 // 하늘·해는 지금 시각을 따라가고(7시~19시 낮, 노을), 풍경은 달마다 계절이 바뀜 (주소 끝에 ?season=4 처럼 달을 붙이면 미리 보기)
-// 놀거리(꽃 키우기·꾸미기·낚시·나비·보물·사진·게시판·화질 조절)는 garden3d-play.js (gardenPlay* 함수)
+// 놀거리(꽃 키우기·꾸미기·낚시·나비·보물·게시판·화질 조절)는 garden3d-play.js (gardenPlay* 함수)
 // 같이 접속: config.js 의 FIREBASE 가 있으면 정원에 들어온 가족끼리 자리·앉기·인사·말풍선이 실시간으로 보임 (gardenLive). 없으면 다른 가족은 혼자 거니는 모습
 const gardenBox = document.getElementById('garden3d'), GR = 37; // GR: 생울타리 안쪽 반지름 (아치 문은 남쪽 +z)
 const gd = { raf: 0, keys: new Set(), yaw: 0, pitch: .45, dist: 10, people: {}, joy: null, ptrs: new Map(), time: { value: 0 } };

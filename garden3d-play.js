@@ -2,7 +2,7 @@
 // 14 꽃 심고 키우기: 🌱 로 내 앞에 씨앗을 심고, 하루 한 번 물을 주면 씨앗 → 새싹 → 꽃봉오리 → 꽃 (물 준 날 3일)
 // 15 정원 꾸미기: 🪴 로 장식을 내 앞에 놓음. 꽃·장식은 Firebase gardenWorld 에 저장되어 가족 모두 같은 정원 (같이 접속이 될 때만). 치우기는 놓은 사람만
 // 16 연못 낚시 · 17 나비 잡기 · 오늘의 보물(하루 3개, 사람마다 자리가 다름): 📖 도감은 gardenDex/<내 아이디> (같이 접속이 안 되면 이 기기에만)
-// 18 📷 사진: 가족이 옆에 모여 손 흔들고 찰칵 → 일상기록에 올리거나 저장 · 19 정자 앞 게시판: 다가오는 일정과 여행 사진 (누르면 크게)
+// 19 정자 앞 게시판: 다가오는 일정과 여행 사진 (누르면 크게)
 // 20 화질: ⚡ 로 자동·높음·보통·낮음. 자동이면 버벅일 때 한 단계씩 낮춤 (빛 번짐 → 그림자 해상도 → 그림자·풀 절반)
 const PLANTS = [['해바라기', '#ffd43b', '🌻'], ['튤립', '#ff6b6b', '🌷'], ['장미', '#e64980', '🌹'], ['데이지', '#ffffff', '🌼'], ['수국', '#74c0fc', '💠']];
 const DECOR = [['화분', '🪴'], ['등불', '🏮'], ['바람개비', '🎡'], ['새집', '🐦'], ['버섯', '🍄'], ['돌탑', '🪨'], ['곰 인형', '🧸'], ['플라밍고', '🦩']];
@@ -39,11 +39,11 @@ function gardenPlayBuild() {
   gp.toys = TOYS.map(([name, emoji, home], i) => { const g = toyMesh(i); g.position.set(home[0], 0, home[1]); gd.scene.add(g); return { i, name, emoji, home, g }; });
   // 왼쪽 도구 줄
   const tools = $g('gtools');
-  for (const [key, label, aria] of [['seed', '🌱', '씨앗 심기'], ['decor', '🪴', '정원 꾸미기'], ['photo', '📷', '사진 찍기'], ['dex', '📖', '도감'], ['q', '⚡', '화질']]) {
+  for (const [key, label, aria] of [['seed', '🌱', '씨앗 심기'], ['decor', '🪴', '정원 꾸미기'], ['dex', '📖', '도감'], ['q', '⚡', '화질']]) {
     const b = Object.assign(document.createElement('button'), { textContent: label, title: aria, ariaLabel: aria }); b.dataset.t = key; tools.append(b);
   }
   gardenFunBuild();
-  tools.onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.t) return; ({ seed: seedMenu, decor: decorMenu, photo: takePhoto, dex: showDex, q: cycleQuality })[b.dataset.t](); }; // 🪄·🙌 는 따로 열림
+  tools.onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.t) return; ({ seed: seedMenu, decor: decorMenu, dex: showDex, q: cycleQuality })[b.dataset.t](); }; // 🪄·🙌 는 따로 열림
   $g('gctx').onclick = e => { const b = e.target.closest('button'); if (b && gp.ctxActs) gp.ctxActs[+b.dataset.i](); };
 }
 function toyMesh(i) {
@@ -257,29 +257,6 @@ function showDex() {
   const d = gp.dex || emptyDex(), sec = (title, list, got, pick) => `<h4>${title} ${Object.keys(got).length}/${list.length}</h4><div class="grid">${list.map((x, i) => got[i] ? `<span class="dex">${pick(x)} ${x[0]} ×${got[i]}</span>` : '<span class="dex">❓</span>').join('')}</div>`;
   const mine = Object.values(gp.plants).filter(o => o.v.by === me()), bloom = mine.filter(o => stageOf(o.v) === 3).length;
   panel(`<h3>📖 ${memberName(me())}의 정원 도감</h3>${sec('🎣 물고기', FISH, d.fish || {}, x => x[1])}${sec('🦋 나비', BUGS, d.bug || {}, () => '🦋')}${sec('💎 보물', GEMS, d.gem || {}, x => x[1])}<h4>🌱 내가 심은 꽃 ${mine.length}송이 · 활짝 핀 꽃 ${bloom}송이</h4><h4>🎁 받은 선물</h4><p>${Object.entries(d.gift || {}).map(([w, n]) => `${memberName(w)} ${n}번`).join(' · ') || '아직 없어요'}</p>${gd.db ? '' : '<p>같이 접속이 안 될 때 모은 건 이 기기에만 저장돼요</p>'}`);
-}
-
-// ----- 18 사진 -----
-async function takePhoto() {
-  const p = gd.people[ctrl]; if (!p) return;
-  $g('gpanel').hidden = true;
-  if (!gd.live) { let i = 0; for (const q of Object.values(gd.people)) if (q !== p) { i++; const off = (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 1.3; q.seat = q.sitting = null; q.x = q.tx = p.x + Math.cos(gd.yaw) * off; q.z = q.tz = p.z - Math.sin(gd.yaw) * off; q.next = performance.now() + 15000; wave(q); } } // 혼자 노는 정원: 가족이 옆에 모임
-  wave(p); say(p, '하나, 둘, 셋! 📷', 1600);
-  await new Promise(r => setTimeout(r, 700));
-  if (gardenBox.hidden) return;
-  if (gd.bloom.enabled) gd.comp.render(); else gd.ren.render(gd.scene, gd.cam); // 그린 바로 뒤에 베껴야 그림이 남아 있음
-  const src = gd.ren.domElement, k = Math.min(1, 1600 / Math.max(src.width, src.height)), c = Object.assign(document.createElement('canvas'), { width: Math.round(src.width * k), height: Math.round(src.height * k) }), x = c.getContext('2d');
-  x.drawImage(src, 0, 0, c.width, c.height);
-  const fs = Math.round(c.height * .045); x.font = `700 ${fs}px Gaegu, sans-serif`; x.textAlign = 'right'; x.fillStyle = '#fff'; x.shadowColor = '#0008'; x.shadowBlur = 6;
-  x.fillText(`🌷 비밀 정원 · ${kstDay().replace(/-/g, '.')}`, c.width - fs * .6, c.height - fs * .6);
-  const photo = c.toDataURL('image/jpeg', .88);
-  const fl = Object.assign(document.createElement('div'), { className: 'gflash' }); gardenBox.append(fl); setTimeout(() => fl.remove(), 500); gardenBeep(1500);
-  panel(`<h3>📷 찰칵!</h3><img src="${photo}" alt="정원에서 찍은 사진"><p><input id="gcap" maxlength="150" value="비밀 정원에서 📷" aria-label="사진 설명"></p><p><button data-a="up">📤 일상기록에 올리기</button> <a class="btn" download="비밀정원-${kstDay()}.jpg" href="${photo}">💾 저장</a></p>`, async b => {
-    if (b.dataset.a !== 'up' || typeof api === 'undefined') return;
-    b.disabled = true; b.textContent = '올리는 중…';
-    try { await api({ action: 'daily-add', photo, caption: $g('gcap').value.trim() }); $g('gpanel').hidden = true; gardenMsg('📤 일상기록에 올렸어요'); }
-    catch (err) { b.disabled = false; b.textContent = '📤 다시 올리기'; gardenMsg('올리지 못했어요: ' + err.message); }
-  });
 }
 
 // ----- 19 게시판: 다가오는 일정(달력·D-Day)과 최근 여행 사진 둘 -----
