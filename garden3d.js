@@ -180,9 +180,9 @@ function gardenBuild() {
   add(new T.CylinderGeometry(4.2, 4.4, .3, 6), '#efe4d2', 0, .15, gz, { cast: false });
   for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; if (i === 1) continue; add(new T.CylinderGeometry(.16, .18, 3.4, 8), white, Math.cos(a) * 3.7, 1.85, gz + Math.sin(a) * 3.7); gd.blocks.push([Math.cos(a) * 3.7, gz + Math.sin(a) * 3.7, .3]); }
   add(new T.ConeGeometry(4.8, 2.2, 6), season === 'winter' ? '#ffffff' : '#c0684f', 0, 4.65, gz, { ry: Math.PI / 6 }); add(new T.SphereGeometry(.25, 8, 6), '#c9a24b', 0, 5.85, gz);
-  const ring = add(new T.TorusGeometry(2.1, .3, 6, 24, Math.PI * 1.4), benchM, 0, .62, gz, { ry: 0 }); ring.rotation.x = -Math.PI / 2; ring.rotation.z = -Math.PI * .2 + Math.PI;
+  const ring = add(new T.TorusGeometry(2.1, .3, 6, 24, Math.PI * 1.4), benchM, 0, .62, gz, { ry: 0 }); ring.rotation.x = -Math.PI / 2; ring.rotation.z = -Math.PI * .2; // 빈 곳은 남쪽 입구, 자리는 북쪽
   const gHit = add(new T.CylinderGeometry(2.6, 2.6, 1.2, 12), new T.MeshBasicMaterial({ visible: false }), 0, .6, gz, { cast: false });
-  for (const a of [-2.2, -1.57, -.94]) gd.seats.push({ x: Math.cos(a) * 2.1, z: gz + Math.sin(a) * 2.1, y: .7, face: Math.atan2(-Math.cos(a), -Math.sin(a)), hit: gHit });
+  for (const a of [-2.2, -1.57, -.94]) gd.seats.push({ x: Math.cos(a) * 2.1, z: gz + Math.sin(a) * 2.1, y: .9, face: Math.atan2(-Math.cos(a), -Math.sin(a)), hit: gHit }); // y: 둥근 의자 윗면
   gd.seatMeshes.push(gHit);
   // 가로등 넷: 밤엔 불이 켜짐
   gd.lamps = [];
@@ -270,6 +270,7 @@ function gardenPeople() { // 조종하는 사람은 입구 안쪽에, 다른 가
   gardenFormsOpen();
 }
 const homeRig = id => makeChar(id, { ...(window.dancerPreview ? dancerPreview.defaults(id) : {}), ...(sprites[id] && sprites[id].look) }, sprites[id] && sprites[id].photo); // 우리집에서 꾸민 모습 그대로
+const sitDrop = p => p.rig && p.rig.form ? 0 : .55 * (CHAR_H[p.id] || 1); // 발(바닥)에서 엉덩이까지: 원래 모습만. 변신한 모습은 formAnim 이 몸을 내려 엉덩이를 맞춤
 const seatTaken = (st, who) => Object.values(gd.people).some(q => q !== who && (q.seat === st || q.sitting === st));
 function wave(p) { startAct(p, ACT.wave); }
 
@@ -403,7 +404,7 @@ function gardenFrame(now) {
       if (p.seat && d < .3) { p.sitting = p.seat; p.seat = null; p.x = p.sitting.x; p.z = p.sitting.z; moving = false; } // 벤치에 닿으면 앉음
       if (mine && moving && now > (gd.nextStep || 0)) { gd.nextStep = now + 330; footstep(Math.abs(p.x) < 1.6 || Math.abs(p.z) < 1.6 || Math.hypot(p.x, p.z) < 7.2); }
     }
-    const hh = CHAR_H[id] || 1, lift = animChar(p, now, dt, moving) * hh, y = p.sitting ? p.sitting.y - .55 * hh : 0; // 앉으면 엉덩이가 의자에
+    const hh = CHAR_H[id] || 1, lift = animChar(p, now, dt, moving) * hh, y = p.sitting ? p.sitting.y - sitDrop(p) : 0; // 앉으면 엉덩이가 의자에
     p.spr.position.set(p.x, y, p.z); p.shadow.position.set(p.x, .06, p.z); p.shadow.visible = !p.sitting; p.shadow.scale.setScalar(hh * (1 - Math.min(.5, lift * .4))); p.tag.position.set(p.x, y + lift + 2.2 * hh, p.z); p.tag.visible = p.spr.visible && !p.bubble;
     if (p.bubble) {
       if (now > p.bubbleUntil) { gd.scene.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble.material.dispose(); p.bubble = null; }

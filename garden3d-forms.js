@@ -164,7 +164,7 @@ async function makeForm(id, code) {
   model.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } }); // 움직이는 뼈 때문에 가끔 사라지는 것 막기
   const rig = fitForm(id, model), mix = new T.AnimationMixer(model), hips = model.getObjectByName('mixamorigHips'), bone = n => model.getObjectByName('mixamorig' + n);
   rig.hands = [bone('RightHand'), bone('LeftHand')];
-  rig.bones = Object.fromEntries(['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightUpLeg', 'RightLeg', 'Spine1'].map(n => [n, bone(n)]));
+  rig.bones = Object.fromEntries(['RightArm', 'RightForeArm', 'RightHand', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightUpLeg', 'RightLeg', 'RightFoot', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'Hips', 'Spine1'].map(n => [n, bone(n)]));
   const acts = {};
   for (const c0 of clips) { // 엉덩이 높이는 이 캐릭터 다리 길이에 맞춤
     const c = c0.clone(), hp = c.tracks.find(t => /Hips\.position$/.test(t.name));
@@ -202,11 +202,12 @@ function formAnim(p, now, dt, moving) {
   if (r.mix) { // 사람 친구: 진짜 움직임 (서기·걷기·달리기·점프)
     const want = name === 'jump' ? 'jump' : moving && !p.sitting ? (p === gd.people[ctrl] || p.live ? 'run' : 'walk') : 'idle', next = r.acts[want] || r.acts.idle;
     if (next && next !== r.cur) { next.reset().play(); if (r.cur) next.crossFadeFrom(r.cur, .2, false); r.cur = next; }
-    r.mix.update(dt); if (p.sitting) by = .55; // 앉는 움직임이 없어서 의자 위에 섬
+    r.mix.update(dt);
     if (name === 'jump') by += 3.6 * u * (1 - u); // 몸짓만 하지 않고 실제로 떠오름
     if (r.bones.RightArm) humanPose(p, r, name, u, k, t);
+    if (p.sitting && r.bones.Hips) { r.body.position.y = 0; r.root.updateMatrixWorld(true); by += .12 - (r.bones.Hips.getWorldPosition(V(4)).y - r.root.position.y) / r.root.scale.y; } // 엉덩이를 자리 윗면에
   } else { // 장난감 친구: 통통 튀며
-    if (moving) { by = Math.abs(Math.sin(t * 9)) * .14; sway = Math.sin(t * 9) * .08; } else by = Math.abs(Math.sin(t * 2.2 + p.x)) * .02;
+    if (p.sitting) by = -.45; else if (moving) { by = Math.abs(Math.sin(t * 9)) * .14; sway = Math.sin(t * 9) * .08; } else by = Math.abs(Math.sin(t * 2.2 + p.x)) * .02; // 앉기: 몸이 굽지 않아서 자리 앞 끝에 걸터앉아 다리를 늘어뜨림
     if (name === 'jump') by += 3.6 * u * (1 - u);
     if (['dance', 'play', 'laugh', 'clap'].includes(name)) by += Math.abs(Math.sin(t * 8)) * .18 * k;
     const s = Math.sin(Math.PI * Math.min(1, u)); // 손발이 없어서 몸 전체로 (차기·붓기·줍기·던지기…)
@@ -220,11 +221,11 @@ function formAnim(p, now, dt, moving) {
       case 'eat': tilt -= .15 * k + Math.abs(Math.sin(t * 10)) * .08 * k; break;
       case 'catch': by += .5 * s; tilt += .2 * s; break;
     }
-    if (r.arms) { const s = moving ? Math.sin(t * 9) * .6 : 0, up = ['wave', 'here', 'heart', 'play', 'dance'].includes(name) ? 2.4 * k : 0; r.arms.L.a.rotation.x = -s; r.arms.R.a.rotation.x = s; r.arms.R.a.rotation.z = .16 + up; if (name !== 'wave' && name !== 'here') r.arms.L.a.rotation.z = -.16 - up; }
+    if (r.arms) { const s = moving ? Math.sin(t * 9) * .6 : 0, up = ['wave', 'here', 'heart', 'play', 'dance'].includes(name) ? 2.4 * k : p.sitting && p.sitting.swing ? 2.7 : 0; r.arms.L.a.rotation.x = -s; r.arms.R.a.rotation.x = s; r.arms.R.a.rotation.z = .16 + up; if (name !== 'wave' && name !== 'here') r.arms.L.a.rotation.z = -.16 - up; } // 그네: 두 팔로 줄을
     if (r.bulb) r.bulb.material.emissiveIntensity = 1.5 + Math.sin(t * 6) * 1.2;
     if (r.wobble) r.wobble.scale.set(1.05 + Math.sin(t * 5) * .04, .85 - Math.sin(t * 5) * .04, 1 + Math.sin(t * 5) * .04);
   }
-  r.body.position.y = by; r.body.rotation.set(tilt, 0, sway);
+  r.body.position.y = by; r.body.position.z = p.sitting && !r.mix ? .3 : 0; r.body.rotation.set(tilt, 0, sway);
   heldFrame(p, now);
   turnChar(p, dt, spin);
   return by;
@@ -250,6 +251,14 @@ function humanPose(p, r, name, u, k, t) {
   if (hk === 'two' || hk === 'rod') { R([-.15, -.55, 1], [.45, .05, 1], 1); L([.15, -.55, 1], [-.45, .05, 1], 1); }
   if (hk === 'flower') R([.1, -.8, .6], [.6, .55, .55], 1);
   if (hk === 'stick') R([0, -.35, 1], [0, -.05, 1], 1);
+  const st = p.sitting;
+  if (st) { // 앉기: 허벅지는 앞으로, 종아리는 아래로 · 손은 자리에 맞게 (무릎·그네 줄·시소 손잡이·모닥불)
+    for (const [a, b, c] of [['RightUpLeg', 'RightLeg', 'RightFoot'], ['LeftUpLeg', 'LeftLeg', 'LeftFoot']]) { aimBone(r, B[a], B[b], [0, -.1, 1], 1); aimBone(r, B[b], B[c], [0, -1, .15], 1); }
+    if (st.swing) { R([-.12, 1, .05], [-.02, 1, .1], 1); L([.12, 1, .05], [.02, 1, .1], 1); }
+    else if (st.saw) { R([-.1, -.55, 1], [0, -.35, 1], 1); L([.1, -.55, 1], [0, -.35, 1], 1); }
+    else if (st.camp && night) { R([-.1, -.4, 1], [0, .15, 1], 1); L([.1, -.4, 1], [0, .15, 1], 1); }
+    else if (!hk) { R([-.05, -1, .45], [0, -.35, 1], 1); L([.05, -1, .45], [0, -.35, 1], 1); } // 손은 무릎 위
+  }
   switch (name) {
     case 'kick': aimBone(r, B.RightUpLeg, B.RightLeg, [0, -.45, 1], s); break;
     case 'pour': R([0, -.35, 1], [0, -.6, 1], k); bendBone(r, B.Spine1, .25 * k); break;

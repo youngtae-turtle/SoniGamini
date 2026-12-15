@@ -250,7 +250,8 @@ function animChar(p, now, dt, moving) {
   const r = p.rig, t = now / 1000; if (!r) return 0;
   if (r.form) return formAnim(p, now, dt, moving); // 🪄 변신한 모습 (garden3d-forms.js)
   let ll = 0, rl = 0, la = 0, ra = 0, laz = .1, raz = -.1, ty = 0, tz = 0, hx = 0, hz = 0, by = 0, spin = 0, face = 'base', mic = false;
-  if (p.sitting) { ll = rl = -1.45; la = ra = -.45; laz = .15; raz = -.15; }
+  if (p.sitting) { const st = p.sitting; ll = rl = -1.45; la = ra = -.45; laz = .15; raz = -.15; // 앉은 자리에 맞게 손: 그네는 줄을, 시소는 손잡이를 잡고, 모닥불 앞에선 손을 쬠
+    if (st.swing) { la = ra = -2.75; laz = .22; raz = -.22; } else if (st.saw) { la = ra = -1.25; laz = .2; raz = -.2; } else if (st.camp && night) { la = ra = -1.2; laz = .3; raz = -.3; } }
   else if (moving) { const s = Math.sin(t * 11); ll = s * .7; rl = -s * .7; if (!p.holding) { la = -s * .6; ra = s * .6; } by = Math.abs(Math.cos(t * 11)) * .05; tz = s * .03; }
   else { by = Math.sin(t * 2.2 + p.x) * .008; hz = Math.sin(t * .7 + p.z) * .05; } // 숨쉬기
   if (p.holding && !p.sitting) { const hk = p.holdKind; if (hk === 'can' || hk === 'basket') { ra = -.2; raz = -.12; } else if (hk === 'flower') { ra = -1.35; raz = .35; } else if (hk === 'stick') { ra = -1.25; raz = -.05; } else { la = ra = -1.15; laz = .28; raz = -.28; } } // 물건마다 드는 손

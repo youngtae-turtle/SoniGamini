@@ -288,7 +288,7 @@ function seatsFrame(now, dt, me3) {
   for (const st of gd.seats) {
     if (st.swing) {
       const q = rider(st); st.a = q ? Math.sin(t * 2.3 + st.z) * .55 : st.a * Math.max(0, 1 - dt * 2); st.swing.rotation.z = st.a;
-      if (q) { const hh = CHAR_H[q.id] || 1, L = 2.35; q.spr.position.x = st.x + Math.sin(st.a) * L; q.spr.position.y = 3.1 - Math.cos(st.a) * L - .55 * hh; q.tag.position.x = q.spr.position.x; if (q.bubble) q.bubble.position.x = q.spr.position.x; }
+      if (q) { const hh = CHAR_H[q.id] || 1, L = 2.35; q.spr.position.x = st.x + Math.sin(st.a) * L; q.spr.position.y = 3.1 - Math.cos(st.a) * L - sitDrop(q); q.tag.position.x = q.spr.position.x; if (q.bubble) q.bubble.position.x = q.spr.position.x; }
     }
   }
   const ends = gd.seats.filter(s => s.saw);
