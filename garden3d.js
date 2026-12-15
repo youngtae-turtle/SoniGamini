@@ -23,7 +23,7 @@ async function openGarden(open) {
   gardenBox.hidden = !open; cancelAnimationFrame(gd.raf); gd.keys.clear(); gardenSound(false); gardenLive(false);
   if (!open) { dirty = true; return; }
   try {
-    if (!gd.T) [gd.T, gd.A] = await Promise.all([import('three'), Promise.all(['objects/Sky.js', 'geometries/RoundedBoxGeometry.js', 'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js'].map(f => import('three/addons/' + f))).then(ms => Object.assign({}, ...ms))]);
+    if (!gd.T) [gd.T, gd.A] = await Promise.all([import('three'), Promise.all(['objects/Sky.js', 'geometries/RoundedBoxGeometry.js', 'postprocessing/EffectComposer.js', 'postprocessing/RenderPass.js', 'postprocessing/UnrealBloomPass.js', 'postprocessing/OutputPass.js', 'utils/BufferGeometryUtils.js'].map(f => import('three/addons/' + f))).then(ms => Object.assign({}, ...ms))]);
   } catch { gardenBox.hidden = true; return toast('정원을 불러오지 못했어요'); }
   if (gardenBox.hidden) return; // 불러오는 동안 닫음
   if (!gd.scene) gardenBuild();
@@ -194,6 +194,7 @@ function gardenBuild() {
   }
   if (xmas) gardenXmas(add, mat, bulbs, tops);
   gardenBackdrop(add, mat);
+  gardenBake();
   // 나비 (밤엔 숨음)
   gd.flies = Array.from({ length: 8 }, (_, i) => {
     const grp = new T.Group(), wing = new T.MeshStandardMaterial({ color: BUGS[i % BUGS.length][1], side: T.DoubleSide, roughness: .6 }), w = new T.CircleGeometry(.22, 6);
@@ -571,4 +572,25 @@ function gardenBackdrop(add, mat) {
     else if (kind === 1) { const hill = add(new T.SphereGeometry(w / 2, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), snowy ? '#e6ecf0' : GREEN[(i + 1) % 3], x, 0, z, opt); hill.scale.y = h / (w / 2); } // 둥근 언덕
     else { add(new T.CylinderGeometry(w * .28, w / 2, h * .7, 8), m, x, h * .35, z, opt); if (snowy) add(new T.CylinderGeometry(w * .28, w * .3, 1.5, 8), '#f8f9fa', x, h * .7, z, opt); } // 평평한 산
   });
+}
+
+// ----- 움직이지 않는 것(나무·울타리·벤치·장식·산…)을 재료마다 하나로 합침: 한 장면을 천 번 넘게 나눠 그리던 것을 수십 번으로 (폰에서 버벅이지 않게) -----
+function gardenBake() {
+  const T = gd.T, skip = new Set([gd.ground, ...gd.pads, ...gd.ripples, ...(gd.ornaments || []), gd.star, ...gd.lamps.map(l => l[0]), ...gd.seatMeshes]), moving = new Set(gd.canopies), groups = new Map(), done = [];
+  gd.scene.updateMatrixWorld(true);
+  gd.scene.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || skip.has(o) || !o.material.isMeshStandardMaterial || o.material.transparent || o.material === gd.water) return;
+    for (let a = o.parent; a; a = a.parent) if (moving.has(a)) return; // 바람에 흔들리는 잎은 그대로
+    const key = o.material.uuid + (o.castShadow ? '+' : '-'); if (!groups.has(key)) groups.set(key, { m: o.material, cast: o.castShadow, geos: [] });
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+    groups.get(key).geos.push(g.applyMatrix4(o.matrixWorld)); done.push(o);
+  });
+  for (const { m, cast, geos } of groups.values()) {
+    if (geos.some(g => !g.attributes.uv)) for (const g of geos) g.deleteAttribute('uv'); // 합치려면 모두 같은 속성이어야 함
+    const merged = gd.A.mergeGeometries(geos); if (!merged) continue;
+    const mesh = new T.Mesh(merged, m); mesh.castShadow = cast; mesh.receiveShadow = true; gd.scene.add(mesh);
+  }
+  for (const o of done) o.parent.remove(o);
+  gd.baked = done.length;
 }

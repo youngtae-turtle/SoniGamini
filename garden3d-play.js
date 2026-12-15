@@ -359,9 +359,9 @@ function panel(html, onClick) {
 // ----- 매 프레임 -----
 function gardenPlayFrame(now, dt, me3) {
   const t = now / 1000, mode = localStorage.getItem('garden:q') || 'auto';
-  if (mode === 'auto' && gd.q > 0 && dt > 0 && dt < .25) { // 자동 화질: 120번 그린 평균이 초당 24번보다 느리면 한 단계 낮춤
+  if (mode === 'auto' && dt > 0 && dt < .25 && !document.hidden) { // 자동 화질: 120번 그린 평균이 초당 24번보다 느리면 한 단계 낮추고, 초당 50번보다 빠르면 다시 올림 (예전에 낮춘 채로 굳지 않게)
     gp.samples.push(dt);
-    if (gp.samples.length >= 120) { const avg = gp.samples.reduce((a, b) => a + b) / gp.samples.length; gp.samples = []; if (avg > 1 / 24) { localStorage.setItem('garden:autoq', gd.q - 1); setQuality(gd.q - 1, `⚡ 화면이 버벅여서 화질을 ${gd.q === 2 ? '보통' : '낮음'}으로 낮췄어요`); } }
+    if (gp.samples.length >= 120) { const avg = gp.samples.reduce((a, b) => a + b) / gp.samples.length; gp.samples = []; if (avg < 1 / 50 && gd.q < 2) { localStorage.setItem('garden:autoq', gd.q + 1); setQuality(gd.q + 1); } else if (avg > 1 / 24 && gd.q > 0) { localStorage.setItem('garden:autoq', gd.q - 1); setQuality(gd.q - 1, `⚡ 화면이 버벅여서 화질을 ${gd.q === 2 ? '보통' : '낮음'}으로 낮췄어요`); } }
   }
   for (const it of Object.values(gp.plants)) it.g.rotation.z = Math.sin(t * 1.6 + it.v.x) * .05;
   for (const s of gp.spin) s.w.rotation.z = t * 4;

@@ -889,6 +889,13 @@ function useOf(ch) {
 const hammockSway = it => { const c = Object.values(chars).find(c => !(drag && drag.obj === c) && (useOf(c) || {}).it === it); return c ? charPose(c, performance.now()).swing || 0 : 0; };
 const rideRange = it => it.y > INT.top ? [INT.x1 + 140, INT.x2 - 140] : it.y > F2 + 40 ? [WL + 250, W - 250] : [X0 + 120, X1 - 120];
 const rideOf = ch => Object.keys(RIDES).find(k => ch.x === RIDES[k].x && ch.y === RIDES[k].y);
+const rideT0 = new Map(); // 탄 순간: 올라탄 자리(x0)에서 출발하게 위상을 맞춤. 1초 넘게 안 그려지면(내림·끌기) 다음에 새로 출발
+function ridePh(ch, key, x0, c, A, speed, now) {
+  let s = rideT0.get(ch);
+  if (!s || s.key !== key || now - s.last > 1000) rideT0.set(ch, s = { key, t0: now });
+  s.last = now;
+  return Math.asin(Math.max(-1, Math.min(1, (x0 - c) / A))) + (now - s.t0) / 1000 * speed / A;
+}
 function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (타는 중이면 움직임)
   if (ch.walk) { const q = walkAt(ch.walk, now) || ch.walk.pts[ch.walk.pts.length - 1]; return { x: q.x, y: q.y, im: 'walk' }; } // 두 번 누른 곳으로 걸어가는 중
   const ride = drag && drag.obj === ch ? null : rideOf(ch), t = now / 1000;
@@ -899,7 +906,7 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
     return { x: 4160 + DX, y: HG, im: 'wave' };
   }
   if (ride === 'swing') { const a = .55 * Math.sin(t * 2.6 + ch.seed); return { x: 5520 + DX + Math.sin(a) * 290, y: HG - 345 + Math.cos(a) * 290, rot: -a, im: 'stand', swing: a }; }
-  if (ride === 'bike') { const A = (W - WL) / 2 - 250, ph = t * 300 / A + ch.seed, bx = (W + WL) / 2 + A * Math.sin(ph), dir = Math.cos(ph) >= 0 ? 1 : -1; return { x: bx + dir * RIDE_DX(), bx, y: HG - 58, im: 'ride', flip: dir, bike: dir, spin: t * 9 }; } // 화면 끝에서 끝까지, 핸들 잡고
+  if (ride === 'bike') { const A = (W - WL) / 2 - 250, ph = ridePh(ch, 'bike', RIDES.bike.x, (W + WL) / 2, A, 300, now), bx = (W + WL) / 2 + A * Math.sin(ph), dir = Math.cos(ph) >= 0 ? 1 : -1; return { x: bx + dir * RIDE_DX(), bx, y: HG - 58, im: 'ride', flip: dir, bike: dir, spin: t * 9 }; } // 화면 끝에서 끝까지, 핸들 잡고
   const sp = !(drag && drag.obj === ch) && swimSpot(ch);
   if (sp) { // 수영 5초(제 튜브 둘레를 오락가락, 물 위로 윗몸만) → 제 튜브에 들어가 발장구 5초
     const ph = ((now + ch.seed * 3) % 10000) / 1000;
@@ -912,12 +919,12 @@ function charPose(ch, now) { // 지금 보이는 발 위치·기울기·그림 (
     return { x: bot - (bot - top) * u, y: lo - (lo - hi) * k / n, im: u > 0 && u < 1 ? 'walk' : 'stand' };
   }
   if (ride === 'moto') { // 화면 끝에서 끝까지 달림
-    const A = (W - WL) / 2 - 250, ph = t * 480 / A + ch.seed, dir = Math.cos(ph) >= 0 ? 1 : -1, mx = (W + WL) / 2 + A * Math.sin(ph);
+    const A = (W - WL) / 2 - 250, ph = ridePh(ch, 'moto', RIDES.moto.x, (W + WL) / 2, A, 480, now), dir = Math.cos(ph) >= 0 ? 1 : -1, mx = (W + WL) / 2 + A * Math.sin(ph);
     return { x: mx - 40 * dir, y: sitY(HG - 104) + Math.sin(now / 45) * 1.5, im: 'moto', flip: dir, moto: mx, dir, spin: ph * 14 }; // 안장 앞쪽에 앉아 핸들 잡기
   }
   const u = drag && drag.obj === ch ? null : useOf(ch);
   if (u && u.ride) { // 놓은 자전거 타기: 그 층 끝에서 끝까지 (1층·마당이면 화면 전체)
-    const [a, b] = rideRange(u.it), A = (b - a) / 2, ph = t * 300 / A + ch.seed, x = (a + b) / 2 + A * Math.sin(ph);
+    const [a, b] = rideRange(u.it), A = (b - a) / 2, ph = ridePh(ch, u.it, u.it.x, (a + b) / 2, A, 300, now), x = (a + b) / 2 + A * Math.sin(ph);
     const dir = Math.cos(ph) >= 0 ? 1 : -1;
     return { x: x + dir * RIDE_DX(), bx: x, y: ch.y, im: 'ride', flip: dir, dir, spin: t * 9, use: 1 };
   }
