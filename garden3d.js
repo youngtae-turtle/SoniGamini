@@ -379,7 +379,8 @@ function gardenFrame(now) {
   const k = gd.keys, j = gd.joy || { x: 0, y: 0 };
   const fwd = (k.has('arrowup') || k.has('w')) - (k.has('arrowdown') || k.has('s')) - j.y, side = (k.has('arrowright') || k.has('d')) - (k.has('arrowleft') || k.has('a')) + j.x;
   const me3 = gd.people[ctrl];
-  if (me3 && Math.hypot(fwd, side) > .15) {
+  if (me3 && gvOf(me3)) gvDrive(me3, fwd, side, dt); // 🚗 타고 있으면 탈것을 몰고 (garden3d-ride.js)
+  else if (me3 && Math.hypot(fwd, side) > .15) {
     const hyp = Math.hypot(fwd, side), k1 = Math.min(1, hyp) / hyp * 1.2; // 대각선도 같은 빠르기
     me3.tx = me3.x + (-Math.sin(gd.yaw) * fwd + Math.cos(gd.yaw) * side) * k1; me3.tz = me3.z + (-Math.cos(gd.yaw) * fwd - Math.sin(gd.yaw) * side) * k1;
     me3.seat = me3.sitting = null; me3.exit = me3.z > GR - 1.8 && Math.abs(me3.x) < 2.3 && me3.tz > me3.z; // 문 앞에서 문 쪽으로 걸으면 나감

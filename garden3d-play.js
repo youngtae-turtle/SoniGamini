@@ -42,7 +42,7 @@ function gardenPlayBuild() {
   for (const [key, label, aria] of [['seed', '🌱', '씨앗 심기'], ['decor', '🪴', '정원 꾸미기'], ['dex', '📖', '도감'], ['q', '⚡', '화질']]) {
     const b = Object.assign(document.createElement('button'), { textContent: label, title: aria, ariaLabel: aria }); b.dataset.t = key; tools.append(b);
   }
-  gardenFunBuild();
+  gardenFunBuild(); gardenGvBuild();
   tools.onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.t) return; ({ seed: seedMenu, decor: decorMenu, dex: showDex, q: cycleQuality })[b.dataset.t](); }; // 🪄·🙌 는 따로 열림
   $g('gctx').onclick = e => { const b = e.target.closest('button'); if (b && gp.ctxActs) gp.ctxActs[+b.dataset.i](); };
 }
@@ -357,10 +357,11 @@ function gardenPlayFrame(now, dt, me3) {
       }
     }
   }
-  gardenFunFrame(now, dt, me3);
+  gardenFunFrame(now, dt, me3); gardenGvFrame(now, dt);
   if (now - (gp.ctxAt || 0) < 150) return; gp.ctxAt = now; // 버튼은 0.15초마다 다시 봄
   if (gp.fish) return setCtx(gp.fish.phase === 'bite' ? [['❗ 낚아채기!', hookFish]] : [['🎣 기다리는 중… (그만)', stopFish]]);
   const list = [], near = (o, r) => Math.hypot(o.x - me3.x, o.z - me3.z) < r;
+  gvCtx(list, me3); if (gvOf(me3)) return setCtx(list); // 타고 있을 땐 내리기만
   funCtx(list, me3, 'first'); // 찾았다·먹기·선물·물뿌리개·공 차기
   if (gp.hold) { if (gp.hold.type !== 'mallow') list.push([`🤲 ${gp.hold.name} 놓기`, placeHeld]); }
   else { // 가장 가까운 주울 것: 장난감, 내가 놓은 장식(같이 접속일 때)
