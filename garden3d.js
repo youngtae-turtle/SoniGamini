@@ -211,7 +211,8 @@ function gardenLight(force) {
   gd.ren.toneMappingExposure = night ? 1 : sunset ? .85 : .8;
   const lampsOn = night || elev < 8;
   for (const [bulb, pl] of gd.lamps) { bulb.material.emissiveIntensity = lampsOn ? 3 : 0; pl.intensity = night ? 30 : lampsOn ? 10 : 0; }
-  gd.bloom.strength = night ? .8 : .3; if (gd.bugs) gd.bugs.visible = night;
+  gd.bloom.strength = night ? .8 : .3; gd.bloom.threshold = night ? .85 : gd.season === 'winter' ? 2 : 1.1; // 낮에 하얀 눈·벽이 번져 뿌옇게 보이지 않게 (등불·장식만 빛남)
+  if (gd.season === 'winter') { scene.fog.near = 70; scene.fog.far = 220; } if (gd.bugs) gd.bugs.visible = night;
   gardenPlayLight(lampsOn);
 }
 
@@ -297,10 +298,31 @@ let gardenNoise = null;
 function noiseBuf() { if (gardenNoise) return gardenNoise; const n = fx.sampleRate * 2, b = fx.createBuffer(1, n, fx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; return gardenNoise = b; }
 const fxOk = () => typeof fx !== 'undefined' && fx && sfxOn && fx.state === 'running';
 function gardenSound(on) {
-  if (gd.water3) { try { gd.water3.src.stop(); } catch {} gd.water3 = null; }
+  if (gd.water3) { try { gd.water3.src.stop(); if (gd.water3.wind) gd.water3.wind.src.stop(); } catch {} gd.water3 = null; }
   if (!on || !fxOk()) return;
   const src = fx.createBufferSource(), bp = fx.createBiquadFilter(), v = fx.createGain(); src.buffer = noiseBuf(); src.loop = true; bp.type = 'bandpass'; bp.frequency.value = 1400; bp.Q.value = .6; v.gain.value = 0;
   src.connect(bp).connect(v).connect(fx.destination); src.start(); gd.water3 = { src, v };
+  // 바람: 낮은 쉬익 소리가 천천히 커졌다 작아졌다 (겨울엔 조금 더 세게)
+  const ws = fx.createBufferSource(), lp = fx.createBiquadFilter(), wv = fx.createGain(); ws.buffer = noiseBuf(); ws.loop = true; lp.type = 'lowpass'; lp.frequency.value = 420; lp.Q.value = 1.5; wv.gain.value = 0;
+  ws.connect(lp).connect(wv).connect(fx.destination); ws.start(); gd.water3.wind = { src: ws, lp, v: wv }; gd.birdAt = 0;
+}
+function windFrame(t) { // 매 프레임: 바람 세기·높낮이가 살랑살랑
+  const w = gd.water3 && gd.water3.wind; if (!w) return;
+  const gust = .5 + .5 * Math.sin(t * .23) * Math.sin(t * .071 + 1), base = gd.season === 'winter' ? .06 : .035;
+  w.v.gain.setTargetAtTime(base * (.35 + gust), fx.currentTime, .5); w.lp.frequency.setTargetAtTime(300 + gust * 380, fx.currentTime, .5);
+}
+function birdFrame(now) { // 낮에만 가끔 새가 지저귐 (겨울엔 드물게) · 짹짹·삐요·쪼로롱 중 하나, 왼쪽·오른쪽 여기저기서
+  if (night || !gd.water3 || now < gd.birdAt) return;
+  gd.birdAt = now + (gd.season === 'winter' ? 9000 : 3500) + Math.random() * (gd.season === 'winter' ? 14000 : 7000);
+  const t0 = fx.currentTime, pan = fx.createStereoPanner(), v = fx.createGain(); pan.pan.value = Math.random() * 1.6 - .8; v.gain.value = .9; v.connect(pan).connect(fx.destination);
+  const kind = Math.floor(Math.random() * 3), n = kind === 2 ? 6 + Math.floor(Math.random() * 4) : 2 + Math.floor(Math.random() * 3), hi = 2600 + Math.random() * 1800;
+  for (let i = 0; i < n; i++) {
+    const s = t0 + i * (kind === 2 ? .07 : .16), d = kind === 2 ? .05 : kind === 1 ? .14 : .08, o = fx.createOscillator(), g = fx.createGain(); o.type = 'sine';
+    if (kind === 1) { o.frequency.setValueAtTime(hi, s); o.frequency.exponentialRampToValueAtTime(hi * .6, s + d); } // 삐요 (내려감)
+    else { o.frequency.setValueAtTime(hi * .8, s); o.frequency.exponentialRampToValueAtTime(hi * (kind === 2 ? 1.1 + (i % 2) * .15 : 1.3), s + d); } // 짹·쪼로롱 (올라감)
+    g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(.028, s + .01); g.gain.exponentialRampToValueAtTime(.0005, s + d);
+    o.connect(g).connect(v); o.start(s); o.stop(s + d + .02);
+  }
 }
 function gardenBeep(f) { if (!fxOk()) return; const t = fx.currentTime, o = fx.createOscillator(), v = fx.createGain(); o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.5, t + .08); v.gain.setValueAtTime(.05, t); v.gain.exponentialRampToValueAtTime(.0005, t + .18); o.connect(v).connect(fx.destination); o.start(t); o.stop(t + .2); }
 function footstep(onPath) {
@@ -371,7 +393,7 @@ function gardenFrame(now) {
   if (!gd.camAt) gd.camAt = want.clone(); else gd.camAt.lerp(want, 1 - Math.exp(-dt * 7));
   cam.position.copy(gd.camAt); cam.lookAt(f.x, 1.3, f.z);
   gd.sun.target.position.set(f.x, 0, f.z); gd.sun.position.copy(gd.sky.material.uniforms.sunPosition.value).multiplyScalar(80).add(gd.sun.target.position);
-  if (gd.water3) { const d = Math.hypot(f.x, f.z); gd.water3.v.gain.setTargetAtTime(Math.max(0, .09 * (1 - d / 26)) ** 1.2, fx.currentTime, .2); }
+  if (gd.water3) { const d = Math.hypot(f.x, f.z); gd.water3.v.gain.setTargetAtTime(Math.max(0, .09 * (1 - d / 26)) ** 1.2, fx.currentTime, .2); windFrame(t); birdFrame(now); }
   // 분수 물줄기
   const sp3 = gd.spray.geometry.attributes.position;
   gd.sprayInfo.forEach((q, i) => {

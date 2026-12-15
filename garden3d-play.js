@@ -43,7 +43,7 @@ function gardenPlayBuild() {
     const b = Object.assign(document.createElement('button'), { textContent: label, title: aria, ariaLabel: aria }); b.dataset.t = key; tools.append(b);
   }
   gardenFunBuild();
-  tools.onclick = e => { const b = e.target.closest('button'); if (!b) return; ({ seed: seedMenu, decor: decorMenu, photo: takePhoto, dex: showDex, q: cycleQuality })[b.dataset.t](); };
+  tools.onclick = e => { const b = e.target.closest('button'); if (!b || !b.dataset.t) return; ({ seed: seedMenu, decor: decorMenu, photo: takePhoto, dex: showDex, q: cycleQuality })[b.dataset.t](); }; // 🪄·🙌 는 따로 열림
   $g('gctx').onclick = e => { const b = e.target.closest('button'); if (b && gp.ctxActs) gp.ctxActs[+b.dataset.i](); };
 }
 function toyMesh(i) {
@@ -342,11 +342,12 @@ function cycleQuality() {
   setQuality(next[0] === 'auto' ? +(localStorage.getItem('garden:autoq') || 2) : +next[0], `${next[1]} 화질: ${next[2]}${next[0] === 'auto' ? ' (버벅이면 저절로 낮춰요)' : ''}`);
 }
 
-// ----- 상황에 맞는 버튼 (가운데 아래) -----
+// ----- 상황에 맞는 버튼 (액션 버튼 + 왼쪽 위 목록) -----
 function setCtx(list) {
-  const key = '#' + list.map(([l]) => l).join('|'); if (key === gp.ctxKey) return; // '#': 빈 목록도 '' (다시 그리기) 와 달라야 버튼이 비워짐 gp.ctxKey = key;
+  const key = '#' + list.map(([l]) => l).join('|'); if (key === gp.ctxKey) return; // '#': 빈 목록도 '' (다시 그리기) 와 달라야 버튼이 비워짐
+  gp.ctxKey = key;
   const [main, ...rest] = list, b = $g('gact'); gp.actMain = main && main[1]; // 첫째는 점프 밑 액션 버튼(E 키), 나머지는 가운데 아래
-  if (b) { b.textContent = main ? main[0] : '✋ 줍기·놓기'; b.disabled = !main; }
+  if (b) { const l = main ? main[0] : '✋ 줍기·놓기'; b.textContent = l.split(' ')[0]; b.title = b.ariaLabel = l + ' (E 키)'; b.disabled = !main; } // 버튼엔 그림만, 무엇을 하는지는 이름표로
   gp.ctxActs = rest.map(([, act]) => act);
   $g('gctx').innerHTML = rest.map(([l], i) => `<button data-i="${i}">${l}</button>`).join('');
 }

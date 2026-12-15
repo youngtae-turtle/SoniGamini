@@ -231,14 +231,14 @@ function doAct(i) { // 내가 고른 행동: 몸짓 + 말, 혼자 노는 정원�
     q.faceT = Math.atan2(me3.x - q.x, me3.z - q.z); startAct(q, ACT[act]); if (line) say(q, line);
   }, name === 'play' ? 1500 : 400 + Math.random() * 900);
 }
-function gardenActsUI() { // 🦘 점프 (위) + 🙌 같이 놀자! (누르면 행동 11가지)
+function gardenActsUI() { // 오른쪽 아래 🦘 점프 + 액션 버튼 (그림만), 왼쪽 위 도구 줄에 🙌 같이 놀자 (누르면 행동 11가지)
   const bar = document.getElementById('gemote'), menu = document.getElementById('gacts');
-  const jump = Object.assign(document.createElement('button'), { textContent: '🦘 점프', className: 'big', ariaLabel: '점프' }); jump.onclick = () => doAct(ACT.jump);
-  const open = Object.assign(document.createElement('button'), { textContent: '🙌 같이 놀자! ▾', className: 'big', ariaLabel: '행동 고르기' }); open.ariaExpanded = 'false';
-  open.onclick = () => { menu.hidden = !menu.hidden; open.ariaExpanded = String(!menu.hidden); };
-  const act = Object.assign(document.createElement('button'), { id: 'gact', textContent: '✋ 줍기·놓기', className: 'big', disabled: true, ariaLabel: '줍기·놓기·행동 (E 키)' });
+  const jump = Object.assign(document.createElement('button'), { textContent: '🦘', className: 'big', ariaLabel: '점프 (스페이스)', title: '점프 (스페이스)' }); jump.onclick = () => doAct(ACT.jump);
+  const open = Object.assign(document.createElement('button'), { textContent: '🙌', ariaLabel: '같이 놀자! 행동 고르기', title: '같이 놀자!' }); open.ariaExpanded = 'false';
+  open.onclick = () => { menu.hidden = !menu.hidden; open.ariaExpanded = String(!menu.hidden); const fm = document.getElementById('gforms'); if (fm) fm.hidden = true; };
+  const act = Object.assign(document.createElement('button'), { id: 'gact', textContent: '✋', className: 'big', disabled: true, ariaLabel: '줍기·놓기·행동 (E 키)', title: '줍기·놓기·행동 (E 키)' });
   act.onclick = () => gp.actMain && gp.actMain(); // 줍기·놓기, 가까운 것에 맞는 행동 (garden3d-play.js 가 정함)
-  bar.append(jump, act, open);
+  bar.append(jump, act); document.getElementById('gtools').append(open);
   menu.innerHTML = ACTS.slice(1).map(([e, n], k) => `<button data-i="${k + 1}">${e} ${n}</button>`).join('');
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; open.ariaExpanded = 'false'; doAct(+b.dataset.i); };
   addEventListener('keydown', e => { if (!gardenBox.hidden && e.key === ' ' && !(e.target.closest && e.target.closest('input, textarea, button'))) { e.preventDefault(); doAct(ACT.jump); } if (!gardenBox.hidden && e.key.toLowerCase() === 'e' && !(e.target.closest && e.target.closest('input, textarea')) && gp.actMain) gp.actMain(); }); // 스페이스: 점프 · E: 액션

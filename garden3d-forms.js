@@ -268,7 +268,7 @@ const FORM_FX = { sing: '🎵', heart: '💖', sleepy: '💤', laugh: '😆', cl
 // ----- 메뉴 + 가족 모습 받기 -----
 function gardenFormsUI() {
   const bar = document.getElementById('gemote'), menu = Object.assign(document.createElement('div'), { id: 'gforms', hidden: true });
-  const open = Object.assign(document.createElement('button'), { textContent: '🪄 변신 ▾', className: 'big', ariaLabel: '변신할 모습 고르기' }); open.ariaExpanded = 'false';
+  const open = Object.assign(document.createElement('button'), { textContent: '🪄', ariaLabel: '변신할 모습 고르기', title: '변신' }); open.ariaExpanded = 'false';
   open.onclick = () => { if (menu.hidden) fill(); menu.hidden = !menu.hidden; open.ariaExpanded = String(!menu.hidden); document.getElementById('gacts').hidden = true; };
   const fill = () => {
     const L = formLibs(), cur = (gd.people[ctrl] || {}).form || '';
@@ -276,7 +276,7 @@ function gardenFormsUI() {
     menu.innerHTML = sec('🏠 원래대로', ['']) + sec('🧸 장난감 친구', L.a.map((_, i) => 'a' + i)) + sec('🧑 사람 친구', HUMANS.map((_, i) => 'h' + i));
   };
   menu.onclick = e => { const b = e.target.closest('button'); if (!b) return; menu.hidden = true; open.ariaExpanded = 'false'; const p = gd.people[ctrl]; if (!p) return; if (b.dataset.f[0] === 'h') gardenMsg('🪄 변신하는 중…', 2000); setForm(p, b.dataset.f, true); };
-  bar.prepend(open); bar.parentNode.append(menu);
+  document.getElementById('gtools').append(open); bar.parentNode.append(menu); // 왼쪽 위 도구 줄
 }
 function gardenFormsOpen() { // 정원에 들어올 때: 내 모습은 이 기기에 저장한 것
   const p = gd.people[ctrl]; if (p) setForm(p, localStorage.getItem('garden:form:' + ctrl) || '');
