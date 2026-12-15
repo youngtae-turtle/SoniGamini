@@ -73,6 +73,9 @@ body.bare :is(#home, #who, #tools, #roomtools, #tfold, #shop, #closet, #musicmen
 #garden3d { position: fixed; inset: 0; z-index: 62; background: #a9d8f5; }
 #garden3d[hidden] { display: none; }
 #garden3d canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+#gtrouble { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: 1.5rem; text-align: center; background: #a9d8f5; font-size: 1.2rem; }
+#gtrouble small { color: #555; max-width: 30rem; word-break: break-all; }
+#gtrouble button { font-size: 1.1rem; padding: .4rem 1rem; background: #fffdf6; }
 #gardenhelp { position: absolute; left: 4rem; right: 4rem; top: 50%; transform: translateY(-50%); opacity: 0; transition: opacity 1s; margin: 0; text-align: center; font-size: 1.15rem; pointer-events: none; text-shadow: 0 0 6px #fff, 0 0 6px #fff; }
 #gjoy { position: absolute; left: 1.2rem; bottom: 1.2rem; width: 7.5rem; height: 7.5rem; border-radius: 50%; background: #ffffff55; border: 2px solid #ffffffaa; touch-action: none; }
 #gjoy i { position: absolute; left: 50%; top: 50%; width: 3rem; height: 3rem; margin: -1.5rem 0 0 -1.5rem; border-radius: 50%; background: #fffc; border: 2px solid #4a3b2a; pointer-events: none; }
@@ -1131,7 +1134,7 @@ function dropChar(ch) { // 탈 것 위면 타고, 캠핑카에 놓으면 안으�
     ch.x = Math.round(u[0] === 'lie' ? it.x + (it.f ? -w : w) : u[0] === 'ride' || u[0] === 'play' || u[0] === 'tent' ? it.x : Math.max(it.x - w, Math.min(it.x + w, ch.x))); // 누우면 베개 쪽에 머리
     ch.y = it.y - u[1]; return saveMe(ch);
   }
-  if (ch === pc() && Math.abs(ch.x - GATE.x) < GATE.r && ch.y > GATE.y - GATE.h && ch.y < GATE.y + 60) { ch.x = GATE.x; ch.y = GATE.y + 110; saveMe(ch); return openGarden(true); } // 아치 문: 3D 정원 (나오면 문 옆에 서 있음)
+  if (ch === pc() && Math.abs(ch.x - GATE.x) < GATE.r && ch.y > GATE.y - GATE.h && ch.y < GATE.y + 60) { ch.x = GATE.x; ch.y = GATE.y + 110; saveMe(ch); return enterGarden(); } // 아치 문: 3D 정원 (나오면 문 옆에 서 있음)
   if (inRect(ch, PLACES.find(p => p.camper))) { ch.x = INT.x1 + 400 + Math.random() * 300; ch.y = INT_FLOOR; saveMe(ch); return enter(INT); }
   drop(ch, () => saveMe(ch));
 }
@@ -2105,10 +2108,31 @@ document.getElementById('zweather').onclick = () => {
 };
 requestAnimationFrame(frame);
 </script>
-<script src="garden3d.js"></script>
-<script src="garden3d-people.js"></script>
-<script src="garden3d-play.js"></script>
-<script src="garden3d-fun.js"></script>
-<script src="garden3d-forms.js"></script>
+<script>
+// 정원 스크립트는 이 페이지와 같은 배포본으로 받음 (?v=페이지 배포 시각). 휴대폰은 페이지와 스크립트를 따로 10분씩 캐시해서, 배포 직후 새 페이지 + 옛 스크립트가 섞이면 정원이 그려지지 않았음
+for (const f of ['garden3d', 'garden3d-people', 'garden3d-play', 'garden3d-fun', 'garden3d-forms']) document.write(`<script src="${f}.js?v=${encodeURIComponent(document.lastModified)}"><\/script>`);
+// 정원 지킴이: 정원이 못 열리거나 도중에 멈추면 빈 화면 대신 까닭과 [새로 받기]·[나가기]를 보여 줌
+let gardenWatch = 0;
+function gardenTrouble(why) {
+  if (gardenBox.hidden || document.getElementById('gtrouble')) return;
+  console.error('garden trouble', why);
+  const box = Object.assign(document.createElement('div'), { id: 'gtrouble', role: 'alert' });
+  box.innerHTML = '<p>정원 화면을 그리지 못했어요 😢</p><small></small><p><button type="button">🔄 새로 받기</button> <button type="button">🚪 나가기</button></p>';
+  box.querySelector('small').textContent = String(why && why.message || why || '').slice(0, 160);
+  const [again, out] = box.querySelectorAll('button');
+  again.onclick = () => location.replace(location.pathname + '?fresh=' + Date.now()); // 주소가 새로우면 페이지·스크립트를 캐시 없이 다시 받음
+  out.onclick = () => { box.remove(); try { openGarden(false); } catch { gardenBox.hidden = true; } };
+  gardenBox.append(box);
+}
+function enterGarden() {
+  document.getElementById('gtrouble')?.remove(); clearTimeout(gardenWatch);
+  if (typeof openGarden !== 'function') { gardenBox.hidden = false; return gardenTrouble('정원 스크립트를 받지 못했어요'); }
+  Promise.resolve().then(() => openGarden(true)).catch(gardenTrouble);
+  const ticks = () => typeof gd === 'object' && gd.time ? gd.time.value : 0, t0 = ticks();
+  gardenWatch = setTimeout(() => { if (!gardenBox.hidden && ticks() === t0) gardenTrouble('30초가 지나도 정원이 움직이지 않아요'); }, 30000);
+}
+addEventListener('error', e => { if (/garden3d/.test(e.filename || '')) gardenTrouble(e.error || e.message); });
+addEventListener('unhandledrejection', e => { if (/garden3d/.test(e.reason && e.reason.stack || '')) gardenTrouble(e.reason); });
+</script>
 </body>
 </html>

@@ -38,6 +38,7 @@ function gardenBuild() {
   const scene = gd.scene = new T.Scene(), ren = gd.ren = new T.WebGLRenderer({ antialias: true });
   ren.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap;
   ren.toneMapping = T.ACESFilmicToneMapping; gardenBox.prepend(ren.domElement);
+  ren.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); if (typeof gardenTrouble === 'function') gardenTrouble('휴대폰 그래픽 메모리가 모자라 화면이 꺼졌어요 · 🔄 새로 받기를 눌러요'); });
   scene.fog = new T.Fog('#cfe8f5', 60, 420); scene.background = new T.Color('#cfe8f5');
   gd.cam = new T.PerspectiveCamera(50, 1, .1, 800);
   // 빛: 하늘빛 + 해(그림자) + 하늘 그림(Sky)에서 뽑은 주변광
